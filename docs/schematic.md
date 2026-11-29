@@ -85,7 +85,7 @@ Chosen for the placement on 2026-11-28, using Espressif's ESP32-S3 datasheet v2.
 | 22 ohm in series on USB D+ and D- | Espressif suggests starting with 22 or 33 ohm. Its optional capacitors are left out |
 | 2k in series with the amplifier's SD_MODE | Limits the pin current if the control signal is ever above the amplifier's supply |
 | 10k pull-up, 1k and 100 nF on MODE, AUX1 and AUX2 | Filters noise on the switch wires |
-| UART0 test pads | In the README's pin plan |
+| UART0 test pads | In the [original concept](original-concept.md)'s pin plan |
 | One 2-pin connector per switch (pin 1 = signal, pin 2 = ground) | Owner's request: each switch gets its own ground |
 
 ## Symbols

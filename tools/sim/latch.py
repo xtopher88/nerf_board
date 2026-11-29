@@ -66,9 +66,10 @@ def run_off():
 
 
 # ---- on, hold, off -------------------------------------------------------------------------------------------------
-def cycle(c, t_hold=0.10, t_rel=0.15, t_off=0.60, tail=2.4):
-    """Trigger pressed at 1 ms, PWR_HOLD high at t_hold, trigger released at t_rel, PWR_HOLD low at t_off."""
-    r = P.tran(c, t_off + tail, 100e-6, trig=f"(time>1m && time<{t_rel}) ? 1 : 0",
+def cycle(c, t_hold=0.10, t_rel=0.15, t_off=0.60, tail=2.4, max_step=100e-6):
+    """Trigger pressed at 1 ms, PWR_HOLD high at t_hold, trigger released at t_rel, PWR_HOLD low at t_off.
+    t0=0: it does not need to start settled, and when hot the gate does not rest at the battery voltage."""
+    r = P.tran(c, t_off + tail, max_step, t0=0, trig=f"(time>1m && time<{t_rel}) ? 1 : 0",
                hold=f"(time>{t_hold} && time<{t_off}) ? 1 : 0")
     t = r["time"]
     held, after = (t > t_rel) & (t < t_off), t > t_off
@@ -106,7 +107,7 @@ def run_cycle():
 def run_usb():
     """USB wake: PGOOD goes low at 1 ms. Then USB is removed at 0.3 s with PWR_HOLD low, and the board must switch off.
     CHG_OUT starts at 4.4 V: the charger's own start-up is not modelled."""
-    for label, parts in PAIRS[:4]:
+    for label, parts in PAIRS[:5]:
         for vbat in (4.2, 3.3):
             c = P.Case(vbat=vbat, usb=True, usb_off=0.3, parts=parts)
             head = f"{label:20} battery {vbat} V"
@@ -125,7 +126,7 @@ def run_usb():
 
 def run_plug():
     """Battery connected with everything at 0 V. The charger's start-up is not modelled: its path is already on."""
-    for label, parts in PAIRS[:4]:
+    for label, parts in PAIRS[:5]:
         for q1, temp in (("typ", 25), ("min", 25), ("min", 65)):
             c = P.Case(q1=q1, temp=temp, parts=parts, **(worst_leaks(temp) if q1 == "min" else {}))
             head = f"{label:20} Q1 {q1} {temp} C"
@@ -144,7 +145,7 @@ def run_spread():
     """corners() at three battery voltages and three temperatures, with R15 1 % low and C5 at 0.7 of nominal (an allowance
     for 10 % tolerance, 15 % for temperature, and some DC bias at Q1's threshold)."""
     for r, nf in (("100k", 220), ("100k", 330), ("100k", 470), ("100k", 1000)):
-        low = soft(f"{P.value(r) * 0.99 / 1e3:.4g}k", f"{nf * 0.7:.4g}nF")
+        low = soft(f"{P.value(r) * 0.99 / 1e3:.4g}k", f"{nf * 0.7:.4g}nF") + R16_R18 + R14
         worst, fail, n = {}, 0, 0
         for vbat in (3.3, 3.7, 4.2):
             for temp in (-10, 25, 65):

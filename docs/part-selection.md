@@ -5,6 +5,8 @@ ordering: the local catalogue, one day old, showed 160 LSM6DS3TR-C when the live
 
 These are proposals. A part is chosen when `design.py` carries its `lcsc=`.
 
+**"README" in this document means the original one,** now [original-concept.md](original-concept.md).
+
 **Decided 2026-11-28 (owner):** ESP32-S3-WROOM-1-N16R8; WS2812B-V6 LEDs, with power that can be switched fully off on low
 battery; no buck-boost, so 3V3 comes from an LDO; IMU in v1; no microSD; DMP2035U latch FET; JST PH 2-pin battery
 connector, with no reverse-battery protection; a 2-pin Micro-Lock Plus thermistor connector in parallel with the optional

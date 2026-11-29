@@ -94,5 +94,6 @@ names in brackets are the tags in `design.py`, which stay the same.
 
 ## Documents
 
-- [ ] Update README.md. It still describes the original design: buck-boost, AHCT level shifter, BQ24074 SYSOFF pin,
-  K_ILIM = 1550, microSD, Qwiic connector and unswitched LED power. Use part-selection.md until then.
+- [x] Rewrite README.md for the real design (2026-11-28). The original is now [original-concept.md](original-concept.md).
+- [ ] Update README.md when its open items change: the status note, soft start, F1, R11, the battery polarity and the final
+  routing. If connectors move, run `tools/readme_image.py` again. It uses the test route unless given another board.

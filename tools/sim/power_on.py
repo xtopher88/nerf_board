@@ -216,7 +216,9 @@ def circuit(c: Case, trig="0", hold="0", extra=()):
         out += ["Css ss 0 1u",          # rests at -2.2 V, then ramps at 11 V/ms: 0.2 ms to 0 V, and 0.3 ms more to 3.3 V
                 "Bss 0 ss I=max(-0.05, min(0.011, (V(vsys)>1.4 ? 3.3-V(ss) : -2.2-V(ss))))",
                 "Bldo vsys v33 I=max(0, min(1.2, min((max(0,min(3.3,V(ss)))-V(v33))*20, (V(vsys)-V(v33))/0.3)))",
-                f"Bmcu v33 0 I=V(v33)>2.7 ? {c.load_3v3} : V(v33)/2000",
+                # The ESP32's load ramps in between 2.6 and 2.7 V. As a jump at 2.7 V it stopped the solver during a slow
+                # turn-off: each time the load dropped out, 3V3 recovered through Q1 and the load came back.
+                f"Bmcu v33 0 I=max(V(v33)/2000, {c.load_3v3}*max(0, min(1, (V(v33)-2.6)/0.1)))",
                 ]
     # ESP32-S3 inputs: 2 pF (WROOM-1 datasheet, Table 6-3) and the pin's clamp to GND. The clamp's IS and RS are assumed. Without
     # it, the BAT54C's 10 pF pulls TRIG_SENSE to about -3.4 V for 0.2 us when the trigger closes. Q1's peak is the same either way.
