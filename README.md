@@ -26,13 +26,23 @@ The board only senses the trigger and other switches. It does not drive flywheel
 
 ## Board and connectors
 
+### Front
+
+<p align="center">
+  <img src="docs/images/board-front.png" width="760"
+       alt="Front of the board, with the processor module at the top and its antenna past the top edge. Right of the module, top to bottom: test pads, status LED. Below the module, on the left: USB wake jumper, LED power switch, fuse and the empty pads for the optional thermistor. In the middle: the mounting hole, with the charger below it. On the right: 3.3 V regulator and soft-power transistor. Bottom edge, left to right: RESET button, USB-C (on the back), BOOT button.">
+</p>
+
+*Computer render of the front, with the processor module, the two buttons and most of the power parts.*
+
+### Back and connectors
+
 <p align="center">
   <img src="docs/images/board-connectors.png" width="760"
        alt="Back of the board, with the connectors, and the antenna at the top. Left edge, top to bottom: trigger, mode, AUX1, AUX2, LED3. Right edge, top to bottom: LED1, LED2, speaker, battery, thermistor. Bottom edge, left to right: BOOT button, USB-C, RESET button. The mounting hole is near the middle.">
 </p>
 
-*Computer render of the back, where all the connectors are. The processor module, the two buttons and most of the power
-parts are on the other side.*
+*Computer render of the back, where all the connectors are. Left and right are swapped compared with the front.*
 
 | Connector | Ref. | Pin 1 | Pin 2 | Pin 3 | Connects to |
 |---|---|---|---|---|---|
@@ -48,12 +58,12 @@ parts are on the other side.*
 | **AUX2** | J7 | Signal | Ground | | Extra switch, such as a slide |
 | **USB-C** | J1 | | | | 5 V for charging, and USB data |
 
-- **Finding pin 1:** with the board as pictured (back view), pin 1 is at the antenna end of each left-edge connector and at
+- **Finding pin 1:** with the board as pictured above (back view), pin 1 is at the antenna end of each left-edge connector and at
   the USB end of each right-edge connector.
 - **Battery plug:** 2-pin JST PH, 2.0 mm pitch. JST rates it at 2 A with 24 AWG wire.
 - **LED, speaker, thermistor and switch plugs:** Molex Micro-Lock Plus, 1.25 mm pitch. The LED outputs have 3 pins and the
   others have 2. **All the 2-pin plugs fit each other's connectors,** so check the labels before plugging anything in.
-  Connector names are printed beside them. BOOT and RESET are named on the other side, beside the buttons.
+  Connector names are printed beside them. BOOT and RESET are named on the front, beside the buttons.
 
 > [!CAUTION]
 > **Check the battery's polarity with a meter before connecting it.** JST PH batteries do not all use the same polarity, and

@@ -115,4 +115,5 @@ names in brackets are the tags in `design.py`, which stay the same.
 
 - [x] Rewrite README.md for the real design (2026-11-28). The original is now [original-concept.md](original-concept.md).
 - [ ] Update README.md when its open items change: the status note, soft start, F1, R11, the battery polarity and the final
-  routing. If connectors move, run `tools/readme_image.py` again. It shows the back of the real board unless given another one.
+  routing. After any layout change, run `tools/readme_image.py` again. It makes the front and back pictures
+  from the real board unless given another one.
