@@ -5429,7 +5429,7 @@
 		)
 		(uuid "a726aa54-433a-5ef2-b1fd-188928afe642")
 	)
-	(text "is disabled. R11 sets the charge current (890 V / R11) and MUST be chosen before ordering. R9 sets the timer to about 7.5 h. ITERM open: charging ends at"
+	(text "is disabled. R11 sets the charge current (890 V / R11): about 250 mA. The cell must allow 275 mA. R9 sets the timer to about 7.5 h. ITERM open: charging"
 		(exclude_from_sim no)
 		(at 174.72 31.26 0)
 		(effects
@@ -5440,7 +5440,7 @@
 		)
 		(uuid "71f0242f-a197-5752-800e-637ce358a5f3")
 	)
-	(text "10 %."
+	(text "ends at 10 %."
 		(exclude_from_sim no)
 		(at 174.72 33.66 0)
 		(effects
@@ -6357,8 +6357,8 @@
 				)
 			)
 		)
-		(property "Value" "TBD"
-			(at 252.511 91.37 0)
+		(property "Value" "3.6k"
+			(at 253.036 91.37 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6392,6 +6392,24 @@
 				)
 			)
 		)
+		(property "MPN" "0603WAF3601T5E"
+			(at 248.92 90.17 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22980"
+			(at 248.92 90.17 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property "Function" "R_ISET"
 			(at 248.92 90.17 0)
 			(hide yes)
@@ -6401,7 +6419,7 @@
 				)
 			)
 		)
-		(property "Note" "1 %, 590 ohm to 8.9k. Choose with the pack: 4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA (docs/part-selection.md 3.13)"
+		(property "Note" "247 mA (219 to 274 with tolerances). 1 %, 590 ohm to 8.9k. Others: 4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA (docs/part-selection.md 3.13)"
 			(at 248.92 90.17 0)
 			(hide yes)
 			(effects
@@ -8204,7 +8222,7 @@
 		)
 		(uuid "a8ec9840-508a-5632-a9aa-820d14d276b9")
 	)
-	(text "no reverse-battery protection. JST PH is rated 2 A. F1 is still to be chosen. Sense: 2.1 V at 4.2 V."
+	(text "no reverse-battery protection. JST PH is rated 2 A. F1 opens within 5 s at 5 A, the charger's"
 		(exclude_from_sim no)
 		(at 17.24 120.02 0)
 		(effects
@@ -8214,6 +8232,17 @@
 			(justify left bottom)
 		)
 		(uuid "e76b1cb1-5438-5e7f-af84-42e06181a948")
+	)
+	(text "absolute maximum. Sense: 2.1 V at 4.2 V."
+		(exclude_from_sim no)
+		(at 17.24 122.42 0)
+		(effects
+			(font
+				(size 1.3 1.3)
+			)
+			(justify left bottom)
+		)
+		(uuid "aab92829-3ebf-512c-9578-66f9a3b8143a")
 	)
 	(rectangle
 		(start 15.24 109.22)
@@ -8229,7 +8258,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:Conn_01x02_MountingPin")
-		(at 22.86 137.16 0)
+		(at 22.86 139.7 0)
 		(mirror y)
 		(unit 1)
 		(exclude_from_sim no)
@@ -8238,7 +8267,7 @@
 		(dnp no)
 		(uuid "91db2196-0568-57f7-ae77-75bdf07a9fcb")
 		(property "Reference" "J2"
-			(at 22.64 131.99 0)
+			(at 22.64 134.53 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8246,7 +8275,7 @@
 			)
 		)
 		(property "Value" "BATTERY"
-			(at 25.265 134.39 0)
+			(at 25.265 136.93 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8254,7 +8283,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:JST_S2B-PH-SM4-TB"
-			(at 22.86 137.16 0)
+			(at 22.86 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8263,7 +8292,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 22.86 137.16 0)
+			(at 22.86 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8272,7 +8301,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 22.86 137.16 0)
+			(at 22.86 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8281,7 +8310,7 @@
 			)
 		)
 		(property "MPN" "JST S2B-PH-SM4-TB(LF)(SN)"
-			(at 22.86 137.16 0)
+			(at 22.86 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8290,7 +8319,7 @@
 			)
 		)
 		(property "LCSC" "C295747"
-			(at 22.86 137.16 0)
+			(at 22.86 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8299,7 +8328,7 @@
 			)
 		)
 		(property "Function" "J_BAT"
-			(at 22.86 137.16 0)
+			(at 22.86 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8308,7 +8337,7 @@
 			)
 		)
 		(property "Note" "Pad 1 is + and pad 2 is -, checked against SparkFun and Adafruit packs (docs/TODO.md). Print + and - beside the connector"
-			(at 22.86 137.16 0)
+			(at 22.86 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8336,7 +8365,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 33.02 142.24 0)
+		(at 33.02 144.78 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8344,7 +8373,7 @@
 		(dnp no)
 		(uuid "ad2ee655-e058-57f9-a413-df903403495f")
 		(property "Reference" "#PWR008"
-			(at 33.02 142.24 0)
+			(at 33.02 144.78 0)
 			(hide yes)
 			(effects
 				(font
@@ -8353,7 +8382,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 33.02 146.84 0)
+			(at 33.02 149.38 0)
 			(hide yes)
 			(effects
 				(font
@@ -8362,7 +8391,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 33.02 142.24 0)
+			(at 33.02 144.78 0)
 			(hide yes)
 			(effects
 				(font
@@ -8371,7 +8400,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 33.02 142.24 0)
+			(at 33.02 144.78 0)
 			(hide yes)
 			(effects
 				(font
@@ -8380,7 +8409,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 33.02 142.24 0)
+			(at 33.02 144.78 0)
 			(hide yes)
 			(effects
 				(font
@@ -8402,7 +8431,7 @@
 	)
 	(global_label "VBAT_IN"
 		(shape passive)
-		(at 43.18 129.54 0)
+		(at 43.18 132.08 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8412,7 +8441,7 @@
 		)
 		(uuid "b86985e6-4c75-51d0-aa6c-aa252038ccac")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 43.18 129.54 0)
+			(at 43.18 132.08 0)
 			(hide yes)
 			(effects
 				(font
@@ -8423,7 +8452,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:Fuse")
-		(at 69.85 137.16 90)
+		(at 69.85 139.7 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8431,15 +8460,15 @@
 		(dnp no)
 		(uuid "3093b18f-60fd-5b51-ac8f-b38133e5fe4c")
 		(property "Reference" "F1"
-			(at 69.85 134.798 90)
+			(at 69.85 137.338 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "TBD"
-			(at 69.85 139.522 90)
+		(property "Value" "2.5A 32V"
+			(at 69.85 142.062 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8447,7 +8476,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:Fuse_1206_3216Metric"
-			(at 69.85 137.16 0)
+			(at 69.85 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8456,7 +8485,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 69.85 137.16 0)
+			(at 69.85 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8465,7 +8494,25 @@
 			)
 		)
 		(property "Description" ""
-			(at 69.85 137.16 0)
+			(at 69.85 139.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "Littelfuse 046602.5NRHF"
+			(at 69.85 139.7 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C187599"
+			(at 69.85 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8474,7 +8521,7 @@
 			)
 		)
 		(property "Function" "F_BAT"
-			(at 69.85 137.16 0)
+			(at 69.85 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8482,8 +8529,8 @@
 				)
 			)
 		)
-		(property "Note" "Rating, part and footprint to be chosen with the pack, connector (2 A) and wiring. Place at the connector"
-			(at 69.85 137.16 0)
+		(property "Note" "Very fast-acting, one-time. Do not fit a larger or slower fuse. Place at the connector (docs/part-selection.md 3.15)"
+			(at 69.85 139.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8508,7 +8555,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:VBAT")
-		(at 78.74 134.62 0)
+		(at 78.74 137.16 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8516,7 +8563,7 @@
 		(dnp no)
 		(uuid "81956ede-9130-55e3-8342-c3abb40ac6a4")
 		(property "Reference" "#PWR009"
-			(at 78.74 134.62 0)
+			(at 78.74 137.16 0)
 			(hide yes)
 			(effects
 				(font
@@ -8525,7 +8572,7 @@
 			)
 		)
 		(property "Value" "VBAT"
-			(at 78.74 130.02 0)
+			(at 78.74 132.56 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8533,7 +8580,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 78.74 134.62 0)
+			(at 78.74 137.16 0)
 			(hide yes)
 			(effects
 				(font
@@ -8542,7 +8589,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 78.74 134.62 0)
+			(at 78.74 137.16 0)
 			(hide yes)
 			(effects
 				(font
@@ -8551,7 +8598,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 78.74 134.62 0)
+			(at 78.74 137.16 0)
 			(hide yes)
 			(effects
 				(font
@@ -8573,7 +8620,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:R")
-		(at 93.98 143.51 0)
+		(at 93.98 146.05 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8581,7 +8628,7 @@
 		(dnp no)
 		(uuid "ba3aa7fa-f095-599f-b1bf-50e6ee5830c4")
 		(property "Reference" "R5"
-			(at 97.046 142.31 0)
+			(at 97.046 144.85 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8589,7 +8636,7 @@
 			)
 		)
 		(property "Value" "1M"
-			(at 97.046 144.71 0)
+			(at 97.046 147.25 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8597,7 +8644,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:R_0402_1005Metric"
-			(at 93.98 143.51 0)
+			(at 93.98 146.05 0)
 			(hide yes)
 			(effects
 				(font
@@ -8606,7 +8653,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 93.98 143.51 0)
+			(at 93.98 146.05 0)
 			(hide yes)
 			(effects
 				(font
@@ -8615,7 +8662,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 93.98 143.51 0)
+			(at 93.98 146.05 0)
 			(hide yes)
 			(effects
 				(font
@@ -8624,7 +8671,7 @@
 			)
 		)
 		(property "MPN" "0402WGF1004TCE"
-			(at 93.98 143.51 0)
+			(at 93.98 146.05 0)
 			(hide yes)
 			(effects
 				(font
@@ -8633,7 +8680,7 @@
 			)
 		)
 		(property "LCSC" "C26083"
-			(at 93.98 143.51 0)
+			(at 93.98 146.05 0)
 			(hide yes)
 			(effects
 				(font
@@ -8658,7 +8705,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:R")
-		(at 93.98 156.21 0)
+		(at 93.98 158.75 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8666,7 +8713,7 @@
 		(dnp no)
 		(uuid "b453b59a-73b4-5d86-a1c6-b23dae82abe1")
 		(property "Reference" "R6"
-			(at 97.046 155.01 0)
+			(at 97.046 157.55 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8674,7 +8721,7 @@
 			)
 		)
 		(property "Value" "1M"
-			(at 97.046 157.41 0)
+			(at 97.046 159.95 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8682,7 +8729,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:R_0402_1005Metric"
-			(at 93.98 156.21 0)
+			(at 93.98 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8691,7 +8738,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 93.98 156.21 0)
+			(at 93.98 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8700,7 +8747,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 93.98 156.21 0)
+			(at 93.98 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8709,7 +8756,7 @@
 			)
 		)
 		(property "MPN" "0402WGF1004TCE"
-			(at 93.98 156.21 0)
+			(at 93.98 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8718,7 +8765,7 @@
 			)
 		)
 		(property "LCSC" "C26083"
-			(at 93.98 156.21 0)
+			(at 93.98 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8743,7 +8790,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 93.98 162.56 0)
+		(at 93.98 165.1 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8751,7 +8798,7 @@
 		(dnp no)
 		(uuid "98bd4080-7414-5613-b6a2-3b01d5cd7877")
 		(property "Reference" "#PWR010"
-			(at 93.98 162.56 0)
+			(at 93.98 165.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -8760,7 +8807,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 93.98 167.16 0)
+			(at 93.98 169.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8769,7 +8816,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 93.98 162.56 0)
+			(at 93.98 165.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -8778,7 +8825,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 93.98 162.56 0)
+			(at 93.98 165.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -8787,7 +8834,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 93.98 162.56 0)
+			(at 93.98 165.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -8809,7 +8856,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:C")
-		(at 104.14 156.21 0)
+		(at 104.14 158.75 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8817,7 +8864,7 @@
 		(dnp no)
 		(uuid "c5c284dc-8f50-58ed-908b-b6f96d248114")
 		(property "Reference" "C1"
-			(at 108.222 155.01 0)
+			(at 108.222 157.55 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8825,7 +8872,7 @@
 			)
 		)
 		(property "Value" "100nF 16V"
-			(at 111.897 157.41 0)
+			(at 111.897 159.95 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8833,7 +8880,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:C_0402_1005Metric"
-			(at 104.14 156.21 0)
+			(at 104.14 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8842,7 +8889,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 104.14 156.21 0)
+			(at 104.14 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8851,7 +8898,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 104.14 156.21 0)
+			(at 104.14 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8860,7 +8907,7 @@
 			)
 		)
 		(property "MPN" "CL05B104KO5NNNC"
-			(at 104.14 156.21 0)
+			(at 104.14 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8869,7 +8916,7 @@
 			)
 		)
 		(property "LCSC" "C1525"
-			(at 104.14 156.21 0)
+			(at 104.14 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8878,7 +8925,7 @@
 			)
 		)
 		(property "Note" "At the ADC pin: supplies the sampling charge"
-			(at 104.14 156.21 0)
+			(at 104.14 158.75 0)
 			(hide yes)
 			(effects
 				(font
@@ -8903,7 +8950,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 104.14 162.56 0)
+		(at 104.14 165.1 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8911,7 +8958,7 @@
 		(dnp no)
 		(uuid "8b8d1c2a-bf9d-5888-9f84-7b8f6adb16e5")
 		(property "Reference" "#PWR011"
-			(at 104.14 162.56 0)
+			(at 104.14 165.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -8920,7 +8967,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 104.14 167.16 0)
+			(at 104.14 169.7 0)
 			(hide yes)
 			(effects
 				(font
@@ -8929,7 +8976,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 104.14 162.56 0)
+			(at 104.14 165.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -8938,7 +8985,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 104.14 162.56 0)
+			(at 104.14 165.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -8947,7 +8994,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 104.14 162.56 0)
+			(at 104.14 165.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -8969,7 +9016,7 @@
 	)
 	(global_label "VBAT_SENSE"
 		(shape passive)
-		(at 121.92 149.86 0)
+		(at 121.92 152.4 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8979,7 +9026,7 @@
 		)
 		(uuid "fed290b0-7514-5426-b3d5-d45e7d55fb6b")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 121.92 149.86 0)
+			(at 121.92 152.4 0)
 			(hide yes)
 			(effects
 				(font
@@ -8990,7 +9037,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 22.86 147.32 0)
+		(at 22.86 149.86 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -8998,7 +9045,7 @@
 		(dnp no)
 		(uuid "876ea195-e48a-5574-946a-8e46d192e7c5")
 		(property "Reference" "#PWR012"
-			(at 22.86 147.32 0)
+			(at 22.86 149.86 0)
 			(hide yes)
 			(effects
 				(font
@@ -9007,7 +9054,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 22.86 151.92 0)
+			(at 22.86 154.46 0)
 			(hide yes)
 			(effects
 				(font
@@ -9016,7 +9063,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 22.86 147.32 0)
+			(at 22.86 149.86 0)
 			(hide yes)
 			(effects
 				(font
@@ -9025,7 +9072,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 22.86 147.32 0)
+			(at 22.86 149.86 0)
 			(hide yes)
 			(effects
 				(font
@@ -9034,7 +9081,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 22.86 147.32 0)
+			(at 22.86 149.86 0)
 			(hide yes)
 			(effects
 				(font
@@ -9056,8 +9103,8 @@
 	)
 	(wire
 		(pts
-			(xy 22.86 144.78)
 			(xy 22.86 147.32)
+			(xy 22.86 149.86)
 		)
 		(stroke
 			(width 0)
@@ -9067,8 +9114,8 @@
 	)
 	(wire
 		(pts
-			(xy 27.94 137.16)
-			(xy 43.18 137.16)
+			(xy 27.94 139.7)
+			(xy 43.18 139.7)
 		)
 		(stroke
 			(width 0)
@@ -9078,8 +9125,8 @@
 	)
 	(wire
 		(pts
-			(xy 27.94 139.7)
-			(xy 33.02 139.7)
+			(xy 27.94 142.24)
+			(xy 33.02 142.24)
 		)
 		(stroke
 			(width 0)
@@ -9089,8 +9136,8 @@
 	)
 	(wire
 		(pts
-			(xy 33.02 139.7)
 			(xy 33.02 142.24)
+			(xy 33.02 144.78)
 		)
 		(stroke
 			(width 0)
@@ -9100,8 +9147,8 @@
 	)
 	(wire
 		(pts
-			(xy 43.18 129.54)
-			(xy 43.18 137.16)
+			(xy 43.18 132.08)
+			(xy 43.18 139.7)
 		)
 		(stroke
 			(width 0)
@@ -9111,8 +9158,8 @@
 	)
 	(wire
 		(pts
-			(xy 43.18 137.16)
-			(xy 63.5 137.16)
+			(xy 43.18 139.7)
+			(xy 63.5 139.7)
 		)
 		(stroke
 			(width 0)
@@ -9122,8 +9169,8 @@
 	)
 	(wire
 		(pts
-			(xy 63.5 137.16)
-			(xy 66.04 137.16)
+			(xy 63.5 139.7)
+			(xy 66.04 139.7)
 		)
 		(stroke
 			(width 0)
@@ -9133,8 +9180,8 @@
 	)
 	(wire
 		(pts
-			(xy 73.66 137.16)
-			(xy 78.74 137.16)
+			(xy 73.66 139.7)
+			(xy 78.74 139.7)
 		)
 		(stroke
 			(width 0)
@@ -9144,8 +9191,8 @@
 	)
 	(wire
 		(pts
-			(xy 78.74 134.62)
 			(xy 78.74 137.16)
+			(xy 78.74 139.7)
 		)
 		(stroke
 			(width 0)
@@ -9155,8 +9202,8 @@
 	)
 	(wire
 		(pts
-			(xy 78.74 137.16)
-			(xy 93.98 137.16)
+			(xy 78.74 139.7)
+			(xy 93.98 139.7)
 		)
 		(stroke
 			(width 0)
@@ -9166,25 +9213,14 @@
 	)
 	(wire
 		(pts
-			(xy 93.98 137.16)
 			(xy 93.98 139.7)
+			(xy 93.98 142.24)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "c0675c38-d53f-5d16-815b-38b1b0a81138")
-	)
-	(wire
-		(pts
-			(xy 93.98 147.32)
-			(xy 93.98 149.86)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "55d32b53-bb38-5500-a980-9b6ee0dc817b")
 	)
 	(wire
 		(pts
@@ -9195,12 +9231,23 @@
 			(width 0)
 			(type default)
 		)
+		(uuid "55d32b53-bb38-5500-a980-9b6ee0dc817b")
+	)
+	(wire
+		(pts
+			(xy 93.98 152.4)
+			(xy 93.98 154.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
 		(uuid "90ad92b3-673d-575f-b9e8-b0823b6ca06b")
 	)
 	(wire
 		(pts
-			(xy 93.98 149.86)
-			(xy 104.14 149.86)
+			(xy 93.98 152.4)
+			(xy 104.14 152.4)
 		)
 		(stroke
 			(width 0)
@@ -9210,8 +9257,8 @@
 	)
 	(wire
 		(pts
-			(xy 93.98 160.02)
 			(xy 93.98 162.56)
+			(xy 93.98 165.1)
 		)
 		(stroke
 			(width 0)
@@ -9221,8 +9268,8 @@
 	)
 	(wire
 		(pts
-			(xy 104.14 149.86)
 			(xy 104.14 152.4)
+			(xy 104.14 154.94)
 		)
 		(stroke
 			(width 0)
@@ -9232,8 +9279,8 @@
 	)
 	(wire
 		(pts
-			(xy 104.14 149.86)
-			(xy 121.92 149.86)
+			(xy 104.14 152.4)
+			(xy 121.92 152.4)
 		)
 		(stroke
 			(width 0)
@@ -9243,8 +9290,8 @@
 	)
 	(wire
 		(pts
-			(xy 104.14 160.02)
 			(xy 104.14 162.56)
+			(xy 104.14 165.1)
 		)
 		(stroke
 			(width 0)
@@ -9253,25 +9300,25 @@
 		(uuid "fb5b2c8e-326b-5a8c-97be-a1fe3e5d7bc2")
 	)
 	(junction
-		(at 43.18 137.16)
+		(at 43.18 139.7)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "05738328-bcfc-5ed5-8293-f261701e78cc")
 	)
 	(junction
-		(at 78.74 137.16)
+		(at 78.74 139.7)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "5b6c713a-515b-5d64-8e54-e499724b65ff")
 	)
 	(junction
-		(at 93.98 149.86)
+		(at 93.98 152.4)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "5d66efc1-7a37-54c6-83ab-37bbb2c017c2")
 	)
 	(junction
-		(at 104.14 149.86)
+		(at 104.14 152.4)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "bdeec5ff-85f2-51da-b75b-8ec0ea3ee2ac")

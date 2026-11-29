@@ -6836,7 +6836,7 @@
 				)
 			)
 		)
-		(property "Value" "TBD"
+		(property "Value" "2.5A 32V"
 			(at 0 1.83 0)
 			(layer "F.Fab")
 			(uuid "ee02451f-daa4-4f9c-a79b-a67cb0f4620a")
@@ -6893,7 +6893,7 @@
 				)
 			)
 		)
-		(property "Note" "Rating, part and footprint to be chosen with the pack, connector (2 A) and wiring. Place at the connector"
+		(property "Note" "Very fast-acting, one-time. Do not fit a larger or slower fuse. Place at the connector (docs/part-selection.md 3.15)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -6902,6 +6902,28 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "Littelfuse 046602.5NRHF"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4a5f514d-ff75-4bfe-b711-edf02e0ba150")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C187599"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e5ef012f-dda8-40b7-b402-d3128ad971d3")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -8862,7 +8884,7 @@
 				)
 			)
 		)
-		(property "Value" "TBD"
+		(property "Value" "3.6k"
 			(at 0 1.43 90)
 			(layer "F.Fab")
 			(uuid "2c2458c1-7ca2-49aa-a92e-90de9de0cc82")
@@ -8919,7 +8941,7 @@
 				)
 			)
 		)
-		(property "Note" "1 %, 590 ohm to 8.9k. Choose with the pack: 4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA (docs/part-selection.md 3.13)"
+		(property "Note" "247 mA (219 to 274 with tolerances). 1 %, 590 ohm to 8.9k. Others: 4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA (docs/part-selection.md 3.13)"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -8928,6 +8950,28 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "MPN" "0603WAF3601T5E"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "caaab65f-f0e3-445b-aefa-6134cad9a875")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC" "C22980"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "00994e9c-0e62-4fa4-bc9f-b17cb0a341e0")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)

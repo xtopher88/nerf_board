@@ -22,13 +22,13 @@ PASSIVE = {
     "2k": ("C4109", "0402WGF2001TCE"), "3.3k": ("C25890", "0402WGF3301TCE"), "4.7k": ("C25900", "0402WGF4701TCE"),
     "5.1k": ("C25905", "0402WGF5101TCE"), "10k": ("C25744", "0402WGF1002TCE"), "100k": ("C25741", "0402WGF1003TCE"),
     "1M": ("C26083", "0402WGF1004TCE"),
-    "0": ("C21189", "0603WAF0000T5E"), "24k": ("C23352", "0603WAF2402T5E"), "56k": ("C23206", "0603WAF5602T5E"),
+    "0": ("C21189", "0603WAF0000T5E"), "3.6k": ("C22980", "0603WAF3601T5E"), "24k": ("C23352", "0603WAF2402T5E"), "56k": ("C23206", "0603WAF5602T5E"),
     "470nF 25V": ("C92361", "CL05A474KA5NNNC"), "100nF 16V": ("C1525", "CL05B104KO5NNNC"),
     "1uF 25V": ("C52923", "CL05A105KA5NQNC"), "1uF 50V": ("C15849", "CL10A105KB8NNNC"),
     "10uF 10V": ("C19702", "CL10A106KP8NNNC"), "22uF 25V": ("C45783", "CL21A226MAQNNNE"),
     "100uF 6.3V": ("C15008", "CL31A107MQHNNNE"),
 }
-R_0603 = ("0", "24k", "56k")
+R_0603 = ("0", "3.6k", "24k", "56k")
 C_FP = {"1uF 50V": "C0603", "10uF 10V": "C0603", "22uF 25V": "C0805", "100uF 6.3V": "C1206"}
 
 
@@ -150,13 +150,15 @@ def build():
     d.group("battery", "Battery input and voltage sense",
             "Pad 1 = +, pad 2 = - (KiCad's pad numbers). Checked against SparkFun and Adafruit packs: check any other pack "
             "with a meter. SparkFun's own footprint numbers the two pads the other way round. There is no "
-            "reverse-battery protection. JST PH is rated 2 A. {F_BAT} is still to be chosen. Sense: 2.1 V at 4.2 V.")
+            "reverse-battery protection. JST PH is rated 2 A. {F_BAT} opens within 5 s at 5 A, the charger's absolute "
+            "maximum. Sense: 2.1 V at 4.2 V.")
     d.add("J", "Connector_Generic_MountingPin:Conn_01x02_MountingPin", "BATTERY", "PH2",
           {1: "VBAT_IN", 2: "GND", "MP": "GND"}, tag="J_BAT", lcsc="C295747", mpn="JST S2B-PH-SM4-TB(LF)(SN)",
           note="Pad 1 is + and pad 2 is -, checked against SparkFun and Adafruit packs (docs/TODO.md). Print + and - "
           "beside the connector")
-    d.add("F", "Device:Fuse", "TBD", "F1206", {1: "VBAT_IN", 2: "VBAT"}, tag="F_BAT",
-          note="Rating, part and footprint to be chosen with the pack, connector (2 A) and wiring. Place at the connector")
+    d.add("F", "Device:Fuse", "2.5A 32V", "F1206", {1: "VBAT_IN", 2: "VBAT"}, tag="F_BAT", lcsc="C187599",
+          mpn="Littelfuse 046602.5NRHF", note="Very fast-acting, one-time. Do not fit a larger or slower fuse. Place at the "
+          "connector (docs/part-selection.md 3.15)")
     d.r("VBAT", "VBAT_SENSE", "1M")
     d.r("VBAT_SENSE", "GND", "1M")
     d.c("VBAT_SENSE", "GND", "100nF 16V", note="At the ADC pin: supplies the sampling charge")
@@ -164,7 +166,7 @@ def build():
     d.group("charger", "LiPo charger with power path (BQ24074)",
             "Input limited to 500 mA (EN1 high, EN2 low). EN1 is fed from VBUS, not CHG_OUT, so it draws nothing from "
             "the battery. {R_CHG_ILIM} must still be fitted, or charging is disabled. {R_ISET} sets the charge current "
-            "(890 V / {R_ISET}) and MUST be chosen before ordering. {R_TMR} sets the timer to about 7.5 h. ITERM open: "
+            "(890 V / {R_ISET}): about 250 mA. The cell must allow 275 mA. {R_TMR} sets the timer to about 7.5 h. ITERM open: "
             "charging ends at 10 %.")
     d.add("U", "Battery_Management:BQ24074RGT", "BQ24074RGTR", "VQFN16",
           {13: "VBUS", 10: "CHG_OUT", 11: "CHG_OUT", 2: "VBAT", 3: "VBAT", 8: "GND", 17: "GND",
@@ -180,7 +182,7 @@ def build():
     d.r("CHG_TMR", "GND", "56k", tag="R_TMR", note="Charge timer about 7.5 h (5.6 to 9.3 h)")
     d.r("CHG_ILIM", "GND", "3.3k", tag="R_CHG_ILIM", note="Must be fitted. Only sets the limit (about 460 mA) if EN2 is "
         "high and EN1 is low; the 500 mA USB mode is used here")
-    d.R("CHG_ISET", "GND", "TBD", "R0603", tag="R_ISET", note="1 %, 590 ohm to 8.9k. Choose with the pack: "
+    d.r("CHG_ISET", "GND", "3.6k", tag="R_ISET", note="247 mA (219 to 274 with tolerances). 1 %, 590 ohm to 8.9k. Others: "
         "4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA "
         "(docs/part-selection.md 3.13)")
     d.r("CHG_STAT", "+3V3", "10k", tag="R_CHG_STAT", note="CHG is open-drain, low while charging")

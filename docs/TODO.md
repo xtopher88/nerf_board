@@ -23,16 +23,25 @@ names in brackets are the tags in `design.py`, which stay the same.
     RP2350 board has the connector reversed.
   - The **+** and **-** marks are printed on the back, in line with J2's pads (2026-11-28). **They show the polarity the board is
     wired for, not the polarity of any pack.**
-- [ ] Choose the battery fuse F1 (`F_BAT`): its rating, part and footprint. It depends on the pack, the 2 A connector and
-  the wiring.
+- [x] Battery fuse F1 (`F_BAT`): Littelfuse 046602.5NRHF, 2.5 A very fast, 1206 (2026-11-29). It must open within 5 s at
+  5 A, the charger's absolute maximum. **It cannot protect the chips from every short** (part-selection.md, 3.15).
+- [ ] Check the pack against F1. A short must stay below 50 A, so the pack, its wiring and J2 must total at least about
+  60 mohm.
+- [ ] **Firmware:** keep the average battery current at or below 1.8 A (about 1.5 A if it is hot near F1), and peaks at or
+  below 2 A. F1 does not protect the 2 A connector from smaller overloads.
 - [ ] Check that with no thermistor connected, the board does not charge.
 - [ ] Check the thermistor limits against the cell's datasheet, then test them hot and cold (part-selection.md, 3.12). Use
   the external thermistor or the board NTC, **never both**.
 
 ## Before ordering boards
 
-- [ ] Choose R11 (`R_ISET`), which sets the charge current. It is marked TBD. Choose it with the pack (part-selection.md,
-  3.13).
+- [x] R11 (`R_ISET`): 3.6k, 247 mA typical (owner, 2026-11-29: start at 250 mA).
+- [ ] Check the pack against R11. The cell must allow 274 mA. Packs over about 940 mAh need a longer charge timer, so a
+  larger R9 (part-selection.md, 3.13).
+- [x] F1 and R11 are in `pcb/` (2026-11-29).
+- [x] JLCPCB order files made, and `checks.release` turned on (2026-11-29).
+- [ ] **Owner:** work through [ordering.md](ordering.md). Check every part in JLC's placement preview, especially on the
+  back, and ask JLC about the rails and the parts at the edges. Do both before paying.
 - [ ] Decide the USB input limit. The schematic uses the charger's 500 mA USB mode.
 - [x] Draw the Micro-Lock Plus footprints (505567-0271 and -0371). Done 2026-11-28 from Molex's drawing 5055670000-SD
   rev D3. Molex's 3D models line up with the pads and the board edge. They are in the shared library.
@@ -42,6 +51,8 @@ names in brackets are the tags in `design.py`, which stay the same.
   battery connector and buttons match. USB-C has small differences, listed in its library record
   (`parts:HRO_TYPE-C-31-M-12`). All three now have 3D models.
 - [ ] Compare the module footprint with the maker's drawing, and check the land patterns of the ICs and the 1206 capacitors.
+  The module and IC pads were compared with **JLC's own footprints** on 2026-11-29. Every numbered pad lands on the right
+  one, and the pin names match wherever JLC gives them (not for U1). This is not a check against the makers' drawings.
 - [x] USB-C connector: HRO TYPE-C-31-M-12 (owner, 2026-11-28). Its legs reach about 63 % through the 1.6 mm board. Molex
   217179-0001's reach about 38 %.
 - [x] USB-C sticks out 0.50 mm past the board edge (owner, 2026-11-28).
@@ -69,7 +80,9 @@ names in brackets are the tags in `design.py`, which stay the same.
   back on, but a normal reset does not switch it off ([STATUS.md](STATUS.md)).
 - [ ] Optional: a low-power mode when the board is on and hot. The ESP32 cannot read the battery temperature on this board
   ([STATUS.md](STATUS.md)).
-- [ ] The battery-connection current (about 16 A peak with assumed wiring) against the chosen fuse and pack.
+- [x] The battery-connection current against F1: about 17 A peak with a 150 mohm source. At most about 1 % of F1's melting
+  I2t, even with a 50 mohm source.
+- [ ] The battery-connection current against the pack's own protection, once a pack is chosen.
 - [x] 100k pull-downs on LED_DATA1 to LED_DATA3 (R39 to R41): added 2026-11-29. They hold the buffer inputs low while the MCU
   is in reset. VLED can stay up then, because this TPS2553 does not discharge its output.
 - [x] LED_DATA3 and STATUS_LED pin swap: tried and not applied ([STATUS.md](STATUS.md)).
@@ -114,6 +127,6 @@ names in brackets are the tags in `design.py`, which stay the same.
 ## Documents
 
 - [x] Rewrite README.md for the real design (2026-11-28). The original is now [original-concept.md](original-concept.md).
-- [ ] Update README.md when its open items change: the status note, soft start, F1, R11, the battery polarity and the final
+- [ ] Update README.md when its open items change: the status note, soft start, the battery polarity and the final
   routing. After any layout change, run `tools/readme_image.py` again. It makes the front and back pictures
   from the real board unless given another one.

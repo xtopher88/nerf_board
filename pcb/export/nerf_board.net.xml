@@ -2,7 +2,7 @@
 <export version="E">
   <design>
     <source>C:\Projects\AI_Design\nerf_board\pcb\nerf_board.kicad_sch</source>
-    <date>2026-11-29T02:24:26</date>
+    <date>2026-11-29T10:29:24</date>
     <tool>Eeschema 10.0.3</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
@@ -273,18 +273,22 @@
       </units>
     </comp>
     <comp ref="F1">
-      <value>TBD</value>
+      <value>2.5A 32V</value>
       <footprint>nerf_board:Fuse_1206_3216Metric</footprint>
       <fields>
+        <field name="MPN">Littelfuse 046602.5NRHF</field>
+        <field name="LCSC">C187599</field>
         <field name="Function">F_BAT</field>
-        <field name="Note">Rating, part and footprint to be chosen with the pack, connector (2 A) and wiring. Place at the connector</field>
+        <field name="Note">Very fast-acting, one-time. Do not fit a larger or slower fuse. Place at the connector (docs/part-selection.md 3.15)</field>
         <field name="Footprint">nerf_board:Fuse_1206_3216Metric</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="Fuse" description="Fuse"/>
+      <property name="MPN" value="Littelfuse 046602.5NRHF"/>
+      <property name="LCSC" value="C187599"/>
       <property name="Function" value="F_BAT"/>
-      <property name="Note" value="Rating, part and footprint to be chosen with the pack, connector (2 A) and wiring. Place at the connector"/>
+      <property name="Note" value="Very fast-acting, one-time. Do not fit a larger or slower fuse. Place at the connector (docs/part-selection.md 3.15)"/>
       <property name="Sheetname" value="USB-C, battery and charging"/>
       <property name="Sheetfile" value="charge.kicad_sch"/>
       <property name="ki_keywords" value="fuse"/>
@@ -716,18 +720,22 @@
       </units>
     </comp>
     <comp ref="R11">
-      <value>TBD</value>
+      <value>3.6k</value>
       <footprint>nerf_board:R_0603_1608Metric</footprint>
       <fields>
+        <field name="MPN">0603WAF3601T5E</field>
+        <field name="LCSC">C22980</field>
         <field name="Function">R_ISET</field>
-        <field name="Note">1 %, 590 ohm to 8.9k. Choose with the pack: 4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA (docs/part-selection.md 3.13)</field>
+        <field name="Note">247 mA (219 to 274 with tolerances). 1 %, 590 ohm to 8.9k. Others: 4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA (docs/part-selection.md 3.13)</field>
         <field name="Footprint">nerf_board:R_0603_1608Metric</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="R" description="Resistor"/>
+      <property name="MPN" value="0603WAF3601T5E"/>
+      <property name="LCSC" value="C22980"/>
       <property name="Function" value="R_ISET"/>
-      <property name="Note" value="1 %, 590 ohm to 8.9k. Choose with the pack: 4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA (docs/part-selection.md 3.13)"/>
+      <property name="Note" value="247 mA (219 to 274 with tolerances). 1 %, 590 ohm to 8.9k. Others: 4.7k = 189 mA, 3.0k = 297 mA, 2.2k = 405 mA, 1.8k = 494 mA, 1.5k = 593 mA, 1.2k = 742 mA (docs/part-selection.md 3.13)"/>
       <property name="Sheetname" value="USB-C, battery and charging"/>
       <property name="Sheetfile" value="charge.kicad_sch"/>
       <property name="ki_keywords" value="R res resistor"/>

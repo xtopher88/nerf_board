@@ -124,7 +124,7 @@ class Case:
     """One set of conditions."""
     vbat: float = 4.2
     r_src: float = 0.15             # cell, its protection, connector and 100 mm of wire. Assumed: no pack is chosen
-    r_fuse: float = 0.03            # assumed: F1 is not chosen
+    r_fuse: float = 0.023           # F1, Littelfuse 046602.5: nominal cold resistance (466 series datasheet, 10/10/16)
     l_src: float = 0.3e-6           # assumed: battery lead inductance
     r_bat_out: float = R_BAT_OUT_TYP
     q1: str = "typ"                 # Q1 threshold: min, typ or max

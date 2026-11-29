@@ -10,8 +10,8 @@ These are proposals. A part is chosen when `design.py` carries its `lcsc=`.
 **Decided 2026-11-28 (owner):** ESP32-S3-WROOM-1-N16R8; WS2812B-V6 LEDs, with power that can be switched fully off on low
 battery; no buck-boost, so 3V3 comes from an LDO; IMU in v1; no microSD; DMP2035U latch FET; JST PH 2-pin battery
 connector, with no reverse-battery protection; a 2-pin Micro-Lock Plus thermistor connector in parallel with the optional
-board NTC; Micro-Lock Plus for the LEDs, speaker and switches; charge current set later by a resistor, for a 2 to 4 hour
-charge; a sensible antenna layout for 2 to 4 ft of range; right-angle bootloader buttons. The board edges decide the
+board NTC; Micro-Lock Plus for the LEDs, speaker and switches; charge current set by a resistor, for a 2 to 4 hour
+charge (250 mA to start with, 2026-11-29); a sensible antenna layout for 2 to 4 ft of range; right-angle bootloader buttons. The board edges decide the
 placement: see [floor-plan.md](floor-plan.md). The schematic is drawn ([schematic.md](schematic.md)), and open items
 are in [TODO.md](TODO.md).
 
@@ -76,11 +76,12 @@ nearest figures at 10 % THD+N are 0.93 W into 8 ohm at 3.7 V, and 3.2 W into 4 o
 | 470 nF 25 V X5R 0402 (C5, soft start) | Samsung CL05A474KA5NNNC | C92361 | E | 124,089 | 0.02 | Replaces 22 nF (simulated, STATUS.md). JLC's local catalogue showed no Basic 470 nF 0402 |
 | 1 M, 100 k, 10 k, 5.1 k, 330 R, 0402 1 % | UNI-ROYAL | C26083, C25741, C25744, C25905, C25104 | B | over 1.9 M each | <0.01 | |
 | LED switch R_ILIM, 24 k 1 %, 0603 | UNI-ROYAL | C23352 | B | 605,579 | <0.01 | 1.00 to 1.16 A limit (TI's equations, resistor tolerance not included) |
-| R_ISET, 1 %, 0603 | **Value to be chosen** (3.13) | see 3.13 | B | | <0.01 | Sets the charge current |
+| R_ISET, 3.6 k 1 %, 0603 | UNI-ROYAL 0603WAF3601T5E | C22980 | B | 394,976 | <0.01 | About 250 mA charge (3.13). Stock on 2026-11-29 |
+| Battery fuse F1, 2.5 A 32 V very fast, 1206 | Littelfuse 046602.5NRHF | C187599 | E | 1,595 | 0.08 | Must open within 5 s at 5 A (3.15). Stock on 2026-11-29 |
 | R_TMR, 56 k 1 %, 0603 | UNI-ROYAL | C23206 | B | 555,873 | <0.01 | Charge safety timer (3.13) |
 | Thermistor connector link, 0 ohm, 0603 | UNI-ROYAL | C21189 | B | 14,087,901 | <0.01 | Remove it before fitting the board NTC (3.12) |
 
-R_ILIM and the remaining charger resistors are not chosen yet. They depend on the input current limit and the cell.
+The charger's R_ILIM depends on the USB input current limit, which is not decided yet.
 
 ### Connectors, switches and indicator
 
@@ -408,7 +409,7 @@ This changes the README's non-goal of "Switched LED power".
 - **Firmware must enforce the total.** It knows the LED count and the colours being sent, so it can estimate the current
   and dim all outputs together, especially during loud audio. Make the limit a setting, so users can lower it.
 - **Hardware does not cap the whole board.** The LED limit (1.16 A) plus 1.5 A on VSYS is 2.7 A, which is over PH's rating.
-  Add a fuse at the battery connector, sized with the pack, connector and wiring; it is not chosen yet. The pack's
+  Add a fuse at the battery connector, now chosen: F1, 2.5 A (3.15). The pack's
   protection is a backup.
 - **Packs must supply 2 A continuously,** for example 1000 mAh at 2C or 2000 mAh at 1C. Their protection must not trip on
   normal peaks. Smaller packs need a lower firmware limit.
@@ -481,10 +482,25 @@ TS --+-- 0 ohm link -- thermistor connector -- GND
 - **Removing VHB can tear the pouch.** Consider a wrap or carrier around the cell, with the VHB on that. Tell users not to
   peel or pry a stuck cell.
 
-### 3.13 Charge current: set later with R_ISET
+### 3.13 Charge current: 250 mA to start with
+
+**Owner, 2026-11-29: start at 250 mA. R_ISET (R11) is 3.6 k 1 % (C22980, basic).** The exact value would be 3.56 k.
+
+- **Charge current:** 247 mA typical, **219 to 274 mA** with the charger's spread and the resistor's 1 %. The cell must
+  allow 274 mA, which is 0.5C for a 550 mAh cell. Pre-charge is about 24 mA, and charging ends at about 25 mA.
+- **Pack size:** about 380 to 760 mAh for a 2 to 4 hour charge (1.3 x capacity / current). 1000 mAh takes about 5.3 h.
+- **Safety timer:** with R_TMR at 56 k, it is 5.6 h at its shortest. At the lowest charge current, that covers packs up
+  to about **940 mAh**. A larger pack could stop early with a timer fault. Raising R_TMR to 68 k (6.8 h at its shortest)
+  would cover about 1140 mAh.
+- **The 2 A pack rule (3.11) still applies.** A 380 to 760 mAh pack needs a discharge rating of 5.3C to 2.6C to supply
+  2 A. A 1000 mAh 2C pack can supply it, but charges slowly and is over the 940 mAh timer limit.
+- **Heat:** about 0.4 W, with 5 V USB and a 3.5 V cell. **USB:** of the typical 475 mA input limit, about 230 mA is left
+  for the board before charging slows down.
+
+The rest of this section covers other values.
 
 No fast charging: the target is a 2 to 4 hour charge. R_ISET has an 0603 footprint, placed where it is easy to change.
-**Choose its value when the pack is chosen, and before ordering boards.** Charge current is 890 / R_ISET, from 100 mA to
+**Check its value against the pack before ordering boards.** Charge current is 890 / R_ISET, from 100 mA to
 1.5 A.
 
 These basic 1 % 0603 resistors cover common pack sizes. Charge time is estimated at 1.3 x capacity / current:
@@ -531,6 +547,83 @@ To enter the bootloader, use either method:
 2. With the board off, hold BOOT while plugging in USB, then release BOOT.
 
 Both need GPIO46 low at reset, its default, so nothing on the board may pull it high.
+
+### 3.15 Battery fuse: 2.5 A, very fast
+
+**Owner, 2026-11-29:** choose the fuse from the most current the board can take. In a short, it should open before other
+parts are damaged, where possible. The pack has its own protection.
+
+**F1 is the Littelfuse 046602.5NRHF** (C187599, 466 series, 1206, one-time). The data is from the datasheet revised
+10/10/16, which JLC's record links to. It is saved as `C:\Projects\AI_Design\datasheets\Littelfuse-466.pdf`. JLC's
+link for the 3 A part gives a 2011 revision with slightly different resistances.
+
+**It is matched to the charger's battery path:** 5 A absolute maximum and 4.5 A recommended, both continuous (TI
+SLUS810N, 8.1 and 8.3). TI gives no limit for shorter pulses. Every 466 fuse must open within 5 s at twice its rating, so
+**2.5 A is the largest rating that must open at 5 A** (at 25 C).
+
+| Rating | Opens within 5 s | Opens within 0.2 s | Typical time at 5 A | Melting I2t | Cold resistance | Continuous, 25 / 70 C |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 A | 4 A | 6 A | under 0.1 s | 0.23 A2s | 30 mohm | 1.50 / 1.20 A |
+| **2.5 A** | **5 A** | **7.5 A** | **under 0.1 s** | **0.35 A2s** | **23 mohm** | **1.88 / 1.50 A** |
+| 3 A | 6 A | 9 A | **over 100 s** | 0.58 A2s | 19 mohm | 2.25 / 1.80 A |
+
+The typical times are read from the average curves at 25 C, so they are approximate and not guaranteed. I2t and
+resistance are nominal. The continuous figures are Littelfuse's 75 %, times 80 % at 70 C. At 50 C the curve shows about
+90 %, or about 1.7 A for the 2.5 A fuse.
+
+- **Why not 2 A:** 1.5 A continuous is too little for the 2 A budget. The hardware limits allow 2.7 A (3.11), and a 2 A
+  fuse typically opens after 100 s at about 3.1 A.
+- **Why not 3 A:** at 5 A it typically takes over 100 s and may not open at all. That would leave the charger at its
+  absolute maximum.
+- **Why not a resettable fuse (PTC):** they are too slow. JLC lists 1.5 s for most of its 2 A 1206 parts.
+
+**What acts first in each fault:**
+
+| Fault | What acts first |
+|---|---|
+| Short on VBAT, including a charger or LED switch that has failed short | **F1 or the pack's protection.** With a 300 to 80 mohm source, 13 to 41 A flows and F1 takes roughly 3 to 0.2 ms |
+| Hard short on CHG_OUT or VSYS | **The charger,** typically after 250 us. It retries every 60 ms (see below) |
+| Overload on CHG_OUT or VSYS | The charger trips at a 200 to 300 mV drop: about 5 A typical, 2 to 6 A with its spread. **F1 must also open at 5 A and above** |
+| Short on VLED or an LED lead | The LED switch limits the current to 1.00 to 1.16 A. F1 should not open |
+| Short on 3V3 or the speaker | The LDO (1.78 A at most) or the amplifier (2.8 A typical) limits the current |
+| Short before F1 (J2, its vias and the first track) | **Only the pack's protection** |
+| Battery connected backwards | **Not protected,** by design. F1 may open, but parts may already be damaged |
+
+**What it cannot do:**
+
+- **No fuse can be sure of opening before a chip is damaged.** Chips can fail in microseconds, and even in a hard short
+  this fuse needs about 0.2 ms or more. The chips' datasheets give no I2t limits, so their survival cannot be proved.
+- **In a hard short on CHG_OUT,** about 27 A flows until the charger turns off (80 mohm source, 50 mohm charger). That is
+  over its 5 A continuous rating, for about 250 us. F1 does not open in time. One pulse is about 0.19 A2s, or 54 % of
+  F1's melting I2t, so repeated retries might open F1. This was not simulated.
+- **In a hard short on VSYS,** Q1's resistance lowers that to about 21 to 24 A. **Q1's pulsed limit is 24 A,** and a pack
+  with lower resistance could go over it.
+- **Between 2 A and about 4 A, F1 may never open.** J2 is rated 2 A, so **firmware must still limit the total current.**
+  Keep the long-term average at or below 1.8 A at 25 C, or about 1.5 A if it is hot near the fuse. Short peaks to 2 A are
+  fine.
+- **In the cold, it takes more current to open.** The curve shows about 110 % at -10 C, so the 5 A point moves to about
+  5.5 A.
+- **It can safely break up to 50 A.** If the pack, its wiring and J2 total less than about 60 mohm, a short on a full pack
+  could exceed that. **Check the pack.** The lowest value in the turn-on simulations is 80 mohm.
+- **A blown fuse has to be replaced by soldering.** Find the fault first. Never fit a larger or slower fuse, or a wire.
+
+**Connecting the battery does not stress it.** This was simulated with each fuse's resistance. With F1 and a 50, 80, 150
+or 300 mohm source, the surge peaks at 26, 22, 17 or 11 A. It is so short that its I2t is only 0.0036 to 0.0008 A2s, **at
+most about 1 % of F1's 0.35 A2s.** By hand, half C x V^2 / R agrees to about 2 %. The capacitors' DC-bias loss is left
+out, which makes the surge worse. The turn-on inrush (1.24 A at most) is far below F1's rating.
+
+**The copper after F1 should outlast it in a hard short.** The narrowest part of the main battery path is two 0.25 mm
+links at the charger's pins, about 2 mm long together (read from the routed board). With 35 um copper and no heat loss, a
+0.25 mm track needs about 1.8 A2s to warm by 150 C, and 6.4 A2s to melt. With 28 um copper, those are about 1.1 and
+4.1 A2s. F1's nominal melting I2t is 0.35 A2s, not counting its arcing time or tolerance. Wider tracks have more margin.
+At a steady 5 A, a simple heat-flow estimate gives about a 30 C rise in the links, if the wide track keeps one end cool.
+The wider tracks' heating was not simulated.
+
+**Footprint:** the routed KiCad 1206 pads are kept. They are 1.25 x 1.75 mm with a 1.55 mm gap. Littelfuse's reflow pads
+are 1.14 x 2.03 mm with a 1.52 mm gap. KiCad's are 0.28 mm narrower, but still wider than the 1.52 mm body.
+
+**The cutoffs in 3.5 do not change,** because the battery is measured after F1. F1 drops about 46 mV at 2 A when cold, and
+more when warm (77 mV at 2.5 A).
 
 ## 4. Parts JLC cannot supply for assembly
 
@@ -586,7 +679,8 @@ capacitors use KiCad's 1206 footprint.
 | Qwiic | Not included: only the parts this board needs |
 | Buttons | Right-angle, beside USB-C. Proposed part: SKRTLAE010 |
 | Placement | Set by the board edges ([floor-plan.md](floor-plan.md)) |
-| Charge current | Set later with R_ISET, for a 2 to 4 hour charge. No fast charging |
+| Charge current | 250 mA to start with: R_ISET 3.6 k (2026-11-29; 3.13). No fast charging |
+| Battery fuse | Chosen from the board's limit (2026-11-29). Proposed part: Littelfuse 046602.5NRHF, 2.5 A very fast (3.15) |
 | Antenna | Good layout, for 2 to 4 ft of range. 15 mm of clearance is a target, not a requirement |
 
 **Still open**
@@ -594,7 +688,7 @@ capacitors use KiCad's 1206 footprint.
 | # | Decision | Recommendation |
 |---|---|---|
 | 1 | Board size and mounting | Proposed: 30 x 46 mm, plus 6 mm for the antenna and about 10.5 mm thick, with one M2 hole and 4 layers. Does it fit the prop? ([floor-plan.md](floor-plan.md)) |
-| 2 | Target pack | Its size, continuous current, protection trip current, and charging current and temperature limits. These set R_ISET, the fuse and the firmware limit |
+| 2 | Target pack | Its size, continuous current, protection trip current, and charging current and temperature limits. Check them against R_ISET (274 mA at most), the charge timer, the fuse and the firmware limit (3.13, 3.15) |
 | 3 | USB input current limit | The schematic uses 500 mA. Choose with R_ISET if larger packs need more (3.13) |
 
 ## 7. Not verified
@@ -623,6 +717,8 @@ capacitors use KiCad's 1206 footprint.
 
 ## Sources
 
+- Battery fuse: Littelfuse 466 series datasheet, revised 10/10/16, from the link in JLC's C187599 record. Littelfuse's
+  own site refused automated access.
 - Parts data: JLCPCB Open API through `kicad_builder.jlc`. Local catalogue synced 2026-11-27: 7,328,430 parts, 351 basic.
 - Datasheets: TI SLUS810N (BQ2407x), SBVS320D (TLV755P), SBVS322C (TLV757P), SCLS743E (SN74LV1T34), SCLS745D (SN74LV1T125) and the
   SN74AHCT1G125; Bosch BST-BMI270-DS000-08 (BMI270). The rest are the makers' datasheets linked from the JLC records.

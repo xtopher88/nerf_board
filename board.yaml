@@ -228,8 +228,30 @@ rules:
       (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'")
       (constraint hole_clearance (min 0.28mm)))
 
+export:
+  # What JLC's own parts need in the placement file, worked out on 2026-11-29 by comparing each footprint's pads, legs,
+  # pegs and pin names with JLC's footprint (kicad_builder/docs/jlc.md). NOT yet checked in JLC's preview. `rotate` is
+  # counter-clockwise, seen from the part's own side. Not listed, so no correction: U2, D4 (JLC's pad 1 is the anode and
+  # KiCad's is the cathode, so matching numbers would turn it the wrong way), D1 and D5 to D11, J2 (0.08 mm at most),
+  # and the resistors, capacitors and fuse.
+  jlc_corrections:
+    C37704: {rotate: 180}                        # D2, D3 (BAT54C)
+    C110499: {rotate: 180}                       # Q1
+    C8545: {rotate: 180}                         # Q2
+    C7519: {rotate: -90}                         # U1 (back)
+    C485517: {rotate: -90}                       # U3
+    C2836813: {rotate: 180}                      # U5, IMU (back)
+    C910544: {rotate: -90}                       # U6, amplifier (back)
+    C55266: {rotate: 180}                        # U7
+    C473338: {rotate: -90}                       # U8 to U10 (back)
+    C2913202: {move: [0, -3.627]}                # U4, module: JLC's origin is the middle of its pads
+    C165948: {move: [0, 1.424]}                  # J1, USB-C (back): from the four shell legs, which hold it in place
+    C5197296: {rotate: 180, move: [0, 0.477]}    # J3 to J8 (back)
+    C3015240: {rotate: 180, move: [0, 0.477]}    # J9 to J11 (back)
+    C110293: {move: [0, -0.075]}                 # SW1, SW2: from the pads and locating pegs
+
 checks:
-  release: false
+  release: true      # going to fabrication (owner, 2026-11-29)
   # Antenna end of the module, USB-C front, button plungers, and the cable faces of the connectors (on the back)
   overhang_allowed: [U_MCU, J_USB, SW_BOOT, SW_RESET, J_BAT, J_TH, J_SPK, J_LED1, J_LED2, J_LED3,
                      J_TRIG, J_MODE, J_AUX1, J_AUX2]

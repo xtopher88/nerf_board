@@ -44,14 +44,14 @@ BACK_LABELS = {
     "AUX2": ("AUX2", "extra switch"),
 }
 # Front. The same, but each line runs to the part itself. The side is chosen here, so that lines do not cross other
-# labelled parts. F1 goes by its reference, because R11 has the same value (TBD) until both are chosen.
+# labelled parts. F1 goes by its reference, so changing its rating does not lose its label.
 MODULE = "WROOM-1-N16R8"
 FRONT_LEFT = {
     MODULE: ("PROCESSOR", "ESP32-S3 module"),
     "USB WAKE": ("USB WAKE", "solder jumper"),
     "TPS2553DBVR": ("LED SWITCH", "LED power and current limit"),
     "BQ24074RGTR": ("CHARGER", "battery and USB power"),
-    "F1": ("FUSE", "battery, not chosen yet"),
+    "F1": ("FUSE", "battery, 2.5 A"),
     "10k B3950 DNI": ("THERMISTOR", "optional, not fitted"),
 }
 FRONT_RIGHT = {

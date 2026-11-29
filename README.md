@@ -18,9 +18,9 @@ The board only senses the trigger and other switches. It does not drive flywheel
 | **Size** | 30 x 46 mm, or 30 x 52 mm with the antenna. 4 layers, one M2 mounting hole. Connectors are on the back, 5.5 mm tall at most |
 
 > [!WARNING]
-> **This is a revision A design that has not been built or tested. Do not order boards from these files yet.** The schematic
-> is complete and the board is routed, but the layout has not been reviewed. The battery fuse (F1) and
-> charge-current resistor (R11) have not been chosen.
+> **This is a revision A design that has not been built or tested.** The schematic is complete, the board is routed, and
+> the JLCPCB order files are ready, but a person has not reviewed the layout yet. **Before ordering, follow
+> [docs/ordering.md](docs/ordering.md),** which includes checking every part in JLC's placement preview.
 > **There is no firmware in this repository yet.** Figures below come from datasheets and calculations, not measurements.
 > See [docs/STATUS.md](docs/STATUS.md) for progress.
 
@@ -113,15 +113,20 @@ A TLV75733P provides the 3.3 V supply. It is rated for up to 1 A, but its actual
 
 **Choosing a battery:** use a protected pack that can supply 2 A continuously. That is also the limit of the battery
 connector, so the firmware must limit the total current used by the sound and LEDs. The LED power switch limits only the
-LEDs, and fuse F1 has not been chosen yet.
+LEDs.
+
+**Fuse:** F1 is a 2.5 A, very fast, one-time fuse. At room temperature it must open within 5 seconds at 5 A. **It does not
+protect the 2 A connector from smaller overloads, and it cannot protect the chips from every short.** If it blows, find the
+fault, then fit the same type. Never use a larger or slower fuse.
 
 ### Charging and battery monitoring
 
 The BQ24074 charges the battery and can power the processor and sound from USB at the same time.
 
 - **USB current:** limited to 500 mA, shared between charging and the running board. Using the board slows charging.
-- **Charge current:** set by R11 and limited by the USB current available. R11 must suit the battery. The aim is a 2 to 4
-  hour charge.
+- **Charge current:** about 250 mA (219 to 274 mA), set by R11 (3.6k) and limited by the USB current available. **The
+  battery must allow at least 275 mA.** Batteries of about 380 to 760 mAh take an estimated 2 to 4 hours. Above about
+  940 mAh, the charge timer could stop charging early.
 - **Battery temperature:** the charger pauses when the thermistor reads too hot or too cold. The calculated range is about
   3.5 to 47 C. **The actual limits vary, and many LiPo cells must not be charged above 45 C.** Check the battery's
   datasheet.

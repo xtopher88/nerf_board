@@ -1,6 +1,6 @@
 # Status and where to pick up
 
-Updated 2026-11-29, after the connectors moved to the back and the board was routed. Start here, then use [TODO.md](TODO.md) for the
+Updated 2026-11-29, after the JLCPCB order files were made. Start here, then use [TODO.md](TODO.md) for the
 full list.
 
 ## In short
@@ -23,7 +23,17 @@ full list.
 - **The IMU is the Bosch BMI270 (C2836813),** and only that part is supported (owner, 2026-11-29). Its pins 2 and 3 are left open,
   because Bosch says never to connect them to ground. Its I2C address is 0x68. **It is now on the back, which changes its axis
   directions.** Firmware must load Bosch's 8 KB configuration file after every power-up or soft reset.
-- **Next:** the owner's review, the VSYS dip and LED switch-on simulations, and the questions below.
+- **F1 is a 2.5 A very fast fuse** (Littelfuse 046602.5NRHF, C187599). The owner's rule is to choose it from the most current
+  the board can take (2026-11-29). It must open within 5 s at 5 A, the charger's absolute maximum. **It cannot protect the
+  chips from every short** (part-selection.md, 3.15).
+- **R11 is 3.6k** (C22980), for the owner's 250 mA starting charge rate: 247 mA typical, 219 to 274 mA (part-selection.md,
+  3.13).
+- **F1 and R11 are now in `pcb/` too.** On the board, only those two parts' values, notes and part numbers changed.
+- **The JLCPCB order files are in `pcb/export/jlc/`,** and [ordering.md](ordering.md) has the settings and steps. **Do not pay until
+  JLC's placement preview has been checked.** The angles for parts on the back follow a rule that JLC does not document. Ask JLC
+  about the rails and the parts at the edges: Standard assembly needs at least 70 x 70 mm, and its terms ask for 2.5 mm from part to edge.
+- **`checks.release` is on,** because the owner asked to get the board ready to order (2026-11-29).
+- **Next:** the owner's review, the JLC preview, the VSYS dip and LED switch-on simulations, and the questions below.
 
 ## The board
 
@@ -32,7 +42,8 @@ full list.
 | Size | 30 x 46 mm, plus 6 mm for the antenna. 4 layers, 1.6 mm. 109 parts, 45 of them on the back |
 | Schematic | ERC clean. All 334 pins match the design |
 | Real board, `pcb/nerf_board.kicad_pcb` | **Routed.** 844 tracks and vias, 0 DRC errors, 0 open connections, 0 parity issues. 4 silkscreen warnings, where the module and USB-C hang over the edge |
-| Project checks | 17 passed, 15 skipped, none failed |
+| Project checks, with release on | 22 passed, 10 skipped, none failed. Skipped: 6 placement limits that are not set, the golden placement (needs the owner's approval), and 3 optional checks that do not apply |
+| Order files, `pcb/export/jlc/` | Gerbers (4 copper layers, 30 x 46 mm), BOM (40 lines) and CPL (103 parts, 45 on the back). The saved copper fills match a fresh refill. Every BOM line was in stock on 2026-11-29 |
 | `build/route/compact46/` | The same routed board, with the files it was made from. Not in git |
 | Other saved routes (`bmi8`, `4layer`, `pd2`) | **Out of date:** all three are the 66 mm board. Do not use them |
 
@@ -49,6 +60,20 @@ Owner decisions on 2026-11-28, still in force:
 
 More detail: [floor-plan.md](floor-plan.md) (placement and routing), [schematic.md](schematic.md) (the GPIO table, which firmware
 must use) and [part-selection.md](part-selection.md) (parts and the reasons for them).
+
+## Changing a value on the routed board
+
+F1 and R11 were updated this way on 2026-11-29. Never use `build`.
+
+1. Close KiCad. Check whether it saved any changes. On 2026-11-29 it only added schematic-editor defaults to
+   `nerf_board.kicad_pro`.
+2. Change `design.py`. From `C:\Projects\AI_Design\kicad_builder`, run
+   `.venv\Scripts\python.exe -m kicad_builder C:\Projects\AI_Design\nerf_board sync`. It regenerates the schematic and
+   copies the part numbers and notes to the board. **It does not copy values.**
+3. Set the same Value on the board's part, and change nothing else. Otherwise DRC's parity check gives a
+   `footprint_symbol_mismatch` warning. **`check` does not compare values,** so read the DRC report.
+4. Run `export erc drc netlist pdf bom jlc`, `check`, `tools\netcheck.py` and `tools\route_audit.py`. If a name or a place
+   in the README pictures changed, run `tools\readme_image.py` too.
 
 ## The simulations
 
@@ -70,8 +95,12 @@ The code is in `tools/sim/`. It runs on the `ngspice.dll` that comes with KiCad,
 - **Do not use a SPICE file without reading it.** A file downloaded as "DMP2035U" held a BZX84C3V3T Zener diode. Its address was a guess.
   It was never used. Diodes and Nexperia both refused automated access (HTTP 403), so do not try to get around that. If
   the owner downloads their DMP2035U and BAT54C models by hand, compare them with ours.
-- **Assumed, not from datasheets:** 80, 150 or 300 mohm for the pack and its wiring, 30 mohm for the fuse (no pack or fuse is
-  chosen yet), and 0.3 uH for the battery leads. The charger's protection is measured from its voltage drop but not simulated:
+- **Fuse resistance:** 23 mohm since 2026-11-29, F1's nominal cold value. Before that it was an assumed 30 mohm. With 23 mohm,
+  the final design's 36 combinations, `plug` and `spread` were rerun, with no failed runs. The 36 combinations still peak at 0.61
+  to 0.90 A with a largest drop of 89 mV, and 470 nF still uses at most 61 % of the limit in `spread`. The 220 nF peak
+  went from 1.97 to 1.98 A. Results that were not rerun used 30 mohm.
+- **Assumed, not from datasheets:** 80, 150 or 300 mohm for the pack and its wiring (no pack is chosen yet), and 0.3 uH for
+  the battery leads. The charger's protection is measured from its voltage drop but not simulated:
   its output never turns off. The pack's own protection is not modelled.
 - **Simplifications:** Q1's gate-drain capacitance is fixed at 190 pF, its lowest value in this range. The 10 uF ceramics have no DC-bias
   loss. Both tend to make the inrush slightly worse. The LDO model leaves out its foldback limit below 1.3 V and its output discharge.
@@ -185,9 +214,9 @@ The chosen values passed all three. They used nominal R15 and C5, the typical ba
   and the charger model is simple: at 3.3 V with slow pairs, it feeds the board without help from the battery.
 - **Connecting the battery** (`latch plug`), 20 ms, three cases. It does not turn the board on: gate drive stays at or below 24 mV and VSYS
   below 1 mV. That is too short for the gate to settle when hot, so use the stay-off results for that. **With the old values, the 65 C worst case
-  turned on.** The battery current peaks at about 16 A with every set of values, because it is charging the ceramic capacitors,
-  not going through Q1. It depends on the assumed wiring and leaves out contact resistance. **Check it against the fuse and
-  the pack's protection once they are chosen.**
+  turned on.** The battery current peaks at about 17 A with every set of values, because it is charging the ceramic capacitors,
+  not going through Q1. It depends on the assumed wiring and leaves out contact resistance. It is at most about 1 % of F1's
+  melting I2t, even with a 50 mohm source (part-selection.md, 3.15). **Check it against the pack's protection once a pack is chosen.**
 
 **For the firmware:** turn-off is now slower. If the ESP32 resets from low voltage while Q1 is still partly on, its current drops
 and 3V3 can recover. If it then starts and sets `PWR_HOLD` high, the board comes back on. The simulation does not model a reset or a restart.
@@ -248,8 +277,8 @@ Four runs each is a small sample, but the crossing counts and the pin map score 
    `spread` takes a few minutes. ngspice can hang without giving an error, so run the tests with a time limit.
    Anything a test does not set comes from `design.py`. `latch.py` keeps the old values as `OLD`, for comparison. `sweep` changes
    only R15 and C5, so `sweep 10k/22nF` now uses 10k for R14, R16 and R18, not the old 100k.
-2. **If a value changes again:** do not run `build`, because it would erase the routing. Close KiCad, read what the engine's `sync` command does, and try it on a copy
-   first. It has not been used on this board. Then run `export erc drc netlist pdf bom`, `check` and `python tools\netcheck.py`.
+2. **If a value changes again:** do not run `build`, because it would erase the routing. Follow "Changing a value on the routed board", and try it on a copy
+   first. Then run `export erc drc netlist pdf bom`, `check` and `python tools\netcheck.py`.
 3. **Write up the results** and tick off the simulation items in [TODO.md](TODO.md).
 4. **Review the routed board** in KiCad, then go through "Still open in the routing" in [floor-plan.md](floor-plan.md).
 
@@ -258,22 +287,20 @@ Four runs each is a small sample, but the crossing counts and the pin map score 
 1. **Is the new layout OK,** including the two swaps, the hole, the thickness, LED1's distance from the antenna and the space
    between plugs? Do not run `golden` until it is approved. A 1:1 print would show whether the plugs can be gripped.
 2. **Is it OK to keep KiCad's USB-C pads?** They differ slightly from HRO's drawing. They are kept for now, but the owner has not confirmed this.
-3. **Which battery pack and fuse (F1)?** Both affect the inrush results. R11 (charge current) and the USB input limit are also open.
+3. **Which battery pack?** Check it against F1, R11 and the charge timer (part-selection.md, 3.13 and 3.15). The USB input limit
+   is also open.
 
 **Battery polarity:** checked by the owner against SparkFun and Adafruit batteries (2026-11-29). There is no reverse-battery
 protection, so check any other pack with a meter.
 
 ## Good to know
 
-- **nerf_board is a local git repository with no remote** (since 2026-11-28). Two other repositories had uncommitted changes when
-  this was saved:
-  - `C:\Projects\AI_Design\kicad_builder`: `placement.texts` in `placement.py` and `pcb_build.py`, its check in
-    `checks/test_labels.py`, and updates to `docs/board-yaml.md`, `docs/labels.md` and `docs/lessons.md`. `check-all` passed after the code
-    changes.
-  - `C:\Projects\KiCad\parts`: this project's new parts (Micro-Lock connectors, HRO, JST, Alps, TPS2553, BMI270, MAX98357A and the LSM6DS3TR-C, which no board uses now),
-    **together with the owner's earlier uncommitted changes** (KEMET A768 and Bourns SRN4018BTA). Before committing, separate
-    the two and ask the owner. SnapMagic does not allow sharing its button model by itself. That library has no remote, so keep this in mind
-    before publishing it.
+- **nerf_board is on GitHub, and the repository is public** (checked 2026-11-29). Never commit anything private. Never add
+  SnapMagic's button model (`SKRTLAE010.step`), because SnapMagic does not allow sharing it by itself.
+- **`C:\Projects\AI_Design\kicad_builder` and `C:\Projects\KiCad\parts` have no remote.** This board needs both. Their
+  changes for this board were committed locally on 2026-11-29, on the branches `profile-pin-functions` and
+  `xt60-usbc-models`. The parts library has SnapMagic's model, and the licences of some other 3D models are not recorded,
+  so **do not publish it before sorting that out.**
 - **Close KiCad before building.** If it was open, check whether it saved any changes before replacing its files. The engine refuses to
   build while KiCad's lock files exist. Never delete a lock file while KiCad may be running.
 - **Never run `build` on the routed board.** It replaces the board file. It refuses to run unless given `--overwrite-copper`.

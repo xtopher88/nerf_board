@@ -39,11 +39,11 @@ These commands do not change the board layout. `build` regenerates the schematic
 | Check | Result |
 |---|---|
 | Drawing self-check | 110 parts, all drawn. No wiring errors. No signals inside a block joined only by labels |
-| All checks | **17 passed and 15 skipped.** None failed |
+| All checks, with release on | **22 passed and 10 skipped.** None failed |
 | KiCad electrical check (ERC) | 0 errors, 0 warnings |
 | KiCad's netlist against `design.py` | All 334 pins in the design match. No net has only one pin |
 | JLC parts against footprints | No footprint changes needed. Parts whose names cannot be compared need checking against drawings (TODO.md) |
-| Without a JLC part | F1 (fuse) and R11 (charge current), both TBD |
+| Without a JLC part | None. F1 (2.5 A) and R11 (3.6k) were chosen on 2026-11-29 |
 | Not fitted | TH1, the board NTC |
 
 The earlier three ERC warnings came from two KiCad symbols whose pin types did not suit this design. They were fixed in the
