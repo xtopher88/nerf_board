@@ -8182,7 +8182,7 @@
 		)
 		(uuid "cfb0e165-1dcd-50d6-af1f-b74e190ea7d0")
 	)
-	(text "TODO: VERIFY BATTERY POLARITY with a meter before connecting any pack. Starts with SparkFun's: KiCad"
+	(text "Pad 1 = +, pad 2 = - (KiCad's pad numbers). Checked against SparkFun and Adafruit packs: check any"
 		(exclude_from_sim no)
 		(at 17.24 115.22 0)
 		(effects
@@ -8193,7 +8193,7 @@
 		)
 		(uuid "c4f83f76-89c3-588a-bcb3-bbb73b3d9368")
 	)
-	(text "pad 1 = +, pad 2 = -. SparkFun's own footprint numbers the two pads the other way round. There is no"
+	(text "other pack with a meter. SparkFun's own footprint numbers the two pads the other way round. There is"
 		(exclude_from_sim no)
 		(at 17.24 117.62 0)
 		(effects
@@ -8204,7 +8204,7 @@
 		)
 		(uuid "a8ec9840-508a-5632-a9aa-820d14d276b9")
 	)
-	(text "reverse-battery protection. JST PH is rated 2 A. F1 is still to be chosen. Sense: 2.1 V at 4.2 V."
+	(text "no reverse-battery protection. JST PH is rated 2 A. F1 is still to be chosen. Sense: 2.1 V at 4.2 V."
 		(exclude_from_sim no)
 		(at 17.24 120.02 0)
 		(effects
@@ -8307,7 +8307,7 @@
 				)
 			)
 		)
-		(property "Note" "TODO: verify polarity (docs/TODO.md). Pad 1 is + and pad 2 is -, to match SparkFun packs. Print + and - beside the connector"
+		(property "Note" "Pad 1 is + and pad 2 is -, checked against SparkFun and Adafruit packs (docs/TODO.md). Print + and - beside the connector"
 			(at 22.86 137.16 0)
 			(hide yes)
 			(effects

@@ -2038,14 +2038,14 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "nerf_board:LSM6DS3TR-C"
+		(symbol "nerf_board:BMI270"
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "U"
-				(at -11.43 15.24 0)
+				(at -10.16 8.89 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -2055,41 +2055,18 @@
 					(justify left)
 				)
 			)
-			(property "Value" "LSM6DS3TR-C"
-				(at -11.43 12.7 0)
+			(property "Value" "BMI270"
+				(at 7.62 8.89 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
-					(justify left bottom)
+					(justify right)
 				)
 			)
-			(property "Footprint" "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y"
-				(at -10.16 -17.78 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(justify left)
-				)
-			)
-			(property "Datasheet" "https://www.st.com/resource/en/datasheet/lsm6dsl.pdf"
-				(at 2.54 -16.51 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" "6-axis IMU, accelerometer and gyroscope, I2C or SPI, LGA-14"
+			(property "Footprint" "parts:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2100,7 +2077,18 @@
 					)
 				)
 			)
-			(property "ki_keywords" "Accelerometer Gyroscope MEMS"
+			(property "Datasheet" "bst-bmi270-ds000.pdf"
+				(at -17.78 21.59 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "6-axis IMU, accelerometer and gyroscope, I2C use, LGA-14"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2111,7 +2099,7 @@
 					)
 				)
 			)
-			(property "ki_fp_filters" "LGA*3x2.5mm*P0.5mm*LayoutBorder3x4y*"
+			(property "ki_keywords" "Bosh IMU small low power inertial measurement unit"
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2122,10 +2110,21 @@
 					)
 				)
 			)
-			(symbol "LSM6DS3TR-C_0_1"
+			(property "ki_fp_filters" "Bosch*BMI270*LGA*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "BMI270_1_1"
 				(rectangle
-					(start -12.7 12.7)
-					(end 12.7 -12.7)
+					(start -10.16 7.62)
+					(end 7.62 -10.16)
 					(stroke
 						(width 0.254)
 						(type default)
@@ -2134,12 +2133,10 @@
 						(type background)
 					)
 				)
-			)
-			(symbol "LSM6DS3TR-C_1_1"
 				(pin input line
-					(at -15.24 7.62 0)
+					(at -12.7 5.08 0)
 					(length 2.54)
-					(name "SDO/SA0"
+					(name "SDO"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2154,10 +2151,10 @@
 						)
 					)
 				)
-				(pin passive line
-					(at -15.24 5.08 0)
+				(pin bidirectional line
+					(at 10.16 2.54 180)
 					(length 2.54)
-					(name "SDX"
+					(name "ASDx"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2172,10 +2169,10 @@
 						)
 					)
 				)
-				(pin input line
-					(at -15.24 2.54 0)
+				(pin bidirectional line
+					(at 10.16 0 180)
 					(length 2.54)
-					(name "SCX"
+					(name "ASCx"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2190,8 +2187,8 @@
 						)
 					)
 				)
-				(pin output line
-					(at 15.24 7.62 180)
+				(pin bidirectional line
+					(at -12.7 -5.08 0)
 					(length 2.54)
 					(name "INT1"
 						(effects
@@ -2209,7 +2206,7 @@
 					)
 				)
 				(pin power_in line
-					(at 0 15.24 270)
+					(at -2.54 10.16 270)
 					(length 2.54)
 					(name "VDDIO"
 						(effects
@@ -2227,9 +2224,9 @@
 					)
 				)
 				(pin power_in line
-					(at 0 -15.24 90)
+					(at -2.54 -12.7 90)
 					(length 2.54)
-					(name "GND"
+					(name "GNDIO"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2244,10 +2241,9 @@
 						)
 					)
 				)
-				(pin passive line
-					(at 0 -15.24 90)
+				(pin power_in line
+					(at 0 -12.7 90)
 					(length 2.54)
-					(hide yes)
 					(name "GND"
 						(effects
 							(font
@@ -2264,7 +2260,7 @@
 					)
 				)
 				(pin power_in line
-					(at 2.54 15.24 270)
+					(at 0 10.16 270)
 					(length 2.54)
 					(name "VDD"
 						(effects
@@ -2281,8 +2277,8 @@
 						)
 					)
 				)
-				(pin output line
-					(at 15.24 5.08 180)
+				(pin bidirectional line
+					(at -12.7 -7.62 0)
 					(length 2.54)
 					(name "INT2"
 						(effects
@@ -2299,11 +2295,10 @@
 						)
 					)
 				)
-				(pin no_connect line
-					(at 12.7 -5.08 180)
-					(length 3.81)
-					(hide yes)
-					(name "NC"
+				(pin input line
+					(at 10.16 -2.54 180)
+					(length 2.54)
+					(name "OCSB"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2318,11 +2313,10 @@
 						)
 					)
 				)
-				(pin no_connect line
-					(at 12.7 -2.54 180)
-					(length 3.81)
-					(hide yes)
-					(name "NC"
+				(pin output line
+					(at 10.16 -5.08 180)
+					(length 2.54)
+					(name "OSDO"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2338,9 +2332,9 @@
 					)
 				)
 				(pin input line
-					(at -15.24 -7.62 0)
+					(at -12.7 -2.54 0)
 					(length 2.54)
-					(name "CS"
+					(name "CSB"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2356,9 +2350,9 @@
 					)
 				)
 				(pin input line
-					(at -15.24 -5.08 0)
+					(at -12.7 0 0)
 					(length 2.54)
-					(name "SCL"
+					(name "SCx"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2374,9 +2368,9 @@
 					)
 				)
 				(pin bidirectional line
-					(at -15.24 -2.54 0)
+					(at -12.7 2.54 0)
 					(length 2.54)
-					(name "SDA"
+					(name "SDx"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -5259,7 +5253,7 @@
 		(color 0 0 0 0)
 		(uuid "c35236d6-9e34-553c-a595-43b6ee8b8b78")
 	)
-	(text "IMU (LSM6DS3TR-C)"
+	(text "IMU (BMI270)"
 		(exclude_from_sim no)
 		(at 197.58 26.46 0)
 		(effects
@@ -5271,7 +5265,7 @@
 		)
 		(uuid "ac0e5673-a66a-5dc5-9941-b427c1d6440d")
 	)
-	(text "I2C address 0x6A (SA0 low). CS high selects I2C. SDx and SCx are tied to ground, as ST allows."
+	(text "I2C address 0x68 (SDO low). CSB high selects I2C. ASDx and ASCx are left open: Bosch says never to"
 		(exclude_from_sim no)
 		(at 197.58 28.86 0)
 		(effects
@@ -5282,9 +5276,31 @@
 		)
 		(uuid "bd5a4f70-b1a9-5530-b206-81d283ed642f")
 	)
+	(text "connect them to ground. Firmware must load Bosch's 8 KB configuration file after every power-up or"
+		(exclude_from_sim no)
+		(at 197.58 31.26 0)
+		(effects
+			(font
+				(size 1.3 1.3)
+			)
+			(justify left bottom)
+		)
+		(uuid "2642de56-5080-59e7-b30e-d29f8e93a216")
+	)
+	(text "soft reset."
+		(exclude_from_sim no)
+		(at 197.58 33.66 0)
+		(effects
+			(font
+				(size 1.3 1.3)
+			)
+			(justify left bottom)
+		)
+		(uuid "70841dc4-75d3-59a1-a2bc-af90384a52c2")
+	)
 	(rectangle
 		(start 195.58 22.86)
-		(end 325.12 104.14)
+		(end 320.04 104.14)
 		(stroke
 			(width 0)
 			(type dash)
@@ -5295,8 +5311,8 @@
 		(uuid "893707a3-5a4d-5fbb-9ceb-55a2ccebc04d")
 	)
 	(symbol
-		(lib_id "nerf_board:LSM6DS3TR-C")
-		(at 274.32 78.74 0)
+		(lib_id "nerf_board:BMI270")
+		(at 271.78 78.74 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5304,23 +5320,23 @@
 		(dnp no)
 		(uuid "dfafb962-9ce6-5335-9efe-3d7c0780a10f")
 		(property "Reference" "U5"
-			(at 279.41 62.14 0)
+			(at 274.33 67.22 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "LSM6DS3TR-C"
-			(at 284.135 64.54 0)
+		(property "Value" "BMI270"
+			(at 276.43 69.62 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "nerf_board:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y"
-			(at 274.32 78.74 0)
+		(property "Footprint" "nerf_board:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm"
+			(at 271.78 78.74 0)
 			(hide yes)
 			(effects
 				(font
@@ -5329,7 +5345,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 274.32 78.74 0)
+			(at 271.78 78.74 0)
 			(hide yes)
 			(effects
 				(font
@@ -5338,7 +5354,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 274.32 78.74 0)
+			(at 271.78 78.74 0)
 			(hide yes)
 			(effects
 				(font
@@ -5346,8 +5362,8 @@
 				)
 			)
 		)
-		(property "MPN" "ST LSM6DS3TR-C"
-			(at 274.32 78.74 0)
+		(property "MPN" "Bosch BMI270"
+			(at 271.78 78.74 0)
 			(hide yes)
 			(effects
 				(font
@@ -5355,8 +5371,8 @@
 				)
 			)
 		)
-		(property "LCSC" "C967633"
-			(at 274.32 78.74 0)
+		(property "LCSC" "C2836813"
+			(at 271.78 78.74 0)
 			(hide yes)
 			(effects
 				(font
@@ -5365,7 +5381,7 @@
 			)
 		)
 		(property "Function" "U_IMU"
-			(at 274.32 78.74 0)
+			(at 271.78 78.74 0)
 			(hide yes)
 			(effects
 				(font
@@ -5426,7 +5442,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:+3V3")
-		(at 274.32 43.18 0)
+		(at 269.24 48.26 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5434,7 +5450,7 @@
 		(dnp no)
 		(uuid "d6263270-eed6-592b-80b0-7b277feffc69")
 		(property "Reference" "#PWR058"
-			(at 274.32 43.18 0)
+			(at 269.24 48.26 0)
 			(hide yes)
 			(effects
 				(font
@@ -5443,7 +5459,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 274.32 38.58 0)
+			(at 269.24 43.66 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5451,7 +5467,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 274.32 43.18 0)
+			(at 269.24 48.26 0)
 			(hide yes)
 			(effects
 				(font
@@ -5460,7 +5476,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 274.32 43.18 0)
+			(at 269.24 48.26 0)
 			(hide yes)
 			(effects
 				(font
@@ -5469,7 +5485,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 274.32 43.18 0)
+			(at 269.24 48.26 0)
 			(hide yes)
 			(effects
 				(font
@@ -5491,7 +5507,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:C")
-		(at 289.56 52.07 0)
+		(at 284.48 57.15 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5499,7 +5515,7 @@
 		(dnp no)
 		(uuid "1ffb9c76-995c-586c-a49c-2a5054ad30d2")
 		(property "Reference" "C12"
-			(at 294.167 50.87 0)
+			(at 289.087 55.95 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5507,7 +5523,7 @@
 			)
 		)
 		(property "Value" "100nF 16V"
-			(at 297.317 53.27 0)
+			(at 292.237 58.35 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5515,7 +5531,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:C_0402_1005Metric"
-			(at 289.56 52.07 0)
+			(at 284.48 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5524,7 +5540,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 289.56 52.07 0)
+			(at 284.48 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5533,7 +5549,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 289.56 52.07 0)
+			(at 284.48 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5542,7 +5558,7 @@
 			)
 		)
 		(property "MPN" "CL05B104KO5NNNC"
-			(at 289.56 52.07 0)
+			(at 284.48 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5551,7 +5567,7 @@
 			)
 		)
 		(property "LCSC" "C1525"
-			(at 289.56 52.07 0)
+			(at 284.48 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5560,7 +5576,7 @@
 			)
 		)
 		(property "Function" "C_IMU_VDD"
-			(at 289.56 52.07 0)
+			(at 284.48 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5569,7 +5585,7 @@
 			)
 		)
 		(property "Note" "VDD"
-			(at 289.56 52.07 0)
+			(at 284.48 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5594,7 +5610,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 289.56 58.42 0)
+		(at 284.48 63.5 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5602,7 +5618,7 @@
 		(dnp no)
 		(uuid "8d8ca85d-ca21-5e1c-8109-1bed1e33fb12")
 		(property "Reference" "#PWR059"
-			(at 289.56 58.42 0)
+			(at 284.48 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5611,7 +5627,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 289.56 63.02 0)
+			(at 284.48 68.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -5620,7 +5636,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 289.56 58.42 0)
+			(at 284.48 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5629,7 +5645,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 289.56 58.42 0)
+			(at 284.48 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5638,7 +5654,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 289.56 58.42 0)
+			(at 284.48 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5660,7 +5676,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:C")
-		(at 307.34 52.07 0)
+		(at 302.26 57.15 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5668,7 +5684,7 @@
 		(dnp no)
 		(uuid "2fa59712-6a7e-5332-8588-81891f82f2f1")
 		(property "Reference" "C13"
-			(at 311.947 50.87 0)
+			(at 306.867 55.95 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5676,7 +5692,7 @@
 			)
 		)
 		(property "Value" "100nF 16V"
-			(at 315.097 53.27 0)
+			(at 310.017 58.35 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5684,7 +5700,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:C_0402_1005Metric"
-			(at 307.34 52.07 0)
+			(at 302.26 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5693,7 +5709,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 307.34 52.07 0)
+			(at 302.26 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5702,7 +5718,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 307.34 52.07 0)
+			(at 302.26 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5711,7 +5727,7 @@
 			)
 		)
 		(property "MPN" "CL05B104KO5NNNC"
-			(at 307.34 52.07 0)
+			(at 302.26 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5720,7 +5736,7 @@
 			)
 		)
 		(property "LCSC" "C1525"
-			(at 307.34 52.07 0)
+			(at 302.26 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5729,7 +5745,7 @@
 			)
 		)
 		(property "Function" "C_IMU_VDDIO"
-			(at 307.34 52.07 0)
+			(at 302.26 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5738,7 +5754,7 @@
 			)
 		)
 		(property "Note" "VDDIO"
-			(at 307.34 52.07 0)
+			(at 302.26 57.15 0)
 			(hide yes)
 			(effects
 				(font
@@ -5763,7 +5779,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 307.34 58.42 0)
+		(at 302.26 63.5 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5771,7 +5787,7 @@
 		(dnp no)
 		(uuid "086557d9-2edd-5d7c-8648-9064d9e390a6")
 		(property "Reference" "#PWR060"
-			(at 307.34 58.42 0)
+			(at 302.26 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5780,7 +5796,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 307.34 63.02 0)
+			(at 302.26 68.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -5789,7 +5805,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 307.34 58.42 0)
+			(at 302.26 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5798,7 +5814,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 307.34 58.42 0)
+			(at 302.26 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5807,7 +5823,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 307.34 58.42 0)
+			(at 302.26 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5829,7 +5845,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:R")
-		(at 238.76 74.93 0)
+		(at 238.76 69.85 0)
 		(mirror x)
 		(unit 1)
 		(exclude_from_sim no)
@@ -5838,7 +5854,7 @@
 		(dnp no)
 		(uuid "325279c7-1814-5a2b-a577-8c6a4f95abb7")
 		(property "Reference" "R24"
-			(at 242.351 73.73 0)
+			(at 242.351 68.65 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5846,7 +5862,7 @@
 			)
 		)
 		(property "Value" "4.7k"
-			(at 242.876 76.13 0)
+			(at 242.876 71.05 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5854,7 +5870,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:R_0402_1005Metric"
-			(at 238.76 74.93 0)
+			(at 238.76 69.85 0)
 			(hide yes)
 			(effects
 				(font
@@ -5863,7 +5879,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 238.76 74.93 0)
+			(at 238.76 69.85 0)
 			(hide yes)
 			(effects
 				(font
@@ -5872,7 +5888,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 238.76 74.93 0)
+			(at 238.76 69.85 0)
 			(hide yes)
 			(effects
 				(font
@@ -5881,7 +5897,7 @@
 			)
 		)
 		(property "MPN" "0402WGF4701TCE"
-			(at 238.76 74.93 0)
+			(at 238.76 69.85 0)
 			(hide yes)
 			(effects
 				(font
@@ -5890,7 +5906,7 @@
 			)
 		)
 		(property "LCSC" "C25900"
-			(at 238.76 74.93 0)
+			(at 238.76 69.85 0)
 			(hide yes)
 			(effects
 				(font
@@ -5899,7 +5915,7 @@
 			)
 		)
 		(property "Function" "R_SDA"
-			(at 238.76 74.93 0)
+			(at 238.76 69.85 0)
 			(hide yes)
 			(effects
 				(font
@@ -5924,7 +5940,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:+3V3")
-		(at 238.76 68.58 0)
+		(at 238.76 63.5 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -5932,7 +5948,7 @@
 		(dnp no)
 		(uuid "f54a5d8f-4c49-5254-ae12-0f59670393a8")
 		(property "Reference" "#PWR061"
-			(at 238.76 68.58 0)
+			(at 238.76 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5941,7 +5957,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 238.76 63.98 0)
+			(at 238.76 58.9 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5949,7 +5965,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 238.76 68.58 0)
+			(at 238.76 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5958,7 +5974,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 238.76 68.58 0)
+			(at 238.76 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5967,7 +5983,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 238.76 68.58 0)
+			(at 238.76 63.5 0)
 			(hide yes)
 			(effects
 				(font
@@ -5989,7 +6005,7 @@
 	)
 	(global_label "I2C_SDA"
 		(shape passive)
-		(at 236.22 81.28 180)
+		(at 236.22 76.2 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -5999,7 +6015,7 @@
 		)
 		(uuid "0955651f-2762-57f4-b2d4-efc934c3227e")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 236.22 81.28 0)
+			(at 236.22 76.2 0)
 			(hide yes)
 			(effects
 				(font
@@ -6010,7 +6026,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:R")
-		(at 213.36 77.47 0)
+		(at 213.36 72.39 0)
 		(mirror x)
 		(unit 1)
 		(exclude_from_sim no)
@@ -6019,7 +6035,7 @@
 		(dnp no)
 		(uuid "d4f64b35-7749-5b6c-833c-5a9fe1de28ad")
 		(property "Reference" "R25"
-			(at 216.951 76.27 0)
+			(at 216.951 71.19 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6027,7 +6043,7 @@
 			)
 		)
 		(property "Value" "4.7k"
-			(at 217.476 78.67 0)
+			(at 217.476 73.59 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6035,7 +6051,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:R_0402_1005Metric"
-			(at 213.36 77.47 0)
+			(at 213.36 72.39 0)
 			(hide yes)
 			(effects
 				(font
@@ -6044,7 +6060,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 213.36 77.47 0)
+			(at 213.36 72.39 0)
 			(hide yes)
 			(effects
 				(font
@@ -6053,7 +6069,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 213.36 77.47 0)
+			(at 213.36 72.39 0)
 			(hide yes)
 			(effects
 				(font
@@ -6062,7 +6078,7 @@
 			)
 		)
 		(property "MPN" "0402WGF4701TCE"
-			(at 213.36 77.47 0)
+			(at 213.36 72.39 0)
 			(hide yes)
 			(effects
 				(font
@@ -6071,7 +6087,7 @@
 			)
 		)
 		(property "LCSC" "C25900"
-			(at 213.36 77.47 0)
+			(at 213.36 72.39 0)
 			(hide yes)
 			(effects
 				(font
@@ -6080,7 +6096,7 @@
 			)
 		)
 		(property "Function" "R_SCL"
-			(at 213.36 77.47 0)
+			(at 213.36 72.39 0)
 			(hide yes)
 			(effects
 				(font
@@ -6105,7 +6121,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:+3V3")
-		(at 213.36 71.12 0)
+		(at 213.36 66.04 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -6113,7 +6129,7 @@
 		(dnp no)
 		(uuid "3bb3f197-1515-51dd-8717-dff90caf4e02")
 		(property "Reference" "#PWR062"
-			(at 213.36 71.12 0)
+			(at 213.36 66.04 0)
 			(hide yes)
 			(effects
 				(font
@@ -6122,7 +6138,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 213.36 66.52 0)
+			(at 213.36 61.44 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6130,7 +6146,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 213.36 71.12 0)
+			(at 213.36 66.04 0)
 			(hide yes)
 			(effects
 				(font
@@ -6139,7 +6155,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 213.36 71.12 0)
+			(at 213.36 66.04 0)
 			(hide yes)
 			(effects
 				(font
@@ -6148,7 +6164,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 213.36 71.12 0)
+			(at 213.36 66.04 0)
 			(hide yes)
 			(effects
 				(font
@@ -6170,7 +6186,7 @@
 	)
 	(global_label "I2C_SCL"
 		(shape passive)
-		(at 210.82 83.82 180)
+		(at 210.82 78.74 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -6180,7 +6196,7 @@
 		)
 		(uuid "2fda672a-d491-51f2-9caf-0a598c795db5")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 210.82 83.82 0)
+			(at 210.82 78.74 0)
 			(hide yes)
 			(effects
 				(font
@@ -6189,17 +6205,21 @@
 			)
 		)
 	)
+	(no_connect
+		(at 259.08 86.36)
+		(uuid "4799febd-83d7-58b8-94cd-ada2cb4ba740")
+	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 254 73.66 270)
+		(at 256.54 73.66 270)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "591834d9-c848-544b-bbe9-465e95e38394")
+		(uuid "d5cb81df-5ed1-5cc4-a3a2-993146a227dc")
 		(property "Reference" "#PWR063"
-			(at 254 73.66 0)
+			(at 256.54 73.66 0)
 			(hide yes)
 			(effects
 				(font
@@ -6208,7 +6228,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 247.825 73.66 90)
+			(at 250.365 73.66 90)
 			(hide yes)
 			(effects
 				(font
@@ -6217,7 +6237,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 254 73.66 0)
+			(at 256.54 73.66 0)
 			(hide yes)
 			(effects
 				(font
@@ -6226,7 +6246,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 254 73.66 0)
+			(at 256.54 73.66 0)
 			(hide yes)
 			(effects
 				(font
@@ -6235,7 +6255,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 254 73.66 0)
+			(at 256.54 73.66 0)
 			(hide yes)
 			(effects
 				(font
@@ -6244,7 +6264,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "9ec3faae-aae7-5d1a-b8e3-150b2c547b8e")
+			(uuid "d02c6537-38a6-516f-9623-c32393e0a129")
 		)
 		(instances
 			(project "nerf_board"
@@ -6257,15 +6277,15 @@
 	)
 	(symbol
 		(lib_id "nerf_board:+3V3")
-		(at 256.54 86.36 90)
+		(at 256.54 81.28 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "92341465-6a5a-5465-9491-d3fa5b0867a7")
+		(uuid "52cdbe32-785a-579c-ba2a-06ae3bcf8773")
 		(property "Reference" "#PWR064"
-			(at 256.54 86.36 0)
+			(at 256.54 81.28 0)
 			(hide yes)
 			(effects
 				(font
@@ -6274,7 +6294,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 249.84 86.36 90)
+			(at 249.84 81.28 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6282,7 +6302,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 256.54 86.36 0)
+			(at 256.54 81.28 0)
 			(hide yes)
 			(effects
 				(font
@@ -6291,7 +6311,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 256.54 86.36 0)
+			(at 256.54 81.28 0)
 			(hide yes)
 			(effects
 				(font
@@ -6300,7 +6320,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 256.54 86.36 0)
+			(at 256.54 81.28 0)
 			(hide yes)
 			(effects
 				(font
@@ -6309,7 +6329,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "5493b534-4d78-504f-bdd6-877082fd668a")
+			(uuid "74e4816b-e13a-5d61-a6ba-158876bdf518")
 		)
 		(instances
 			(project "nerf_board"
@@ -6320,31 +6340,19 @@
 			)
 		)
 	)
-	(no_connect
-		(at 289.56 73.66)
-		(uuid "ac0d7b19-b7a5-542d-8341-2412f43888c4")
-	)
-	(no_connect
-		(at 287.02 81.28)
-		(uuid "680a89c5-43b7-56f3-b1d9-2621108fb9ef")
-	)
-	(no_connect
-		(at 287.02 83.82)
-		(uuid "45292060-9bcf-5b8d-b1c3-93f840211681")
-	)
 	(global_label "IMU_INT"
 		(shape passive)
-		(at 292.1 71.12 0)
+		(at 256.54 83.82 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify right)
 		)
-		(uuid "64ebe274-0ace-55c4-b165-db28baba0fa1")
+		(uuid "f452a19e-105e-5f72-ba1e-53db6280e67e")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 292.1 71.12 0)
+			(at 256.54 83.82 0)
 			(hide yes)
 			(effects
 				(font
@@ -6353,17 +6361,33 @@
 			)
 		)
 	)
+	(no_connect
+		(at 281.94 76.2)
+		(uuid "45292060-9bcf-5b8d-b1c3-93f840211681")
+	)
+	(no_connect
+		(at 281.94 78.74)
+		(uuid "872b08e7-ac96-59a1-b676-e0995f79ef42")
+	)
+	(no_connect
+		(at 281.94 81.28)
+		(uuid "f0954367-fe02-559b-aa1d-52f7933be149")
+	)
+	(no_connect
+		(at 281.94 83.82)
+		(uuid "4032be03-7926-5c55-89ed-3a4825ee5518")
+	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 274.32 96.52 0)
+		(at 269.24 96.52 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(uuid "b537889e-62ea-5423-835d-3601f49bb941")
+		(uuid "bc5bdc76-0802-53e8-9ba7-b0b46b058382")
 		(property "Reference" "#PWR065"
-			(at 274.32 96.52 0)
+			(at 269.24 96.52 0)
 			(hide yes)
 			(effects
 				(font
@@ -6372,7 +6396,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 274.32 101.12 0)
+			(at 269.24 101.12 0)
 			(hide yes)
 			(effects
 				(font
@@ -6381,7 +6405,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 274.32 96.52 0)
+			(at 269.24 96.52 0)
 			(hide yes)
 			(effects
 				(font
@@ -6390,7 +6414,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 274.32 96.52 0)
+			(at 269.24 96.52 0)
 			(hide yes)
 			(effects
 				(font
@@ -6399,7 +6423,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 274.32 96.52 0)
+			(at 269.24 96.52 0)
 			(hide yes)
 			(effects
 				(font
@@ -6408,7 +6432,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "d55eedc2-18fb-52a7-b1f4-793debe360a5")
+			(uuid "1f72228b-b03d-5c35-a210-b6878964c95b")
 		)
 		(instances
 			(project "nerf_board"
@@ -6421,8 +6445,8 @@
 	)
 	(wire
 		(pts
-			(xy 210.82 83.82)
-			(xy 213.36 83.82)
+			(xy 210.82 78.74)
+			(xy 213.36 78.74)
 		)
 		(stroke
 			(width 0)
@@ -6432,8 +6456,8 @@
 	)
 	(wire
 		(pts
-			(xy 213.36 71.12)
-			(xy 213.36 73.66)
+			(xy 213.36 66.04)
+			(xy 213.36 68.58)
 		)
 		(stroke
 			(width 0)
@@ -6443,8 +6467,8 @@
 	)
 	(wire
 		(pts
-			(xy 213.36 81.28)
-			(xy 213.36 83.82)
+			(xy 213.36 76.2)
+			(xy 213.36 78.74)
 		)
 		(stroke
 			(width 0)
@@ -6454,8 +6478,8 @@
 	)
 	(wire
 		(pts
-			(xy 213.36 83.82)
-			(xy 259.08 83.82)
+			(xy 213.36 78.74)
+			(xy 259.08 78.74)
 		)
 		(stroke
 			(width 0)
@@ -6465,8 +6489,8 @@
 	)
 	(wire
 		(pts
-			(xy 236.22 81.28)
-			(xy 238.76 81.28)
+			(xy 236.22 76.2)
+			(xy 238.76 76.2)
 		)
 		(stroke
 			(width 0)
@@ -6476,8 +6500,8 @@
 	)
 	(wire
 		(pts
-			(xy 238.76 68.58)
-			(xy 238.76 71.12)
+			(xy 238.76 63.5)
+			(xy 238.76 66.04)
 		)
 		(stroke
 			(width 0)
@@ -6487,8 +6511,8 @@
 	)
 	(wire
 		(pts
-			(xy 238.76 78.74)
-			(xy 238.76 81.28)
+			(xy 238.76 73.66)
+			(xy 238.76 76.2)
 		)
 		(stroke
 			(width 0)
@@ -6498,58 +6522,14 @@
 	)
 	(wire
 		(pts
-			(xy 238.76 81.28)
-			(xy 259.08 81.28)
+			(xy 238.76 76.2)
+			(xy 259.08 76.2)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "c0739411-0369-522b-9094-27d0db09e8a4")
-	)
-	(wire
-		(pts
-			(xy 254 73.66)
-			(xy 256.54 73.66)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "aa90c829-518f-5aaf-964f-ae6e03f2f861")
-	)
-	(wire
-		(pts
-			(xy 256.54 71.12)
-			(xy 256.54 73.66)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e8d009ab-dcd6-5e65-9dd7-a0d94a40c613")
-	)
-	(wire
-		(pts
-			(xy 256.54 71.12)
-			(xy 259.08 71.12)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "0ae5ee8d-3660-597c-bcad-4f2627d7cfd0")
-	)
-	(wire
-		(pts
-			(xy 256.54 73.66)
-			(xy 256.54 76.2)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "6cc511d1-0e7e-566b-a16d-93bc83f4b40d")
 	)
 	(wire
 		(pts
@@ -6560,12 +6540,56 @@
 			(width 0)
 			(type default)
 		)
+		(uuid "aa90c829-518f-5aaf-964f-ae6e03f2f861")
+	)
+	(wire
+		(pts
+			(xy 256.54 81.28)
+			(xy 259.08 81.28)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e8d009ab-dcd6-5e65-9dd7-a0d94a40c613")
+	)
+	(wire
+		(pts
+			(xy 256.54 83.82)
+			(xy 259.08 83.82)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0ae5ee8d-3660-597c-bcad-4f2627d7cfd0")
+	)
+	(wire
+		(pts
+			(xy 269.24 48.26)
+			(xy 269.24 50.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6cc511d1-0e7e-566b-a16d-93bc83f4b40d")
+	)
+	(wire
+		(pts
+			(xy 269.24 50.8)
+			(xy 269.24 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
 		(uuid "395e48f3-96b4-58fd-a72b-fda13d025234")
 	)
 	(wire
 		(pts
-			(xy 256.54 76.2)
-			(xy 259.08 76.2)
+			(xy 269.24 50.8)
+			(xy 271.78 50.8)
 		)
 		(stroke
 			(width 0)
@@ -6575,8 +6599,8 @@
 	)
 	(wire
 		(pts
-			(xy 256.54 86.36)
-			(xy 259.08 86.36)
+			(xy 269.24 91.44)
+			(xy 269.24 93.98)
 		)
 		(stroke
 			(width 0)
@@ -6586,8 +6610,8 @@
 	)
 	(wire
 		(pts
-			(xy 274.32 43.18)
-			(xy 274.32 45.72)
+			(xy 269.24 93.98)
+			(xy 269.24 96.52)
 		)
 		(stroke
 			(width 0)
@@ -6597,8 +6621,8 @@
 	)
 	(wire
 		(pts
-			(xy 274.32 45.72)
-			(xy 274.32 63.5)
+			(xy 269.24 93.98)
+			(xy 271.78 93.98)
 		)
 		(stroke
 			(width 0)
@@ -6608,8 +6632,8 @@
 	)
 	(wire
 		(pts
-			(xy 274.32 45.72)
-			(xy 276.86 45.72)
+			(xy 271.78 50.8)
+			(xy 271.78 68.58)
 		)
 		(stroke
 			(width 0)
@@ -6619,8 +6643,8 @@
 	)
 	(wire
 		(pts
-			(xy 274.32 93.98)
-			(xy 274.32 96.52)
+			(xy 271.78 50.8)
+			(xy 284.48 50.8)
 		)
 		(stroke
 			(width 0)
@@ -6630,8 +6654,8 @@
 	)
 	(wire
 		(pts
-			(xy 276.86 45.72)
-			(xy 276.86 63.5)
+			(xy 271.78 91.44)
+			(xy 271.78 93.98)
 		)
 		(stroke
 			(width 0)
@@ -6641,8 +6665,8 @@
 	)
 	(wire
 		(pts
-			(xy 276.86 45.72)
-			(xy 289.56 45.72)
+			(xy 284.48 50.8)
+			(xy 284.48 53.34)
 		)
 		(stroke
 			(width 0)
@@ -6652,8 +6676,8 @@
 	)
 	(wire
 		(pts
-			(xy 289.56 45.72)
-			(xy 289.56 48.26)
+			(xy 284.48 50.8)
+			(xy 302.26 50.8)
 		)
 		(stroke
 			(width 0)
@@ -6663,8 +6687,8 @@
 	)
 	(wire
 		(pts
-			(xy 289.56 45.72)
-			(xy 307.34 45.72)
+			(xy 284.48 60.96)
+			(xy 284.48 63.5)
 		)
 		(stroke
 			(width 0)
@@ -6674,8 +6698,8 @@
 	)
 	(wire
 		(pts
-			(xy 289.56 55.88)
-			(xy 289.56 58.42)
+			(xy 302.26 50.8)
+			(xy 302.26 53.34)
 		)
 		(stroke
 			(width 0)
@@ -6685,8 +6709,8 @@
 	)
 	(wire
 		(pts
-			(xy 289.56 71.12)
-			(xy 292.1 71.12)
+			(xy 302.26 60.96)
+			(xy 302.26 63.5)
 		)
 		(stroke
 			(width 0)
@@ -6694,67 +6718,45 @@
 		)
 		(uuid "8f10d6a2-0e56-5328-af5d-7e60a647e81f")
 	)
-	(wire
-		(pts
-			(xy 307.34 45.72)
-			(xy 307.34 48.26)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "c854c82a-ce69-5b3c-82d5-e5bd6b94ff87")
-	)
-	(wire
-		(pts
-			(xy 307.34 55.88)
-			(xy 307.34 58.42)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "bda99d36-38b0-52ca-aae9-8cae275ac530")
+	(junction
+		(at 213.36 78.74)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "902589ff-ff74-5d57-b2e6-a5cd1e367277")
 	)
 	(junction
-		(at 213.36 83.82)
+		(at 238.76 76.2)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "2e9d6809-bb56-5efc-8f92-46af8b1ff854")
+	)
+	(junction
+		(at 269.24 50.8)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "da7c2dce-a670-5023-9a59-e92e3be6cc91")
 	)
 	(junction
-		(at 238.76 81.28)
+		(at 269.24 93.98)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "d01967f0-1dcf-50df-9650-785018032806")
 	)
 	(junction
-		(at 256.54 73.66)
+		(at 271.78 50.8)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "c002a209-4b7d-568e-a732-d2134199be1c")
 	)
 	(junction
-		(at 274.32 45.72)
+		(at 284.48 50.8)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "57b924d7-6956-5237-a7a2-95b707e5d8b3")
 	)
-	(junction
-		(at 276.86 45.72)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "0f4ba2c0-0afa-51a3-92c0-baa9c552cfcf")
-	)
-	(junction
-		(at 289.56 45.72)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "345d1b7d-213f-58e1-9da4-e46f738bc123")
-	)
 	(text "Status LED"
 		(exclude_from_sim no)
-		(at 332.2 26.46 0)
+		(at 327.12 26.46 0)
 		(effects
 			(font
 				(size 2 2)
@@ -6762,22 +6764,22 @@
 			)
 			(justify left bottom)
 		)
-		(uuid "965b4942-b189-52e0-9d2b-11d9c15c8dc9")
+		(uuid "334c6e5f-9ef0-5cdf-8221-e3610a773746")
 	)
 	(text "STATUS_LED high lights it."
 		(exclude_from_sim no)
-		(at 332.2 28.86 0)
+		(at 327.12 28.86 0)
 		(effects
 			(font
 				(size 1.3 1.3)
 			)
 			(justify left bottom)
 		)
-		(uuid "deb89cee-7abc-5672-97ce-802c0ba5842f")
+		(uuid "7f019751-53ff-5768-91bf-bc6c94a95478")
 	)
 	(rectangle
-		(start 330.2 22.86)
-		(end 391.16 58.42)
+		(start 325.12 22.86)
+		(end 386.08 58.42)
 		(stroke
 			(width 0)
 			(type dash)
@@ -6789,7 +6791,7 @@
 	)
 	(global_label "STATUS_LED"
 		(shape passive)
-		(at 350.52 45.72 180)
+		(at 345.44 45.72 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -6799,7 +6801,7 @@
 		)
 		(uuid "67a52a04-7ed6-524f-ae15-89ca99bfc151")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 350.52 45.72 0)
+			(at 345.44 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6810,7 +6812,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:R")
-		(at 356.87 45.72 90)
+		(at 351.79 45.72 90)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -6818,7 +6820,7 @@
 		(dnp no)
 		(uuid "eb25bd6e-7586-5e63-b92c-79026ad1d116")
 		(property "Reference" "R23"
-			(at 356.87 43.104 90)
+			(at 351.79 43.104 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6826,7 +6828,7 @@
 			)
 		)
 		(property "Value" "1k"
-			(at 356.87 48.336 90)
+			(at 351.79 48.336 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6834,7 +6836,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:R_0402_1005Metric"
-			(at 356.87 45.72 0)
+			(at 351.79 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6843,7 +6845,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 356.87 45.72 0)
+			(at 351.79 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6852,7 +6854,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 356.87 45.72 0)
+			(at 351.79 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6861,7 +6863,7 @@
 			)
 		)
 		(property "MPN" "0402WGF1001TCE"
-			(at 356.87 45.72 0)
+			(at 351.79 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6870,7 +6872,7 @@
 			)
 		)
 		(property "LCSC" "C11702"
-			(at 356.87 45.72 0)
+			(at 351.79 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6895,7 +6897,7 @@
 	)
 	(global_label "LED_A"
 		(shape passive)
-		(at 363.22 38.1 0)
+		(at 358.14 38.1 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -6905,7 +6907,7 @@
 		)
 		(uuid "9211de87-1bf1-57ab-80fd-050936d368c2")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 363.22 38.1 0)
+			(at 358.14 38.1 0)
 			(hide yes)
 			(effects
 				(font
@@ -6916,7 +6918,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:LED")
-		(at 377.19 45.72 0)
+		(at 372.11 45.72 0)
 		(mirror y)
 		(unit 1)
 		(exclude_from_sim no)
@@ -6925,7 +6927,7 @@
 		(dnp no)
 		(uuid "37ec2465-2cd5-58b2-bac4-1f0e5b5d9ef7")
 		(property "Reference" "D4"
-			(at 378.841 42.85 0)
+			(at 373.761 42.85 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6933,7 +6935,7 @@
 			)
 		)
 		(property "Value" "red"
-			(at 378.841 49.606 0)
+			(at 373.761 49.606 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6941,7 +6943,7 @@
 			)
 		)
 		(property "Footprint" "nerf_board:LED_0603_1608Metric"
-			(at 377.19 45.72 0)
+			(at 372.11 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6950,7 +6952,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 377.19 45.72 0)
+			(at 372.11 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6959,7 +6961,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 377.19 45.72 0)
+			(at 372.11 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6968,7 +6970,7 @@
 			)
 		)
 		(property "MPN" "Hubei KENTO KT-0603R"
-			(at 377.19 45.72 0)
+			(at 372.11 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6977,7 +6979,7 @@
 			)
 		)
 		(property "LCSC" "C2286"
-			(at 377.19 45.72 0)
+			(at 372.11 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -6986,7 +6988,7 @@
 			)
 		)
 		(property "Function" "D_STATUS"
-			(at 377.19 45.72 0)
+			(at 372.11 45.72 0)
 			(hide yes)
 			(effects
 				(font
@@ -7011,7 +7013,7 @@
 	)
 	(symbol
 		(lib_id "nerf_board:GND")
-		(at 386.08 48.26 0)
+		(at 381 48.26 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -7019,7 +7021,7 @@
 		(dnp no)
 		(uuid "52183648-8954-50bc-8d14-d4df92035a75")
 		(property "Reference" "#PWR056"
-			(at 386.08 48.26 0)
+			(at 381 48.26 0)
 			(hide yes)
 			(effects
 				(font
@@ -7028,7 +7030,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 386.08 52.86 0)
+			(at 381 52.86 0)
 			(hide yes)
 			(effects
 				(font
@@ -7037,7 +7039,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 386.08 48.26 0)
+			(at 381 48.26 0)
 			(hide yes)
 			(effects
 				(font
@@ -7046,7 +7048,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 386.08 48.26 0)
+			(at 381 48.26 0)
 			(hide yes)
 			(effects
 				(font
@@ -7055,7 +7057,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 386.08 48.26 0)
+			(at 381 48.26 0)
 			(hide yes)
 			(effects
 				(font
@@ -7077,8 +7079,8 @@
 	)
 	(wire
 		(pts
-			(xy 350.52 45.72)
-			(xy 353.06 45.72)
+			(xy 345.44 45.72)
+			(xy 347.98 45.72)
 		)
 		(stroke
 			(width 0)
@@ -7088,8 +7090,8 @@
 	)
 	(wire
 		(pts
-			(xy 360.68 45.72)
-			(xy 363.22 45.72)
+			(xy 355.6 45.72)
+			(xy 358.14 45.72)
 		)
 		(stroke
 			(width 0)
@@ -7099,8 +7101,8 @@
 	)
 	(wire
 		(pts
-			(xy 363.22 38.1)
-			(xy 363.22 45.72)
+			(xy 358.14 38.1)
+			(xy 358.14 45.72)
 		)
 		(stroke
 			(width 0)
@@ -7110,8 +7112,8 @@
 	)
 	(wire
 		(pts
-			(xy 363.22 45.72)
-			(xy 370.84 45.72)
+			(xy 358.14 45.72)
+			(xy 365.76 45.72)
 		)
 		(stroke
 			(width 0)
@@ -7121,8 +7123,8 @@
 	)
 	(wire
 		(pts
-			(xy 370.84 45.72)
-			(xy 373.38 45.72)
+			(xy 365.76 45.72)
+			(xy 368.3 45.72)
 		)
 		(stroke
 			(width 0)
@@ -7132,8 +7134,8 @@
 	)
 	(wire
 		(pts
+			(xy 375.92 45.72)
 			(xy 381 45.72)
-			(xy 386.08 45.72)
 		)
 		(stroke
 			(width 0)
@@ -7143,8 +7145,8 @@
 	)
 	(wire
 		(pts
-			(xy 386.08 45.72)
-			(xy 386.08 48.26)
+			(xy 381 45.72)
+			(xy 381 48.26)
 		)
 		(stroke
 			(width 0)
@@ -7153,7 +7155,7 @@
 		(uuid "bf50ab05-5ea2-5b92-a5af-20f68646ca68")
 	)
 	(junction
-		(at 363.22 45.72)
+		(at 358.14 45.72)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "a8ca7192-acaf-5db0-806f-7df4d3b8238d")

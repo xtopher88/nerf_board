@@ -23,7 +23,7 @@ placement:
   height_limits: {F: 12.0, B: 3.0}
   labels: {skip: ["H_*"]}
   # Connector and button names on the back, beside each one (owner, 2026-11-28). Offsets are from the connector, so the text
-  # moves with it. + and - are the polarity the board is wired for: check the battery against them (docs/TODO.md).
+  # moves with it. + and - are the polarity the board is wired for: check any new type of battery against them (docs/TODO.md).
   texts:
     - {text: "BATTERY", side: B, at: J_BAT, x: -2.0, z: 0.0, align: left, size: 1.4}
     - {text: "+", side: B, at: J_BAT, x: -3.3, z: 1.0, size: 1.6, thickness: 0.3}     # in line with J2 pad 1, VBAT_IN
@@ -197,7 +197,8 @@ checks:
                      J_TRIG, J_MODE, J_AUX1, J_AUX2]
   # The module's stock courtyard includes its 48 x 21 mm antenna keep-out, which is off the board
   courtyard_overlap_allowed: [U_MCU]
-  labels: {unplaced_max: 86}       # most part numbers are only on the assembly drawing (owner, 2026-11-28)
+  # Most part numbers are only on the assembly drawing (owner, 2026-11-28). 86 became 90 with R39 to R41 (owner, 2026-11-29)
+  labels: {unplaced_max: 90}
   schematic: {label_joins_max: 0}                       # every signal that stays inside its block is wired
 
 route:

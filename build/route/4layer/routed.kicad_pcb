@@ -1844,7 +1844,7 @@
 				)
 			)
 		)
-		(property "Value" "100k"
+		(property "Value" "10k"
 			(at 0 1.17 90)
 			(layer "F.Fab")
 			(uuid "a0c70e3d-230e-4093-b92f-cd5b7cdb2717")
@@ -1889,7 +1889,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402WGF1003TCE"
+		(property "MPN" "0402WGF1002TCE"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -1901,7 +1901,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25741"
+		(property "LCSC" "C25744"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -1925,7 +1925,7 @@
 				)
 			)
 		)
-		(property "Note" "Keeps D3 reverse-biased when there is no USB power"
+		(property "Note" "Keeps D3 reverse-biased when there is no USB power. 10k, not 100k: D3 leaks when hot"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -5115,7 +5115,7 @@
 				)
 			)
 		)
-		(property "Value" "22nF 50V"
+		(property "Value" "470nF 25V"
 			(at 0 1.16 0)
 			(layer "F.Fab")
 			(uuid "27c8193b-6259-4ff5-a040-580e5347469f")
@@ -5160,7 +5160,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402B223K500NT"
+		(property "MPN" "CL05A474KA5NNNC"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -5172,7 +5172,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C1532"
+		(property "LCSC" "C92361"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -5196,7 +5196,7 @@
 				)
 			)
 		)
-		(property "Note" "README C1: size it by simulating the inrush"
+		(property "Note" "Soft start with R15, sized by simulating the inrush"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -18252,7 +18252,7 @@
 				)
 			)
 		)
-		(property "Value" "100k"
+		(property "Value" "10k"
 			(at 0 1.17 0)
 			(layer "F.Fab")
 			(uuid "2b165829-2eab-4ad3-95c3-dc40468c161c")
@@ -18297,7 +18297,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402WGF1003TCE"
+		(property "MPN" "0402WGF1002TCE"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -18309,7 +18309,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25741"
+		(property "LCSC" "C25744"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -18333,7 +18333,7 @@
 				)
 			)
 		)
-		(property "Note" "README R3"
+		(property "Note" "10k, not 100k: D2 leaks when hot"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21835,7 +21835,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "100k"
 			(at 0 1.17 180)
 			(layer "F.Fab")
 			(uuid "f10d3945-c2dc-47ea-bea0-5ee9cf6eb4cf")
@@ -21880,7 +21880,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402WGF1002TCE"
+		(property "MPN" "0402WGF1003TCE"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21892,7 +21892,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25744"
+		(property "LCSC" "C25741"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21916,7 +21916,7 @@
 				)
 			)
 		)
-		(property "Note" "README R2: soft start with C5"
+		(property "Note" "Soft start with C5"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -25648,7 +25648,7 @@
 				)
 			)
 		)
-		(property "Value" "100k"
+		(property "Value" "10k"
 			(at 0 1.17 90)
 			(layer "F.Fab")
 			(uuid "204847f2-feca-4f5d-85bb-577579bb1f30")
@@ -25693,7 +25693,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402WGF1003TCE"
+		(property "MPN" "0402WGF1002TCE"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -25705,7 +25705,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25741"
+		(property "LCSC" "C25744"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -25729,7 +25729,7 @@
 				)
 			)
 		)
-		(property "Note" "README R1: holds Q1 off"
+		(property "Note" "Holds Q1 off. 10k, not 100k: the BAT54Cs leak when hot"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)

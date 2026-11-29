@@ -57,8 +57,8 @@ The board only senses the trigger and other switches. It does not drive flywheel
 > [!CAUTION]
 > **Check the battery's polarity with a meter before connecting it.** JST PH batteries do not all use the same polarity, and
 > the board has **no reverse-battery protection**. A reversed battery can damage it. The **+** and **-** marks on the
-> back show how the board is wired, not how your battery is wired. The board's own polarity also still needs checking against a real
-> battery ([docs/TODO.md](docs/TODO.md)).
+> back show how the board is wired, not how your battery is wired. The board's wiring was
+> checked against SparkFun and Adafruit batteries. Other brands may be wired the other way round.
 
 ## How the board works
 
@@ -76,8 +76,8 @@ The board uses a *soft-power latch*: a transistor (Q1) that connects power to th
 USB power also turns the board on, through solder jumper JP1. **The board cannot turn off while USB is connected** unless
 JP1 is cut. Cutting it also stops the [bootloader buttons](#usb-and-programming) from working as described below.
 
-Simulations show that the present power-on circuit lets too much current through at turn-on, so its component values will
-probably change. A possible problem with staying off when hot still needs checking.
+Simulations set the latch's component values, so that turning on does not draw too much current and the board stays off
+when it should, up to about 65 C. The results still need checking on a real board ([docs/STATUS.md](docs/STATUS.md)).
 
 ### Power
 
@@ -186,8 +186,9 @@ Every input has ESD protection.
 
 ### Motion sensing
 
-An LSM6DS3TR-C combines a 3-axis accelerometer and a 3-axis gyroscope. The firmware could use it to detect movements such as
-recoil, racking or holstering. It connects over I2C at address `0x6A`, and it can alert the processor through `IMU_INT`.
+A Bosch BMI270 combines a 3-axis accelerometer and a 3-axis gyroscope. The firmware could use it to detect movements such as
+recoil, racking or holstering. It connects over I2C at address `0x68`, and it can alert the processor through `IMU_INT`.
+After every power-up or soft reset, the firmware must load Bosch's 8 KB configuration file into it.
 
 ### USB and programming
 

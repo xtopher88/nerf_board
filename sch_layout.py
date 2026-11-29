@@ -348,7 +348,9 @@ def led_out(c):
         def draw(c):
             y, out = f"LED{n}_Y", f"LED{n}_OUT"
             u = c.ic(f"U_LED{n}", f="BR")
-            c.lab(f"LED_DATA{n}", c.w(u.p(2), mv(u.p(2), "L", 1)), "L")
+            k = c.w(u.p(2), mv(u.p(2), "L", 4))                   # input and its pull-down
+            drop(c, k, f"LED_DATA{n}", "GND")
+            c.lab(f"LED_DATA{n}", c.w(k, mv(k, "L", 1)), "L")
             oe = c.w(u.p(1), mv(u.p(1), "U", 1))                  # output always enabled
             c.gnd(c.w(oe, mv(oe, "R", 3)))
             v = c.w(u.p(5), mv(u.p(5), "U", 4))

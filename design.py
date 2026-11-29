@@ -23,7 +23,7 @@ PASSIVE = {
     "5.1k": ("C25905", "0402WGF5101TCE"), "10k": ("C25744", "0402WGF1002TCE"), "100k": ("C25741", "0402WGF1003TCE"),
     "1M": ("C26083", "0402WGF1004TCE"),
     "0": ("C21189", "0603WAF0000T5E"), "24k": ("C23352", "0603WAF2402T5E"), "56k": ("C23206", "0603WAF5602T5E"),
-    "22nF 50V": ("C1532", "0402B223K500NT"), "100nF 16V": ("C1525", "CL05B104KO5NNNC"),
+    "470nF 25V": ("C92361", "CL05A474KA5NNNC"), "100nF 16V": ("C1525", "CL05B104KO5NNNC"),
     "1uF 25V": ("C52923", "CL05A105KA5NQNC"), "1uF 50V": ("C15849", "CL10A105KB8NNNC"),
     "10uF 10V": ("C19702", "CL10A106KP8NNNC"), "22uF 25V": ("C45783", "CL21A226MAQNNNE"),
     "100uF 6.3V": ("C15008", "CL31A107MQHNNNE"),
@@ -39,7 +39,7 @@ class Design(BaseDesign):
           "PH2": "parts:JST_S2B-PH-SM4-TB",
           "VQFN16": "Package_DFN_QFN:VQFN-16-1EP_3x3mm_P0.5mm_EP1.6x1.6mm_ThermalVias",
           "TQFN16": "Package_DFN_QFN:TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm_ThermalVias",
-          "LGA14": "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y",
+          "LGA14": "parts:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm",
           "SOD323": "Diode_SMD:D_SOD-323",
           "SKRTLA": "parts:Alps_SKRTLAE010",
           "SJ2": "Jumper:SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm",
@@ -47,7 +47,7 @@ class Design(BaseDesign):
           "ML2": "parts:Molex_Micro-Lock_Plus_505567-0271_1x02-1MP_P1.25mm_Horizontal",
           "ML3": "parts:Molex_Micro-Lock_Plus_505567-0371_1x03-1MP_P1.25mm_Horizontal",
           "HOLE_M2": "MountingHole:MountingHole_2.2mm_M2"}
-    HEIGHT = {**BaseDesign.HEIGHT, "WROOM1": 3.1, "USBC": 3.3, "PH2": 5.5, "VQFN16": 1.0, "TQFN16": 0.8, "LGA14": 0.86,
+    HEIGHT = {**BaseDesign.HEIGHT, "WROOM1": 3.1, "USBC": 3.3, "PH2": 5.5, "VQFN16": 1.0, "TQFN16": 0.8, "LGA14": 0.87,
               "SOD323": 1.1, "SKRTLA": 3.4, "SJ2": 0.0, "TPD1": 0.0, "ML2": 4.2, "ML3": 4.2, "HOLE_M2": 0.0}
     NO_BOM = (*BaseDesign.NO_BOM, "TPD1", "SJ2", "HOLE_M2")
 
@@ -148,12 +148,12 @@ def build():
     d.r("USB_DP", "MCU_DP", "22", tag="R_DP", note="Place at the module")
 
     d.group("battery", "Battery input and voltage sense",
-            "TODO: VERIFY BATTERY POLARITY with a meter before connecting any pack. Starts with SparkFun's: "
-            "KiCad pad 1 = +, pad 2 = -. SparkFun's own footprint numbers the two pads the other way round. There is no "
+            "Pad 1 = +, pad 2 = - (KiCad's pad numbers). Checked against SparkFun and Adafruit packs: check any other pack "
+            "with a meter. SparkFun's own footprint numbers the two pads the other way round. There is no "
             "reverse-battery protection. JST PH is rated 2 A. {F_BAT} is still to be chosen. Sense: 2.1 V at 4.2 V.")
     d.add("J", "Connector_Generic_MountingPin:Conn_01x02_MountingPin", "BATTERY", "PH2",
           {1: "VBAT_IN", 2: "GND", "MP": "GND"}, tag="J_BAT", lcsc="C295747", mpn="JST S2B-PH-SM4-TB(LF)(SN)",
-          note="TODO: verify polarity (docs/TODO.md). Pad 1 is + and pad 2 is -, to match SparkFun packs. Print + and - "
+          note="Pad 1 is + and pad 2 is -, checked against SparkFun and Adafruit packs (docs/TODO.md). Print + and - "
           "beside the connector")
     d.add("F", "Device:Fuse", "TBD", "F1206", {1: "VBAT_IN", 2: "VBAT"}, tag="F_BAT",
           note="Rating, part and footprint to be chosen with the pack, connector (2 A) and wiring. Place at the connector")
@@ -203,22 +203,23 @@ def build():
     d.group("latch", "Soft-power latch",
             "Pulling PG_N low turns {Q_PWR} on. The trigger does it through {D_TRIG}, the firmware through {Q_HOLD}, and USB "
             "power through {JP_USB} and {D_USB}. {JP_USB} must be closed for the bootloader buttons. {D_USB} and "
-            "{R_PGOOD} stop the pull-up {R_USB_PGOOD} from holding the board on. The gate timing ({R_SOFT}, {C_SOFT}) and "
-            "{C_VSYS}, {C_VSYS2} and {C_VSYS3} still need simulating.")
+            "{R_PGOOD} stop the pull-up {R_USB_PGOOD} from holding the board on. The gate timing ({R_SOFT}, {C_SOFT}) "
+            "limits the turn-on current into {C_VSYS}, {C_VSYS2} and {C_VSYS3}. Simulated: docs/STATUS.md.")
     d.PFET("LATCH_GATE", "VSYS", "CHG_OUT", "DMP2035U", tag="Q_PWR", lcsc="C110499", mpn="Diodes DMP2035U-7")
-    d.r("CHG_OUT", "PG_N", "100k", tag="R_OFF", note="README R1: holds {Q_PWR} off")
-    d.r("PG_N", "LATCH_GATE", "10k", tag="R_SOFT", note="README R2: soft start with {C_SOFT}")
-    d.c("CHG_OUT", "LATCH_GATE", "22nF 50V", tag="C_SOFT", note="README C1: size it by simulating the inrush")
+    d.r("CHG_OUT", "PG_N", "10k", tag="R_OFF", note="Holds {Q_PWR} off. 10k, not 100k: the BAT54Cs leak when hot")
+    d.r("PG_N", "LATCH_GATE", "100k", tag="R_SOFT", note="Soft start with {C_SOFT}")
+    d.c("CHG_OUT", "LATCH_GATE", "470nF 25V", tag="C_SOFT", note="Soft start with {R_SOFT}, sized by simulating the inrush")
     d.c("VSYS", "GND", "100uF 6.3V", tag="C_VSYS", note="With {C_VSYS2} and {C_VSYS3}: about 135 uF in all at 4 V (DC bias)")
     d.add("D", "Diode:BAT54C", "BAT54C", "SOT23", {1: "PG_N", 2: "TRIG_SENSE", 3: "TRIG"}, tag="D_TRIG",
           lcsc="C37704", mpn="Nexperia BAT54C,215", note="README D1 and D2")
-    d.r("CHG_OUT", "TRIG", "100k", tag="R_TRIG", note="README R3")
+    d.r("CHG_OUT", "TRIG", "10k", tag="R_TRIG", note="10k, not 100k: {D_TRIG} leaks when hot")
     d.r("TRIG_SENSE", "+3V3", "10k", tag="R_TRIG_SENSE", note="README R5")
     d.add("JP", "Jumper:SolderJumper_2_Bridged", "USB WAKE", "SJ2", {1: "PG_N", 2: "USB_WAKE"}, tag="JP_USB",
           note="Closed as built; cut to disable USB wake. The bootloader buttons need it closed")
     d.add("D", "Diode:BAT54C", "BAT54C", "SOT23", {1: "USB_WAKE", 2: "USB_PGOOD", 3: "CHG_PGOOD"}, tag="D_USB",
           lcsc="C37704", mpn="Nexperia BAT54C,215", note="Replaces README D3 (part-selection.md 3.2)")
-    d.r("CHG_OUT", "CHG_PGOOD", "100k", tag="R_PGOOD", note="Keeps {D_USB} reverse-biased when there is no USB power")
+    d.r("CHG_OUT", "CHG_PGOOD", "10k", tag="R_PGOOD",
+        note="Keeps {D_USB} reverse-biased when there is no USB power. 10k, not 100k: {D_USB} leaks when hot")
     d.r("USB_PGOOD", "+3V3", "10k", tag="R_USB_PGOOD")
     d.NFET("PWR_HOLD", "PG_N", "GND", "2N7002", tag="Q_HOLD", lcsc="C8545", mpn="JSCJ 2N7002", note="README Q2")
     d.r("PWR_HOLD", "GND", "100k", tag="R_HOLD", note="README R4: off at reset")
@@ -265,12 +266,12 @@ def build():
     for tag in ("H_USB", "H_TOP"):
         d.add("H", "Mechanical:MountingHole", "M2", "HOLE_M2", {}, tag=tag)
 
-    d.group("imu", "IMU (LSM6DS3TR-C)",
-            "I2C address 0x6A (SA0 low). CS high selects I2C. SDx and SCx are tied to "
-            "ground, as ST allows.")
-    d.add("U", "parts:LSM6DS3TR-C", "LSM6DS3TR-C", "LGA14",
-          {1: "GND", 2: "GND", 3: "GND", 4: "IMU_INT", 5: "+3V3", 6: "GND", 7: "GND", 8: "+3V3", 9: "NC", 10: "NC",
-           11: "NC", 12: "+3V3", 13: "I2C_SCL", 14: "I2C_SDA"}, tag="U_IMU", lcsc="C967633", mpn="ST LSM6DS3TR-C")
+    d.group("imu", "IMU (BMI270)",
+            "I2C address 0x68 (SDO low). CSB high selects I2C. ASDx and ASCx are left open: Bosch says never to connect "
+            "them to ground. Firmware must load Bosch's 8 KB configuration file after every power-up or soft reset.")
+    d.add("U", "parts:BMI270", "BMI270", "LGA14",
+          {1: "GND", 2: "NC", 3: "NC", 4: "IMU_INT", 5: "+3V3", 6: "GND", 7: "GND", 8: "+3V3", 9: "NC", 10: "NC",
+           11: "NC", 12: "+3V3", 13: "I2C_SCL", 14: "I2C_SDA"}, tag="U_IMU", lcsc="C2836813", mpn="Bosch BMI270")
     d.c("+3V3", "GND", "100nF 16V", tag="C_IMU_VDD", note="VDD")
     d.c("+3V3", "GND", "100nF 16V", tag="C_IMU_VDDIO", note="VDDIO")
     d.r("I2C_SDA", "+3V3", "4.7k", tag="R_SDA")
@@ -341,6 +342,10 @@ def build():
     d.back_to("latch")
     d.c("VSYS", "GND", "100uF 6.3V", tag="C_VSYS2", note="See {C_VSYS}")
     d.c("VSYS", "GND", "100uF 6.3V", tag="C_VSYS3", note="See {C_VSYS}")
+    d.back_to("led_out")
+    for n in (1, 2, 3):
+        d.r(f"LED_DATA{n}", "GND", "100k", tag=f"R_PD_LED{n}",
+            note="Holds the buffer input low while the MCU is in reset. VLED can stay up: the LED switch does not discharge it")
 
     # {TAG} in a note becomes the reference on the drawing, so the notes stay right when parts are renumbered.
     refs = {p.tag: p.ref for p in d.parts}

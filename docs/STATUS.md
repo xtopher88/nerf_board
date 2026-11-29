@@ -1,28 +1,37 @@
 # Status and where to pick up
 
-Saved 2026-11-28, partway through the turn-on simulations. Start here, then use [TODO.md](TODO.md) for the full list.
+Updated 2026-11-28, after the new latch values went into the design. Start here, then use [TODO.md](TODO.md) for the full list.
 
 ## In short
 
 - **The schematic is done, the parts are placed and a complete 4-layer test route exists.** `pcb/` has no tracks yet. The final
   routing has not started.
-- **The turn-on simulation found a problem with the present soft start (R15 10k, C5 22 nF).** Q1 peaks at 5.1 to 10.6 A,
-  and in the worst case the charger's overload protection could trip. **No replacement values have been chosen.**
-  `design.py` still has the old ones.
-- **Next:** rerun the sweep of new R15 and C5 values. It was stopped before it printed any results.
+- **The soft-power latch has new values, agreed by the owner on 2026-11-28:** R15 100k, C5 470 nF, and R14, R16 and R18 10k.
+  They are in `design.py`, the schematic, the real board and the saved test route. No part moved. The old values let too much
+  current through at turn-on, and the board might not have stayed off when hot.
+- **Staying off above 65 C is not required** (owner, 2026-11-28).
+- **100k pull-downs R39 to R41 added to the LED data lines** (owner, 2026-11-29). No other part moved. The limit on labels that do
+  not fit on the silkscreen is now 90, not 86 (owner, 2026-11-29).
+- **The LED_DATA3 and STATUS_LED pin swap was tried on a copy and not applied** (see "LED data pin swap").
+- **The IMU is now the Bosch BMI270 (C2836813),** and only that part is supported (owner, 2026-11-29). Its pins 2 and 3 are left
+  open, because Bosch says never to connect them to ground. Its I2C address is 0x68. No other part moved. Its symbol and its
+  footprint, with Bosch's exact pads, are in the shared library. **Firmware** needs Bosch's driver. It must load an 8 KB configuration
+  file after every power-up or soft reset, and it must allow for the sensor's axis directions on this board.
+- **Next:** the VSYS dip and LED switch-on simulations, and the questions below.
 
 ## The board
 
 | Item | State |
 |---|---|
-| Size | 30 x 66 mm, plus 6 mm for the antenna. 4 layers, 1.6 mm. 107 parts, all fitted parts on the front |
-| Schematic | ERC clean. All 328 pins matched the design at the last netlist check |
+| Size | 30 x 66 mm, plus 6 mm for the antenna. 4 layers, 1.6 mm. 110 parts, all fitted parts on the front |
+| Schematic | ERC clean. All 334 pins matched the design at the last netlist check |
 | Real board, `pcb/nerf_board.kicad_pcb` | Parts placed, no tracks. DRC: only the unrouted connections and 4 silkscreen warnings, where the module and USB-C hang over the edge |
 | Project checks | 17 passed, 15 skipped, none failed |
-| Test route, `build/route/4layer/routed.kicad_pcb` | Same parts as the real board. 978 tracks and vias, 0 DRC errors, 0 open connections |
+| **Test route, `build/route/bmi8/routed.kicad_pcb`** | **Use this one. Not in git.** Same parts, pads and nets as the real board. 985 tracks and vias, 0 DRC errors, 0 open connections. VLED copper at least 1.69 mm wide. Its USB pair is close together for 90 % of its length on B.Cu. Nothing touches the IMU's open pins |
+| Older test routes, `4layer` and `pd2` | **Out of date:** both have the old IMU, with its pins 2 and 3 grounded, and `4layer` has no pull-downs. Do not use them for the IMU wiring |
 
-**Keep `build/route/4layer`.** It is the only part of `build/` in git. Another routing run may not give the same result, or be complete:
-4 of 8 runs were. Also, its capacitor copper and back labels were changed after routing. Do not use the older
+**Keep `build/route/bmi8`.** It is not in git: `4layer` is the only part of `build/` that is. Another routing run may not give the same
+result, or be complete: 4 of the 8 BMI270 runs were. The floor plan describes the older `4layer` route. Its capacitor copper and back labels were changed after routing. Do not use the older
 `build/route/first`.
 
 Owner decisions on 2026-11-28, the latest ones:
@@ -44,12 +53,13 @@ The code is in `tools/sim/`. It runs on the `ngspice.dll` that comes with KiCad,
 |---|---|
 | `ngspice.py` | Runs ngspice from Python. Copied from the kiln project, which was not changed |
 | `power_on.py` | Builds the circuit from `design.py`, and holds the component models, their checks (`selftest()`) and the turn-on test (`inrush()`) |
-| `sweep.py` | Runs `inrush()` in all 36 combinations for each R15/C5 pair. It was copied here from a temporary folder and has not been run from here |
+| `sweep.py` | Runs `inrush()` in all 36 combinations for each R15/C5 pair |
+| `latch.py` | The other latch tests: `off` (staying off), `cycle` (on, hold, off), `usb`, `plug` (connecting the battery) and `spread` (inrush over voltage, temperature and tolerance) |
 
 **Models.** They are built from datasheets and are not the makers' SPICE models. The datasheets are in `C:\Projects\AI_Design\datasheets`:
 `DMP2035U.pdf`, `BAT54C.pdf`, `2N7002.pdf`, `BQ2407x.pdf`, `TLV757P.pdf` and `CL31A107MQHNNN.pdf`.
 
-- **All 19 checks in `selftest()` pass.** They cover Q1, the BAT54C and the 100 uF capacitor. Most compare a model with the points it
+- **All 23 checks in `selftest()` pass.** They cover Q1 (including its gate leakage), the BAT54C and the 100 uF capacitor. Most compare a model with the points it
   was built from, so they catch typing mistakes but are not independent evidence. The capacitor check is stronger: it charges the
   model and compares the result with Samsung's curve. The 2N7002, charger and LDO models have no checks.
 - **Do not use a SPICE file without reading it.** A file downloaded as "DMP2035U" held a BZX84C3V3T Zener diode. Its address was a guess.
@@ -61,13 +71,13 @@ The code is in `tools/sim/`. It runs on the `ngspice.dll` that comes with KiCad,
 - **Simplifications:** Q1's gate-drain capacitance is fixed at 190 pF, its lowest value in this range. The 10 uF ceramics have no DC-bias
   loss. Both tend to make the inrush slightly worse. The LDO model leaves out its foldback limit below 1.3 V and its output discharge.
 
-### Results so far: present values, trigger pressed at 4.2 V and 25 C
+### Old values (R15 10k, C5 22 nF): trigger pressed at 4.2 V and 25 C
 
 | | Typical case | All 36 combinations |
 |---|---:|---:|
 | Q1 peak current | 8.1 A | **5.1 to 10.6 A** |
 | Largest drop from the battery pin to the charger output | 404 mV (limit 250) | **936 mV (limit 200)** |
-| Longest time over the limit | 94 us | **250 us** |
+| Longest time over the limit | 94 us | **253 us** |
 | Lowest voltage at the charger's battery pin | 2.75 V | **2.06 V** |
 | Time from trigger to 90 % of VSYS | 0.3 ms | 0.2 to 0.5 ms |
 | Estimated rise in Q1's junction temperature | 6 C | 7 C at most |
@@ -79,62 +89,165 @@ They are all at 4.2 V, 25 C and on battery power. Each worst figure may come fro
   about 250 us (TI SLUS810N, 8.5 and 9.3.4.2). TI gives only a typical time, so a worst case of 250 us leaves no margin. TI also recommends
   no more than 4.5 A from the battery through this charger, and even the lowest Q1 peak is above that (C3 supplies part of it). The low
   battery voltage could also trip a pack's own protection.
-- **Cause:** Q1's current rises steeply once its gate drive passes about 1.1 V, and the present 220 us gate timing passes
+- **Cause:** Q1's current rises steeply once its gate drive passes about 1.1 V, and the old 220 us gate timing passed
   that point too quickly.
 - **Why these results are believable:** in the typical case, the charge through Q1 (1.029 mC) matches the VSYS capacitors (1.016 mC) plus
-  3V3 (0.014 mC) to 0.1 %. An earlier capacitor model gave an 8.07 A peak, against 8.11 A now. All 36 runs finished. **Not checked:**
-  whether a smaller time step changes the results.
+  3V3 (0.014 mC) to 0.1 %. An earlier capacitor model gave an 8.07 A peak, against 8.11 A now. All 36 runs finished. In two
+  high-current cases, steps from 2 us down to 0.2 us gave the same peak to 0.1 %.
+
+### Choosing R15 and C5
+
+Nominal values, all 36 combinations at 4.2 V and 25 C, no failed runs. R14, R16 and R18 were at their old 100k:
+
+| R15 / C5 | Q1 peak (A) | Largest drop (limit 200 mV in that case) | Longest time over the limit | Trigger to 90 % of VSYS |
+|---|---:|---:|---:|---:|
+| 10k / 22 nF (old) | 5.10 to 10.62 | 936 mV | 253 us | 0.2 to 0.5 ms |
+| 10k / 100 nF | 3.79 to 6.95 | 634 mV | 276 us | 0.5 to 0.9 ms |
+| 100k / 22 nF | 2.84 to 4.90 | 458 mV | 279 us | 0.9 to 1.6 ms |
+| 10k / 1 uF | 1.52 to 2.48 | 238 mV | 173 us | 2.9 to 5.3 ms |
+| 100k / 100 nF | 1.49 to 2.42 | 234 mV | 165 us | 2.9 to 5.4 ms |
+| 100k / 220 nF | 0.96 to 1.61 | 157 mV | 0 | 5.8 to 10.7 ms |
+| 100k / 330 nF | 0.74 to 1.19 | 117 mV | 0 | 8.3 to 15.5 ms |
+| **100k / 470 nF (chosen)** | **0.61 to 0.91** | **90 mV** | **0** | 11.4 to 21.5 ms |
+| 100k / 1 uF | 0.44 to 0.58 | 57 mV | 0 | 22.5 to 43.4 ms |
+| 1M / 100 nF | 0.42 to 0.56 | 55 mV | 0 | 22.9 to 44.0 ms |
+
+These runs came before the ESP32 load was smoothed (see "Changes to the model"). Afterwards, 10k / 22 nF gave the same result to
+the digits shown. 100k / 470 nF gave 0.62 to 0.91 A, and nothing else changed. The other pairs were not rerun.
+
+**The final design** (470 nF, with R14, R16 and R18 at 10k), all 36 combinations: Q1 peaks at 0.61 to 0.90 A, the largest drop is
+89 mV and it never goes over the limit.
+
+**Low R15 and C5** (`latch spread`): R15 1 % low, C5 at 0.7 of nominal, and R14, R16 and R18 at 10k. Each pair had 324 runs: the
+36 combinations at 3.3, 3.7 and 4.2 V and at -10, 25 and 65 C. None failed or went over the limit. Every highest peak was at
+4.2 V and 65 C, with a low-threshold Q1:
+
+| R15 100k and C5 | Highest Q1 peak | Most of the charger limit used | Slowest to 90 % of VSYS |
+|---|---:|---:|---:|
+| 220 nF | 1.97 A | **96 %** | 11.6 ms |
+| 330 nF | 1.61 A | 79 % | 16.8 ms |
+| **470 nF** | **1.24 A** | **61 %** | 23.1 ms |
+| 1 uF | 0.72 A | 36 % | 46.8 ms |
+
+- **Why 470 nF:** 220 nF passes but leaves almost no room for error in these models. 1 uF has more room, but turns off more slowly.
+- **C5 is C92361:** Samsung CL05A474KA5NNNC, 470 nF 25 V X5R, 10 %, 0402. JLC had 124,089 in stock on 2026-11-28, checked live. It is an
+  Extended part: JLC's local catalogue showed no Basic 470 nF 0402. **No DC-bias curve was found for it.** There is
+  plenty of room: the 220 nF test used 154 nF and still passed (96 %), so C5 could lose about two-thirds of its
+  capacitance. That margin includes its tolerance and temperature change.
+- **Avoid 1M for R15.** Q1's gate leakage is 0.08 uA typical at 4 V and 25 C, but the maximum is 10 uA at 8 V. Each 1 uA through
+  1M takes 1 V from the gate drive.
+
+### Staying off when hot
+
+Method (`latch off`): a DC simulation at 4.2 V with 3V3 held at 0 V, the worst case. "On" means that Q1 passes more than 9.3 uA. That would lift
+VSYS to 1.4 V, where the LDO model starts, against the modelled 25 uA idle load. **The limit depends on that load, which was not
+checked below 1.4 V.** Less load would make the limit lower. Hand check at 85 C: 1.67 V of gate drive expected, 1.660 V simulated.
+
+"Worst" means a low-threshold Q1, BAT54C leakage at 4/3 of typical, 80 nA in Q2 at 25 C (assumed to double every 10 C) and 1 uA from
+TRIG (assumed). The PESD5V0 datasheet, read later, gives 0.1 uA maximum at 25 C. Doubling every 10 C (also assumed), that is 1.6 uA
+at 65 C. For the chosen values, that raises the 65 C worst case from 4.18 to 4.31 uA. Each cell shows the gate drive and Q1's current:
+
+| | 25 C | 45 C | 65 C | 85 C |
+|---|---:|---:|---:|---:|
+| Old values, typical | 22 mV, 0.002 uA | 121 mV, 0.02 uA | 488 mV, **33 uA, ON** | 1660 mV, **fully ON** |
+| Old values, worst | 66 mV, 0.7 uA | 206 mV, **18 uA, ON** | 730 mV, **fully ON** | 2418 mV, **fully ON** |
+| R16 and R18 10k, worst | 10 mV, 0.25 uA | 30 mV, 0.9 uA | 105 mV, 7.9 uA, off | 347 mV, **1301 uA, ON** |
+| **R14, R16 and R18 10k (chosen), worst** | 3 mV, 0.23 uA | 17 mV, 0.7 uA | **68 mV, 4.2 uA, off** | 237 mV, **187 uA, ON** |
+
+- **65 C is the ESP32 module's ambient limit.** With all three at 10k, worst-case diode leakage could be 1.7 times higher at 65 C
+  before Q1 passes 9.3 uA (1.1 times with only R16 and R18). The datasheet gives no maximum leakage when hot.
+- **The worst case still fails at 85 C,** and at 70 C it is close to the limit (8.2 uA). A typical board stays off at 85 C
+  (0.28 uA). **The owner accepts this (2026-11-28):** the board does not have to prevent turn-on at 65 C or above.
+- **Optional, not required:** firmware could go into a low-power mode if the board is on and the battery is above 60 C. **The ESP32
+  cannot read the battery temperature on this board:** the thermistor is connected only to the charger's TS pin. The ESP32's own sensor or
+  the BMI270's would give a board temperature, not the battery's. Reading the battery's would need a hardware change that
+  does not disturb the charger's TS input. Low power is not the same as off: Q1 stays on.
+- **Cost:** with each at 10k, R14 draws about 0.4 mA while the board is on, R16 while the trigger is pressed and R18 while USB is
+  connected. None of them adds a path to ground when the board is off. The footprints stay 0402.
+
+### On, hold and off; USB; connecting the battery
+
+The chosen values passed all three. They used nominal R15 and C5, the typical battery resistance (0.15 ohm), and 100 mA on 3V3.
+
+- **On, hold and off** (`latch cycle`), in four cases: typical at 4.2 V and 25 C, and worst-case leakage at 3.3 V and 25 C, at 4.2 V and 65 C,
+  and at 4.2 V and -10 C. With the trigger released, 3V3 stayed at 3.24 V or more and gate drive at 3.07 V or more. After
+  `PWR_HOLD` went low, 3V3 fell below 2.7 V in **48 to 102 ms** (1 uF: 100 to 212 ms) and did not come back. VSYS fell
+  below 1.4 V in 412 to 495 ms, then more slowly. It was still about 1.35 V after 2.4 s, because the LDO's output discharge is not modelled.
+  **With the old values, the 65 C worst case never switched off:** VSYS was still 4.12 V after 2.4 s.
+- **USB** (`latch usb`), at 25 C, typical, with the battery at 4.2 and 3.3 V. USB wakes the board with Q1 peaks of 0.77 A and 0.62 A, and
+  it never goes over the limit. After USB is removed with `PWR_HOLD` low, it switches off. The old values peak at 8.3 A and go over
+  the 200 mV limit for up to 127 us. The charger's start-up is not modelled, USB and removal while the firmware holds the board on was not run,
+  and the charger model is simple: at 3.3 V with slow pairs, it feeds the board without help from the battery.
+- **Connecting the battery** (`latch plug`), 20 ms, three cases. It does not turn the board on: gate drive stays at or below 24 mV and VSYS
+  below 1 mV. That is too short for the gate to settle when hot, so use the stay-off results for that. **With the old values, the 65 C worst case
+  turned on.** The battery current peaks at about 16 A with every set of values, because it is charging the ceramic capacitors,
+  not going through Q1. It depends on the assumed wiring and leaves out contact resistance. **Check it against the fuse and
+  the pack's protection once they are chosen.**
+
+**For the firmware:** turn-off is now slower. If the ESP32 resets from low voltage while Q1 is still partly on, its current drops
+and 3V3 can recover. If it then starts and sets `PWR_HOLD` high, the board comes back on. The simulation does not model a reset or a restart.
+After a reset, firmware should set `PWR_HOLD` high only if the trigger is pressed or USB is present, or if the reset happened in normal use
+(for example a watchdog). **This needs a firmware design that also keeps the board on after a normal reset.** After setting `PWR_HOLD` low,
+firmware should keep the load low and not restart.
+
+### Changes to the model
+
+- **Time step:** `inrush()` now uses 2 to 20 us, depending on R15 x C5. For the chosen soft start, smaller steps were not checked.
+  For 100k / 220 nF with R14, R16 and R18 at 10k, steps from 20 us down to 1 us changed the peak by 0.1 %. Cycle times did not change
+  between 100 us and 20 us.
+- **ESP32 inputs:** steps of 1 us or less showed TRIG_SENSE dipping as low as -3.4 V for about 0.2 us when the trigger closes. D2's
+  capacitance causes this. The model had no ESP32 pin. It now has the datasheet's 2 pF, plus a clamp diode with assumed values, and
+  the dip is about -0.7 V. It did not affect Q1's peak.
+- **ESP32 load:** it now ramps in between 2.6 and 2.7 V. As a jump at 2.7 V, it made slow turn-offs hang. The
+  10k / 22 nF result did not change.
+- **Time over the limit** is now interpolated, so it no longer depends on the step. The worst case changed from 250 to 253 us.
+- **Q1's gate leakage** has been added (Fig. 11, with the table's maximum as the worst case).
+
+### LED data pin swap (tried on a copy, 2026-11-29)
+
+Swapping LED_DATA3 (pin 38) and STATUS_LED (pin 31) was tried with the pull-downs fitted and every part in the same place.
+The status LED and its resistor had to be held there: if they moved with their pin, there was no room for TP3. Each version
+was routed four times with the same settings:
+
+| | Present pins | Swapped |
+|---|---:|---:|
+| Complete routes | **2 of 4** | **0 of 4** |
+| Connections left open in each run | 0, 0, 1, 2 | 1, 5, 1, 3 |
+| LED_DATA3 track length in the first three runs | 43 to 46 mm | 33 to 34 mm |
+| MCU escape crossings | 10 | 15 |
+| All signal crossings | 141 | 144 |
+| Pin map score (lower is better) | 41.7 | 44.5 |
+
+Four runs each is a small sample, but the crossing counts and the pin map score are worse too. The pins stay as they are.
 
 ### Not done yet
 
 | Test | State |
 |---|---|
-| New R15 and C5 values | **Stopped before it printed any results.** None of the values below has results |
-| Turn off, and **stay off when hot** | Not built. **This may be a second problem** (below) |
-| Stay on: trigger released while `PWR_HOLD` is high | Not built |
-| Turn on from USB, through JP1 and D3 | The model has a `usb=True` option, but it has never been run |
-| Connecting the battery must not turn the board on | There is a `plug_in=True` option, but it has never been run |
 | VSYS dip under a sudden load, now that bulk capacitance is lower | Not built. `bulk="470u"` gives the old capacitor for comparison. It has never been run |
-| Lower battery voltage and other temperatures | Not run |
 | LED switch-on into C20 and the LED strips | Not built. The TPS2553 has no model |
+| USB connected and removed while `PWR_HOLD` is high | Not run |
+| ESP32 reset during turn-off | Not modelled (see "For the firmware") |
 | Charts | None made. Use the dataviz skill. Node.js is not installed, so its colour checker cannot run |
-
-The `v33="dead"` option, for the stay-off test, has never been run either.
-
-**Possible second problem: staying off when hot. This is a rough hand estimate, not a simulation.** BAT54C reverse leakage at about 4 V is typically
-about 0.4 uA at 25 C and 25 uA at 85 C (read from its datasheet). When the board is off, D2 and D3 leak from TRIG and CHG_PGOOD
-into the dead 3V3 rail through R17 and R19. R16 and R18 (100k) must supply that current. Any drop across them can also pull PG_N
-down through the other half of each diode, which turns Q1 on slightly. A rough estimate gives Q1 about 0.5 V of gate drive at 60 C and
-0.9 V at 70 C (worst diodes), against a typical threshold of about 0.6 V at those temperatures. **If the simulation confirms it,**
-try lowering R16 and R18 to 10k. That adds no extra path to ground when the board is off, but draws about 0.4 mA more from CHG_OUT
-through R16 while the trigger is pressed, and through R18 while USB is connected.
 
 ## Next steps
 
-1. **Compare new R15 and C5 values.** In PowerShell, from `C:\Projects\AI_Design\nerf_board`:
+1. **Build the VSYS dip and LED switch-on tests.** Check each one against a simple case worked out by hand. To rerun the existing
+   tests, in PowerShell from `C:\Projects\AI_Design\nerf_board`:
 
    ```powershell
-   C:\Projects\AI_Design\kicad_builder\.venv\Scripts\python.exe -B -m tools.sim.sweep 10k/22nF 10k/100nF 100k/22nF 10k/1uF 100k/100nF 100k/1uF 1M/100nF
+   C:\Projects\AI_Design\kicad_builder\.venv\Scripts\python.exe -B -m tools.sim.sweep 100k/470nF
+   C:\Projects\AI_Design\kicad_builder\.venv\Scripts\python.exe -B -m tools.sim.latch off cycle usb plug spread
    ```
 
-   - **Fix the time step first. It is probably why the stopped run was slow, although this was not timed.** `inrush()` in
-     `power_on.py` never uses a step longer than 2 us. The run length grows with R15 x C5, so `100k/1uF` and `1M/100nF`
-     need about 200,000 steps in each of their 36 runs. Let the step grow for slow values, but keep it short while Q1 is turning
-     on. Then check that a shorter step gives the same peak.
-   - `10k/22nF` should match the results above, so check that first. It takes about 2 s for all 36. Try one or two
-     pairs at a time, the fastest first, and leave the two slow ones until the step is fixed.
-   - These values are already used on the board. Suggested target: never go over the charger's limit. A worst-case peak below 2 A keeps
-     the drop under 200 mV even at 100 mohm. Also keep Q1 cool. **1M** makes the gate sensitive to leakage, so use it only with the hot test.
-   - Check the chosen pair with a smaller time step. Then run it at lower battery voltages and at hot and cold temperatures.
-   - A larger R15 or C5 also slows turn-off, because the gate discharges through R14 and R15. Include that in the choice.
-2. **Build the other tests.** Do turning off and staying off when hot first, then staying on, USB, connecting the battery, VSYS dips and LED
-   switch-on. Run each new option against a simple case that can be checked by hand.
-3. **Show the owner the results and proposed values before changing `design.py`.** R15, C5, R16 and R18 can be changed without
-   moving parts if their footprints stay the same (R15, R16, R18 and C5 are all 0402). After a value change:
-   - Close KiCad, then run the engine's `build`, `export erc drc netlist pdf bom` and `check`. Run `python tools\netcheck.py` too.
-   - Check that nothing moved. **Update the saved test route as well:** changed values do not reach it by themselves.
-4. **Write up the results** and tick off the simulation items in [TODO.md](TODO.md).
-5. **Start the final routing** once the owner approves the placement and the values are settled. Use the test route's power layout, and
+   `spread` takes a few minutes. ngspice can hang without giving an error, so run the tests with a time limit.
+   Anything a test does not set comes from `design.py`. `latch.py` keeps the old values as `OLD`, for comparison. `sweep` changes
+   only R15 and C5, so `sweep 10k/22nF` now uses 10k for R14, R16 and R18, not the old 100k.
+2. **If a value changes again:** close KiCad, then run the engine's `build`, `export erc drc netlist pdf bom` and `check`, and
+   `python tools\netcheck.py`. Check that nothing moved. **Update the saved test route as well:** changed values do not reach it
+   by themselves.
+3. **Write up the results** and tick off the simulation items in [TODO.md](TODO.md).
+4. **Start the final routing** once the owner approves the placement. Use the test route's power layout, and
    follow "When routing for real" in [floor-plan.md](floor-plan.md).
 
 ## Questions for the owner
@@ -143,7 +256,9 @@ through R16 while the trigger is pressed, and through R18 while USB is connected
    open. Do not run `golden` until it is approved. A 1:1 print would show whether the plugs can be gripped.
 2. **Is it OK to keep KiCad's USB-C pads?** They differ slightly from HRO's drawing. They are kept for now, but the owner has not confirmed this.
 3. **Which battery pack and fuse (F1)?** Both affect the inrush results. R11 (charge current) and the USB input limit are also open.
-4. **Battery polarity: check the real pack before connecting any battery.** There is no reverse-battery protection.
+
+**Battery polarity:** checked by the owner against SparkFun and Adafruit batteries (2026-11-29). There is no reverse-battery
+protection, so check any other pack with a meter.
 
 ## Good to know
 
@@ -152,7 +267,7 @@ through R16 while the trigger is pressed, and through R18 while USB is connected
   - `C:\Projects\AI_Design\kicad_builder`: `placement.texts` in `placement.py` and `pcb_build.py`, its check in
     `checks/test_labels.py`, and updates to `docs/board-yaml.md`, `docs/labels.md` and `docs/lessons.md`. `check-all` passed after the code
     changes.
-  - `C:\Projects\KiCad\parts`: this project's new parts (Micro-Lock connectors, HRO, JST, Alps, TPS2553, LSM6DS3TR-C and MAX98357A),
+  - `C:\Projects\KiCad\parts`: this project's new parts (Micro-Lock connectors, HRO, JST, Alps, TPS2553, BMI270, MAX98357A and the LSM6DS3TR-C, which no board uses now),
     **together with the owner's earlier uncommitted changes** (KEMET A768 and Bourns SRN4018BTA). Before committing, separate
     the two and ask the owner. SnapMagic does not allow sharing its button model by itself. That library has no remote, so keep this in mind
     before publishing it.
@@ -160,10 +275,10 @@ through R16 while the trigger is pressed, and through R18 while USB is connected
   build while KiCad's lock files exist. Never delete a lock file while KiCad may be running.
 - **Never run `build` once the real board has been routed by hand.** It replaces the board file.
 - **`pinmap --apply` changes the firmware pins.** Get the owner's agreement first.
-- `tools/route.py` makes test routes on copies. Do not reuse `--tag 4layer`, because it would replace the saved result. The fixed positions
+- `tools/route.py` makes test routes on copies. Do not reuse `--tag 4layer` or `--tag bmi8`, because that would replace the saved result. The fixed positions
   in `tools/route_kicad.py` match the current placement. If parts move, check with `--prep-only`.
 - `tools/route_audit.py <routed.kicad_pcb>` runs extra checks that DRC does not. Use KiCad's Python:
-  `& "C:\Program Files\KiCad\10.0\bin\python.exe" -B tools\route_audit.py build\route\4layer\routed.kicad_pcb`
+  `& "C:\Program Files\KiCad\10.0\bin\python.exe" -B tools\route_audit.py build\route\bmi8\routed.kicad_pcb`
 - `tools/netcheck.py` compares KiCad's exported netlist with `design.py`. Run `export netlist` first, then use kicad_builder's Python. Both scripts
   were copied here from a temporary folder and have not been run from here.
 - Git Bash prints an error about `~/.bashrc` line 1 each time it starts. That file starts with a UTF-16 byte-order mark. It has not affected

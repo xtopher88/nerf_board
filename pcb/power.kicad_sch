@@ -2391,7 +2391,7 @@
 		)
 		(uuid "afbf8996-f5d1-51e4-9c44-7f05667c7e70")
 	)
-	(text "the pull-up R19 from holding the board on. The gate timing (R15, C5) and C6, C24 and C25 still need simulating."
+	(text "the pull-up R19 from holding the board on. The gate timing (R15, C5) limits the turn-on current into C6, C24 and C25. Simulated: docs/STATUS.md."
 		(exclude_from_sim no)
 		(at 17.24 31.26 0)
 		(effects
@@ -2594,8 +2594,8 @@
 				)
 			)
 		)
-		(property "Value" "100k"
-			(at 85.396 55.81 0)
+		(property "Value" "10k"
+			(at 84.871 55.81 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2629,7 +2629,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402WGF1003TCE"
+		(property "MPN" "0402WGF1002TCE"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(effects
@@ -2638,7 +2638,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25741"
+		(property "LCSC" "C25744"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(effects
@@ -2656,7 +2656,7 @@
 				)
 			)
 		)
-		(property "Note" "README R1: holds Q1 off"
+		(property "Note" "Holds Q1 off. 10k, not 100k: the BAT54Cs leak when hot"
 			(at 81.28 54.61 0)
 			(hide yes)
 			(effects
@@ -2697,8 +2697,8 @@
 				)
 			)
 		)
-		(property "Value" "22nF 50V"
-			(at 116.452 55.81 0)
+		(property "Value" "470nF 25V"
+			(at 116.977 55.81 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -2732,7 +2732,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402B223K500NT"
+		(property "MPN" "CL05A474KA5NNNC"
 			(at 109.22 54.61 0)
 			(hide yes)
 			(effects
@@ -2741,7 +2741,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C1532"
+		(property "LCSC" "C92361"
 			(at 109.22 54.61 0)
 			(hide yes)
 			(effects
@@ -2759,7 +2759,7 @@
 				)
 			)
 		)
-		(property "Note" "README C1: size it by simulating the inrush"
+		(property "Note" "Soft start with R15, sized by simulating the inrush"
 			(at 109.22 54.61 0)
 			(hide yes)
 			(effects
@@ -2800,7 +2800,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "100k"
 			(at 95.25 66.116 90)
 			(effects
 				(font
@@ -2835,7 +2835,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402WGF1002TCE"
+		(property "MPN" "0402WGF1003TCE"
 			(at 95.25 63.5 0)
 			(hide yes)
 			(effects
@@ -2844,7 +2844,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25744"
+		(property "LCSC" "C25741"
 			(at 95.25 63.5 0)
 			(hide yes)
 			(effects
@@ -2862,7 +2862,7 @@
 				)
 			)
 		)
-		(property "Note" "README R2: soft start with C5"
+		(property "Note" "Soft start with C5"
 			(at 95.25 63.5 0)
 			(hide yes)
 			(effects
@@ -3835,7 +3835,7 @@
 				)
 			)
 		)
-		(property "Value" "100k"
+		(property "Value" "10k"
 			(at 59.69 91.516 90)
 			(effects
 				(font
@@ -3870,7 +3870,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402WGF1003TCE"
+		(property "MPN" "0402WGF1002TCE"
 			(at 59.69 88.9 0)
 			(hide yes)
 			(effects
@@ -3879,7 +3879,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25741"
+		(property "LCSC" "C25744"
 			(at 59.69 88.9 0)
 			(hide yes)
 			(effects
@@ -3897,7 +3897,7 @@
 				)
 			)
 		)
-		(property "Note" "README R3"
+		(property "Note" "10k, not 100k: D2 leaks when hot"
 			(at 59.69 88.9 0)
 			(hide yes)
 			(effects
@@ -4417,7 +4417,7 @@
 				)
 			)
 		)
-		(property "Value" "100k"
+		(property "Value" "10k"
 			(at 107.95 119.456 90)
 			(effects
 				(font
@@ -4452,7 +4452,7 @@
 				)
 			)
 		)
-		(property "MPN" "0402WGF1003TCE"
+		(property "MPN" "0402WGF1002TCE"
 			(at 107.95 116.84 0)
 			(hide yes)
 			(effects
@@ -4461,7 +4461,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25741"
+		(property "LCSC" "C25744"
 			(at 107.95 116.84 0)
 			(hide yes)
 			(effects
@@ -4479,7 +4479,7 @@
 				)
 			)
 		)
-		(property "Note" "Keeps D3 reverse-biased when there is no USB power"
+		(property "Note" "Keeps D3 reverse-biased when there is no USB power. 10k, not 100k: D3 leaks when hot"
 			(at 107.95 116.84 0)
 			(hide yes)
 			(effects

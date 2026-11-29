@@ -6538,14 +6538,14 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "LSM6DS3TR-C"
+	(symbol "BMI270"
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "U"
-			(at -11.43 15.24 0)
+			(at -10.16 8.89 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6555,41 +6555,18 @@
 				(justify left)
 			)
 		)
-		(property "Value" "LSM6DS3TR-C"
-			(at -11.43 12.7 0)
+		(property "Value" "BMI270"
+			(at 7.62 8.89 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left bottom)
+				(justify right)
 			)
 		)
-		(property "Footprint" "Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y"
-			(at -10.16 -17.78 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Datasheet" "https://www.st.com/resource/en/datasheet/lsm6dsl.pdf"
-			(at 2.54 -16.51 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(hide yes)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "6-axis IMU, accelerometer and gyroscope, I2C or SPI, LGA-14"
+		(property "Footprint" "parts:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6600,7 +6577,18 @@
 				)
 			)
 		)
-		(property "ki_keywords" "Accelerometer Gyroscope MEMS"
+		(property "Datasheet" "bst-bmi270-ds000.pdf"
+			(at -17.78 21.59 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "6-axis IMU, accelerometer and gyroscope, I2C use, LGA-14"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6611,7 +6599,7 @@
 				)
 			)
 		)
-		(property "ki_fp_filters" "LGA*3x2.5mm*P0.5mm*LayoutBorder3x4y*"
+		(property "ki_keywords" "Bosh IMU small low power inertial measurement unit"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6622,10 +6610,21 @@
 				)
 			)
 		)
-		(symbol "LSM6DS3TR-C_0_1"
+		(property "ki_fp_filters" "Bosch*BMI270*LGA*"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "BMI270_1_1"
 			(rectangle
-				(start -12.7 12.7)
-				(end 12.7 -12.7)
+				(start -10.16 7.62)
+				(end 7.62 -10.16)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -6634,12 +6633,10 @@
 					(type background)
 				)
 			)
-		)
-		(symbol "LSM6DS3TR-C_1_1"
 			(pin input line
-				(at -15.24 7.62 0)
+				(at -12.7 5.08 0)
 				(length 2.54)
-				(name "SDO/SA0"
+				(name "SDO"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -6654,10 +6651,10 @@
 					)
 				)
 			)
-			(pin passive line
-				(at -15.24 5.08 0)
+			(pin bidirectional line
+				(at 10.16 2.54 180)
 				(length 2.54)
-				(name "SDX"
+				(name "ASDx"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -6672,10 +6669,10 @@
 					)
 				)
 			)
-			(pin input line
-				(at -15.24 2.54 0)
+			(pin bidirectional line
+				(at 10.16 0 180)
 				(length 2.54)
-				(name "SCX"
+				(name "ASCx"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -6690,8 +6687,8 @@
 					)
 				)
 			)
-			(pin output line
-				(at 15.24 7.62 180)
+			(pin bidirectional line
+				(at -12.7 -5.08 0)
 				(length 2.54)
 				(name "INT1"
 					(effects
@@ -6709,7 +6706,7 @@
 				)
 			)
 			(pin power_in line
-				(at 0 15.24 270)
+				(at -2.54 10.16 270)
 				(length 2.54)
 				(name "VDDIO"
 					(effects
@@ -6727,9 +6724,9 @@
 				)
 			)
 			(pin power_in line
-				(at 0 -15.24 90)
+				(at -2.54 -12.7 90)
 				(length 2.54)
-				(name "GND"
+				(name "GNDIO"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -6744,10 +6741,9 @@
 					)
 				)
 			)
-			(pin passive line
-				(at 0 -15.24 90)
+			(pin power_in line
+				(at 0 -12.7 90)
 				(length 2.54)
-				(hide yes)
 				(name "GND"
 					(effects
 						(font
@@ -6764,7 +6760,7 @@
 				)
 			)
 			(pin power_in line
-				(at 2.54 15.24 270)
+				(at 0 10.16 270)
 				(length 2.54)
 				(name "VDD"
 					(effects
@@ -6781,8 +6777,8 @@
 					)
 				)
 			)
-			(pin output line
-				(at 15.24 5.08 180)
+			(pin bidirectional line
+				(at -12.7 -7.62 0)
 				(length 2.54)
 				(name "INT2"
 					(effects
@@ -6799,11 +6795,10 @@
 					)
 				)
 			)
-			(pin no_connect line
-				(at 12.7 -5.08 180)
-				(length 3.81)
-				(hide yes)
-				(name "NC"
+			(pin input line
+				(at 10.16 -2.54 180)
+				(length 2.54)
+				(name "OCSB"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -6818,11 +6813,10 @@
 					)
 				)
 			)
-			(pin no_connect line
-				(at 12.7 -2.54 180)
-				(length 3.81)
-				(hide yes)
-				(name "NC"
+			(pin output line
+				(at 10.16 -5.08 180)
+				(length 2.54)
+				(name "OSDO"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -6838,9 +6832,9 @@
 				)
 			)
 			(pin input line
-				(at -15.24 -7.62 0)
+				(at -12.7 -2.54 0)
 				(length 2.54)
-				(name "CS"
+				(name "CSB"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -6856,9 +6850,9 @@
 				)
 			)
 			(pin input line
-				(at -15.24 -5.08 0)
+				(at -12.7 0 0)
 				(length 2.54)
-				(name "SCL"
+				(name "SCx"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -6874,9 +6868,9 @@
 				)
 			)
 			(pin bidirectional line
-				(at -15.24 -2.54 0)
+				(at -12.7 2.54 0)
 				(length 2.54)
-				(name "SDA"
+				(name "SDx"
 					(effects
 						(font
 							(size 1.27 1.27)

@@ -38,10 +38,10 @@ These commands do not change the board layout. `build` regenerates the schematic
 
 | Check | Result |
 |---|---|
-| Drawing self-check | 107 parts, all drawn. No wiring errors. No signals inside a block joined only by labels |
+| Drawing self-check | 110 parts, all drawn. No wiring errors. No signals inside a block joined only by labels |
 | All checks | **17 passed and 15 skipped.** None failed |
 | KiCad electrical check (ERC) | 0 errors, 0 warnings |
-| KiCad's netlist against `design.py` | All 328 pins in the design match. No net has only one pin |
+| KiCad's netlist against `design.py` | All 334 pins in the design match. No net has only one pin |
 | JLC parts against footprints | No footprint changes needed. Parts whose names cannot be compared need checking against drawings (TODO.md) |
 | Without a JLC part | F1 (fuse) and R11 (charge current), both TBD |
 | Not fitted | TH1, the board NTC |
@@ -49,7 +49,7 @@ These commands do not change the board layout. `build` regenerates the schematic
 The earlier three ERC warnings came from two KiCad symbols whose pin types did not suit this design. They were fixed in the
 symbols (see Symbols), not hidden.
 
-**The present soft-start values (R15 10k, C5 22 nF) are too fast and may change** ([STATUS.md](STATUS.md)).
+**The latch values changed on 2026-11-28:** R15 100k, C5 470 nF, and R14, R16 and R18 10k. The reasons and the simulations are in [STATUS.md](STATUS.md).
 
 These checks show that the drawing matches the design. They do not prove that the design works: see
 [TODO.md](TODO.md) for what still needs simulating, measuring and checking.
@@ -91,8 +91,10 @@ Chosen for the placement on 2026-11-28, using Espressif's ESP32-S3 datasheet v2.
 ## Symbols
 
 - **TPS2553:** added to the shared library as `parts:TPS2553DBV`, and checked against TI's pin table.
-- **LSM6DS3TR-C:** now `parts:LSM6DS3TR-C` in the shared library, copied from KiCad's LSM6DSL symbol. The pin numbers and names
-  match ST's table. Two pin types were corrected for I2C use: SA0 is an input, and SDx may be tied to ground.
+- **BMI270:** `parts:BMI270` in the shared library, copied from KiCad's BMI160 symbol. All 14 pin numbers and names match Bosch's Table 22
+  (BST-BMI270-DS000-08). Four pin types were corrected. It is for I2C use only: SDO is an input, because it selects the address.
+  Its footprint is `parts:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm`. KiCad's Bosch footprint has pads 0.2 mm longer than Bosch recommends, so
+  this one uses Bosch's exact pads (section 8.3). Its 3D model is KiCad's, which has not been compared with Bosch's drawing.
 - **MAX98357AETE+T:** now `parts:MAX98357AETE`, copied from KiCad's MAX98357A symbol. The pins match the datasheet. The exposed
   pad's pin type was corrected.
 - **SN74LV1T125:** uses KiCad's 74AHCT1G125 symbol. The pin numbers and functions match TI's table.

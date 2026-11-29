@@ -8,8 +8,9 @@ names in brackets are the tags in `design.py`, which stay the same.
 
 ## Safety: before any battery is connected
 
-- [ ] **VERIFY THE BATTERY POLARITY.** No battery was available when this was drawn. J2 (`J_BAT`) starts with SparkFun's
-  polarity, and **there is no reverse-battery protection**, so a reversed pack can damage the board.
+- [x] **Battery polarity checked by the owner (2026-11-29)** against SparkFun and Adafruit batteries. Other suppliers' packs can be
+  wired the other way round, so **check each new type with a meter.** J2 (`J_BAT`) uses SparkFun's polarity, and **there is no
+  reverse-battery protection**, so a reversed pack can damage the board.
   - As drawn: **J2 pad 1 = + and pad 2 = -**, using the pad numbers of KiCad's `JST_PH_S2B-PH-SM4-TB` footprint.
   - **The pad numbers are a trap.** SparkFun's own KiCad footprint numbers these two pads the other way round. Its LiPo
     symbol (`Conn_01x02_JST_P2.0mm_Horizontal_SMD_LiPo`) has pad 1 = - and pad 2 = +. Turned to match KiCad's footprint,
@@ -21,7 +22,7 @@ names in brackets are the tags in `design.py`, which stay the same.
     sure its + contact lines up with J2 pad 1. Check every pack type. SparkFun says one version of its own Thing Plus
     RP2350 board has the connector reversed.
   - The **+** and **-** marks are printed on the back, in line with J2's pads (2026-11-28). **They show the polarity the board is
-    wired for, not the polarity of any pack. This check is still needed.**
+    wired for, not the polarity of any pack.**
 - [ ] Choose the battery fuse F1 (`F_BAT`): its rating, part and footprint. It depends on the pack, the 2 A connector and
   the wiring.
 - [ ] Check that with no thermistor connected, the board does not charge.
@@ -47,20 +48,35 @@ names in brackets are the tags in `design.py`, which stay the same.
 - [ ] **Owner:** accept the USB-C pad differences, or change the footprint to match HRO. KiCad's pads are used for now. The main ones: the front leg slots are
   1.2 mm long (HRO 1.4, for 0.8 mm legs), and the contact pads end 0.53 mm further back.
 - [ ] Allow for USB-C's 0.50 mm in the prop's opening.
-- [ ] SN74LV1T125: confirm that its input may be driven while it is unpowered. The absolute maximum table has no input
-  clamp to VCC, but nothing says outright that it is allowed.
-- [ ] PESD5V0S1BA: check its clamping voltage, leakage and capacitance. No figures could be read from its datasheet.
+- [x] SN74LV1T125 input while unpowered: read in the datasheet (SCLS745D) on 2026-11-29. Its inputs are rated 0 to 5.5 V and clamp only
+  below ground (8.3.1), so there is no clamp path from the input to VCC. TI gives no power-off (Ioff) rating, so keep holding
+  DATA low before turning VLED off.
+- [x] PESD5V0S1BA (TECH PUBLIC, read from its scanned datasheet on 2026-11-29): 0.1 uA maximum leakage at 5 V, 35 pF typical
+  at 0 V, and it clamps at 7.0 V typical at 10 A and 9.0 V at 20 A (8/20 us), all at 25 C. Leakage when hot is not given.
 - [ ] Check each part, and parts past the board edge, on JLC's site or in the order preview.
 
 ## Simulate before routing
 
-- [ ] The soft-power latch with the JP1 fix: it must turn on, stay on, turn off and **stay off**, with USB both connected and
-  disconnected.
-- [ ] **IN PROGRESS ([STATUS.md](STATUS.md)): the present R15 and C5 are too fast.** Q1 peaks at 5.1 to 10.6 A, and in the worst
-  case the charger could trip. New values have not been simulated yet.
-- [ ] **Possible problem, not simulated: BAT54C leakage may stop the board staying off when hot** ([STATUS.md](STATUS.md)).
-- [ ] The turn-on current: sizes R15 (`R_SOFT`) and C5 (`C_SOFT`) with C6, C24 and C25. It must not trip the charger. Use
-  capacitance that falls with voltage (part-selection.md, 3.6), not a fixed 300 uF.
+- [x] **New latch values, agreed by the owner on 2026-11-28 and now in the design:** R15 100k, C5 470 nF (C92361), and R14, R16 and
+  R18 10k ([STATUS.md](STATUS.md)).
+- [x] The soft-power latch with the JP1 fix, on battery: the new values turn on, stay on, turn off and stay off, up to 65 C
+  in the modelled worst case. They fail at 85 C in the worst case. The owner does not require staying off above 65 C. USB waking the board and then being removed was run at 25 C only.
+- [ ] USB connected and removed while the firmware holds the board on: not simulated.
+- [x] The turn-on current with capacitance that falls with voltage (part-selection.md, 3.6). With R15 and C5 at their low ends, the
+  new values use at most 61 % of the charger's limit.
+- [ ] Firmware: decide when it may set `PWR_HOLD` after a reset, so that a low-voltage reset during turn-off cannot switch the board
+  back on, but a normal reset does not switch it off ([STATUS.md](STATUS.md)).
+- [ ] Optional: a low-power mode when the board is on and hot. The ESP32 cannot read the battery temperature on this board
+  ([STATUS.md](STATUS.md)).
+- [ ] The battery-connection current (about 16 A peak with assumed wiring) against the chosen fuse and pack.
+- [x] 100k pull-downs on LED_DATA1 to LED_DATA3 (R39 to R41): added 2026-11-29. They hold the buffer inputs low while the MCU
+  is in reset. VLED can stay up then, because this TPS2553 does not discharge its output.
+- [x] LED_DATA3 and STATUS_LED pin swap: tried and not applied ([STATUS.md](STATUS.md)).
+- [x] The label limit is now 90 (owner, 2026-11-29).
+- [x] **IMU: Bosch BMI270 only** (owner, 2026-11-29). Pins 2 and 3 are open, and the address is 0x68.
+- [ ] **Firmware: the BMI270 driver.** Load Bosch's 8 KB configuration file after every power-up or soft reset, and check that it
+  loaded (INTERNAL_STATUS). Match the sensor's axes to the prop.
+- [ ] VSYS dip under a sudden load.
 - [ ] LED switch-on into C20 (`C_VLED`) and the LED strips' own capacitors.
 
 ## Measure on the prototype
@@ -77,8 +93,8 @@ names in brackets are the tags in `design.py`, which stay the same.
 - [x] Choose the movable MCU pins for that placement (`pinmap`, rules in `mcu.py`).
 - [ ] **Owner:** accept or change the placement ([floor-plan.md](floor-plan.md), "For the owner to check"). Run `golden` only
   after that. Changing a chip or connector position can change the best pins.
-- [x] Most part numbers stay off the printed board (owner, 2026-11-28). 86 of 105 are only on the assembly drawing, and the
-  check allows up to 86.
+- [x] Most part numbers stay off the printed board (owner, 2026-11-28). 90 are only on the assembly drawing, and the check
+  allows up to 90 (it was 86 until 2026-11-29).
 - [x] Connector names, BOOT and RESET on the back (owner, 2026-11-28).
 - [ ] Decide whether U1 (USB ESD) needs its own VBUS capacitor. The nearest is 11.2 mm away. Check ST's datasheet.
 - [x] Make the no-track areas under SW1 and SW2, and the ground-only areas beside the Micro-Lock connectors, real rules that

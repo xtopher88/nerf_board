@@ -2,7 +2,7 @@
 <export version="E">
   <design>
     <source>C:\Projects\AI_Design\nerf_board\pcb\nerf_board.kicad_sch</source>
-    <date>2026-11-28T22:43:53</date>
+    <date>2026-11-29T00:57:07</date>
     <tool>Eeschema 10.0.3</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
@@ -354,7 +354,7 @@
         <field name="MPN">JST S2B-PH-SM4-TB(LF)(SN)</field>
         <field name="LCSC">C295747</field>
         <field name="Function">J_BAT</field>
-        <field name="Note">TODO: verify polarity (docs/TODO.md). Pad 1 is + and pad 2 is -, to match SparkFun packs. Print + and - beside the connector</field>
+        <field name="Note">Pad 1 is + and pad 2 is -, checked against SparkFun and Adafruit packs (docs/TODO.md). Print + and - beside the connector</field>
         <field name="Footprint">nerf_board:JST_S2B-PH-SM4-TB</field>
         <field name="Datasheet"/>
         <field name="Description"/>
@@ -363,7 +363,7 @@
       <property name="MPN" value="JST S2B-PH-SM4-TB(LF)(SN)"/>
       <property name="LCSC" value="C295747"/>
       <property name="Function" value="J_BAT"/>
-      <property name="Note" value="TODO: verify polarity (docs/TODO.md). Pad 1 is + and pad 2 is -, to match SparkFun packs. Print + and - beside the connector"/>
+      <property name="Note" value="Pad 1 is + and pad 2 is -, checked against SparkFun and Adafruit packs (docs/TODO.md). Print + and - beside the connector"/>
       <property name="Sheetname" value="USB-C, battery and charging"/>
       <property name="Sheetfile" value="charge.kicad_sch"/>
       <property name="ki_keywords" value="connector"/>
@@ -924,22 +924,22 @@
       </units>
     </comp>
     <comp ref="C5">
-      <value>22nF 50V</value>
+      <value>470nF 25V</value>
       <footprint>nerf_board:C_0402_1005Metric</footprint>
       <fields>
-        <field name="MPN">0402B223K500NT</field>
-        <field name="LCSC">C1532</field>
+        <field name="MPN">CL05A474KA5NNNC</field>
+        <field name="LCSC">C92361</field>
         <field name="Function">C_SOFT</field>
-        <field name="Note">README C1: size it by simulating the inrush</field>
+        <field name="Note">Soft start with R15, sized by simulating the inrush</field>
         <field name="Footprint">nerf_board:C_0402_1005Metric</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="C" description="Unpolarized capacitor"/>
-      <property name="MPN" value="0402B223K500NT"/>
-      <property name="LCSC" value="C1532"/>
+      <property name="MPN" value="CL05A474KA5NNNC"/>
+      <property name="LCSC" value="C92361"/>
       <property name="Function" value="C_SOFT"/>
-      <property name="Note" value="README C1: size it by simulating the inrush"/>
+      <property name="Note" value="Soft start with R15, sized by simulating the inrush"/>
       <property name="Sheetname" value="Soft power and 3.3 V"/>
       <property name="Sheetfile" value="power.kicad_sch"/>
       <property name="ki_keywords" value="cap capacitor"/>
@@ -1269,22 +1269,22 @@
       </units>
     </comp>
     <comp ref="R14">
-      <value>100k</value>
+      <value>10k</value>
       <footprint>nerf_board:R_0402_1005Metric</footprint>
       <fields>
-        <field name="MPN">0402WGF1003TCE</field>
-        <field name="LCSC">C25741</field>
+        <field name="MPN">0402WGF1002TCE</field>
+        <field name="LCSC">C25744</field>
         <field name="Function">R_OFF</field>
-        <field name="Note">README R1: holds Q1 off</field>
+        <field name="Note">Holds Q1 off. 10k, not 100k: the BAT54Cs leak when hot</field>
         <field name="Footprint">nerf_board:R_0402_1005Metric</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="R" description="Resistor"/>
-      <property name="MPN" value="0402WGF1003TCE"/>
-      <property name="LCSC" value="C25741"/>
+      <property name="MPN" value="0402WGF1002TCE"/>
+      <property name="LCSC" value="C25744"/>
       <property name="Function" value="R_OFF"/>
-      <property name="Note" value="README R1: holds Q1 off"/>
+      <property name="Note" value="Holds Q1 off. 10k, not 100k: the BAT54Cs leak when hot"/>
       <property name="Sheetname" value="Soft power and 3.3 V"/>
       <property name="Sheetfile" value="power.kicad_sch"/>
       <property name="ki_keywords" value="R res resistor"/>
@@ -1301,22 +1301,22 @@
       </units>
     </comp>
     <comp ref="R15">
-      <value>10k</value>
+      <value>100k</value>
       <footprint>nerf_board:R_0402_1005Metric</footprint>
       <fields>
-        <field name="MPN">0402WGF1002TCE</field>
-        <field name="LCSC">C25744</field>
+        <field name="MPN">0402WGF1003TCE</field>
+        <field name="LCSC">C25741</field>
         <field name="Function">R_SOFT</field>
-        <field name="Note">README R2: soft start with C5</field>
+        <field name="Note">Soft start with C5</field>
         <field name="Footprint">nerf_board:R_0402_1005Metric</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="R" description="Resistor"/>
-      <property name="MPN" value="0402WGF1002TCE"/>
-      <property name="LCSC" value="C25744"/>
+      <property name="MPN" value="0402WGF1003TCE"/>
+      <property name="LCSC" value="C25741"/>
       <property name="Function" value="R_SOFT"/>
-      <property name="Note" value="README R2: soft start with C5"/>
+      <property name="Note" value="Soft start with C5"/>
       <property name="Sheetname" value="Soft power and 3.3 V"/>
       <property name="Sheetfile" value="power.kicad_sch"/>
       <property name="ki_keywords" value="R res resistor"/>
@@ -1333,22 +1333,22 @@
       </units>
     </comp>
     <comp ref="R16">
-      <value>100k</value>
+      <value>10k</value>
       <footprint>nerf_board:R_0402_1005Metric</footprint>
       <fields>
-        <field name="MPN">0402WGF1003TCE</field>
-        <field name="LCSC">C25741</field>
+        <field name="MPN">0402WGF1002TCE</field>
+        <field name="LCSC">C25744</field>
         <field name="Function">R_TRIG</field>
-        <field name="Note">README R3</field>
+        <field name="Note">10k, not 100k: D2 leaks when hot</field>
         <field name="Footprint">nerf_board:R_0402_1005Metric</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="R" description="Resistor"/>
-      <property name="MPN" value="0402WGF1003TCE"/>
-      <property name="LCSC" value="C25741"/>
+      <property name="MPN" value="0402WGF1002TCE"/>
+      <property name="LCSC" value="C25744"/>
       <property name="Function" value="R_TRIG"/>
-      <property name="Note" value="README R3"/>
+      <property name="Note" value="10k, not 100k: D2 leaks when hot"/>
       <property name="Sheetname" value="Soft power and 3.3 V"/>
       <property name="Sheetfile" value="power.kicad_sch"/>
       <property name="ki_keywords" value="R res resistor"/>
@@ -1397,22 +1397,22 @@
       </units>
     </comp>
     <comp ref="R18">
-      <value>100k</value>
+      <value>10k</value>
       <footprint>nerf_board:R_0402_1005Metric</footprint>
       <fields>
-        <field name="MPN">0402WGF1003TCE</field>
-        <field name="LCSC">C25741</field>
+        <field name="MPN">0402WGF1002TCE</field>
+        <field name="LCSC">C25744</field>
         <field name="Function">R_PGOOD</field>
-        <field name="Note">Keeps D3 reverse-biased when there is no USB power</field>
+        <field name="Note">Keeps D3 reverse-biased when there is no USB power. 10k, not 100k: D3 leaks when hot</field>
         <field name="Footprint">nerf_board:R_0402_1005Metric</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="R" description="Resistor"/>
-      <property name="MPN" value="0402WGF1003TCE"/>
-      <property name="LCSC" value="C25741"/>
+      <property name="MPN" value="0402WGF1002TCE"/>
+      <property name="LCSC" value="C25744"/>
       <property name="Function" value="R_PGOOD"/>
-      <property name="Note" value="Keeps D3 reverse-biased when there is no USB power"/>
+      <property name="Note" value="Keeps D3 reverse-biased when there is no USB power. 10k, not 100k: D3 leaks when hot"/>
       <property name="Sheetname" value="Soft power and 3.3 V"/>
       <property name="Sheetfile" value="power.kicad_sch"/>
       <property name="ki_keywords" value="R res resistor"/>
@@ -2115,43 +2115,43 @@
       </units>
     </comp>
     <comp ref="U5">
-      <value>LSM6DS3TR-C</value>
-      <footprint>nerf_board:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y</footprint>
+      <value>BMI270</value>
+      <footprint>nerf_board:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm</footprint>
       <fields>
-        <field name="MPN">ST LSM6DS3TR-C</field>
-        <field name="LCSC">C967633</field>
+        <field name="MPN">Bosch BMI270</field>
+        <field name="LCSC">C2836813</field>
         <field name="Function">U_IMU</field>
-        <field name="Footprint">nerf_board:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y</field>
+        <field name="Footprint">nerf_board:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
-      <libsource lib="nerf_board" part="LSM6DS3TR-C" description="6-axis IMU, accelerometer and gyroscope, I2C or SPI, LGA-14"/>
-      <property name="MPN" value="ST LSM6DS3TR-C"/>
-      <property name="LCSC" value="C967633"/>
+      <libsource lib="nerf_board" part="BMI270" description="6-axis IMU, accelerometer and gyroscope, I2C use, LGA-14"/>
+      <property name="MPN" value="Bosch BMI270"/>
+      <property name="LCSC" value="C2836813"/>
       <property name="Function" value="U_IMU"/>
       <property name="Sheetname" value="ESP32-S3 module, buttons, status LED and IMU"/>
       <property name="Sheetfile" value="mcu.kicad_sch"/>
-      <property name="ki_keywords" value="Accelerometer Gyroscope MEMS"/>
-      <property name="ki_fp_filters" value="LGA*3x2.5mm*P0.5mm*LayoutBorder3x4y*"/>
+      <property name="ki_keywords" value="Bosh IMU small low power inertial measurement unit"/>
+      <property name="ki_fp_filters" value="Bosch*BMI270*LGA*"/>
       <sheetpath names="/ESP32-S3 module, buttons, status LED and IMU/" tstamps="/543fbcd3-ba9d-5047-a004-1297c16079c7/"/>
       <tstamps>dfafb962-9ce6-5335-9efe-3d7c0780a10f</tstamps>
       <units>
         <unit name="A">
           <pins>
             <pin num="1"/>
-            <pin num="2"/>
-            <pin num="3"/>
             <pin num="14"/>
             <pin num="13"/>
             <pin num="12"/>
-            <pin num="5"/>
-            <pin num="6"/>
-            <pin num="7"/>
-            <pin num="8"/>
-            <pin num="11"/>
-            <pin num="10"/>
             <pin num="4"/>
             <pin num="9"/>
+            <pin num="5"/>
+            <pin num="6"/>
+            <pin num="8"/>
+            <pin num="7"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="10"/>
+            <pin num="11"/>
           </pins>
         </unit>
       </units>
@@ -3372,6 +3372,102 @@
         </unit>
       </units>
     </comp>
+    <comp ref="R39">
+      <value>100k</value>
+      <footprint>nerf_board:R_0402_1005Metric</footprint>
+      <fields>
+        <field name="MPN">0402WGF1003TCE</field>
+        <field name="LCSC">C25741</field>
+        <field name="Function">R_PD_LED1</field>
+        <field name="Note">Holds the buffer input low while the MCU is in reset. VLED can stay up: the LED switch does not discharge it</field>
+        <field name="Footprint">nerf_board:R_0402_1005Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="nerf_board" part="R" description="Resistor"/>
+      <property name="MPN" value="0402WGF1003TCE"/>
+      <property name="LCSC" value="C25741"/>
+      <property name="Function" value="R_PD_LED1"/>
+      <property name="Note" value="Holds the buffer input low while the MCU is in reset. VLED can stay up: the LED switch does not discharge it"/>
+      <property name="Sheetname" value="LED power and outputs"/>
+      <property name="Sheetfile" value="leds.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/LED power and outputs/" tstamps="/e6c2b90b-211d-5bae-983a-1d9efd431527/"/>
+      <tstamps>9de38b82-7637-5140-9099-bc3a3ad92c85</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R40">
+      <value>100k</value>
+      <footprint>nerf_board:R_0402_1005Metric</footprint>
+      <fields>
+        <field name="MPN">0402WGF1003TCE</field>
+        <field name="LCSC">C25741</field>
+        <field name="Function">R_PD_LED2</field>
+        <field name="Note">Holds the buffer input low while the MCU is in reset. VLED can stay up: the LED switch does not discharge it</field>
+        <field name="Footprint">nerf_board:R_0402_1005Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="nerf_board" part="R" description="Resistor"/>
+      <property name="MPN" value="0402WGF1003TCE"/>
+      <property name="LCSC" value="C25741"/>
+      <property name="Function" value="R_PD_LED2"/>
+      <property name="Note" value="Holds the buffer input low while the MCU is in reset. VLED can stay up: the LED switch does not discharge it"/>
+      <property name="Sheetname" value="LED power and outputs"/>
+      <property name="Sheetfile" value="leds.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/LED power and outputs/" tstamps="/e6c2b90b-211d-5bae-983a-1d9efd431527/"/>
+      <tstamps>187a8362-507b-5dfc-b7ee-9fed26e69c4e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R41">
+      <value>100k</value>
+      <footprint>nerf_board:R_0402_1005Metric</footprint>
+      <fields>
+        <field name="MPN">0402WGF1003TCE</field>
+        <field name="LCSC">C25741</field>
+        <field name="Function">R_PD_LED3</field>
+        <field name="Note">Holds the buffer input low while the MCU is in reset. VLED can stay up: the LED switch does not discharge it</field>
+        <field name="Footprint">nerf_board:R_0402_1005Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="nerf_board" part="R" description="Resistor"/>
+      <property name="MPN" value="0402WGF1003TCE"/>
+      <property name="LCSC" value="C25741"/>
+      <property name="Function" value="R_PD_LED3"/>
+      <property name="Note" value="Holds the buffer input low while the MCU is in reset. VLED can stay up: the LED switch does not discharge it"/>
+      <property name="Sheetname" value="LED power and outputs"/>
+      <property name="Sheetfile" value="leds.kicad_sch"/>
+      <property name="ki_keywords" value="R res resistor"/>
+      <property name="ki_fp_filters" value="R_*"/>
+      <sheetpath names="/LED power and outputs/" tstamps="/e6c2b90b-211d-5bae-983a-1d9efd431527/"/>
+      <tstamps>2f9ceba5-2250-5cc0-8b45-1feaf28fd2cf</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
     <comp ref="U7">
       <value>TPS2553DBVR</value>
       <footprint>nerf_board:SOT-23-6</footprint>
@@ -3550,6 +3646,36 @@
         <pin num="1" name="" type="passive"/>
         <pin num="2" name="" type="passive"/>
         <pin num="3" name="" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="nerf_board" part="BMI270">
+      <description>6-axis IMU, accelerometer and gyroscope, I2C use, LGA-14</description>
+      <docs>bst-bmi270-ds000.pdf</docs>
+      <footprints>
+        <fp>Bosch*BMI270*LGA*</fp>
+      </footprints>
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">BMI270</field>
+        <field name="Footprint">parts:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm</field>
+        <field name="Datasheet">bst-bmi270-ds000.pdf</field>
+        <field name="Description">6-axis IMU, accelerometer and gyroscope, I2C use, LGA-14</field>
+      </fields>
+      <pins>
+        <pin num="1" name="SDO" type="input"/>
+        <pin num="2" name="ASDx" type="bidirectional"/>
+        <pin num="3" name="ASCx" type="bidirectional"/>
+        <pin num="4" name="INT1" type="bidirectional"/>
+        <pin num="5" name="VDDIO" type="power_in"/>
+        <pin num="6" name="GNDIO" type="power_in"/>
+        <pin num="7" name="GND" type="power_in"/>
+        <pin num="8" name="VDD" type="power_in"/>
+        <pin num="9" name="INT2" type="bidirectional"/>
+        <pin num="10" name="OCSB" type="input"/>
+        <pin num="11" name="OSDO" type="output"/>
+        <pin num="12" name="CSB" type="input"/>
+        <pin num="13" name="SCx" type="input"/>
+        <pin num="14" name="SDx" type="bidirectional"/>
       </pins>
     </libpart>
     <libpart lib="nerf_board" part="BQ24074RGT">
@@ -3751,36 +3877,6 @@
       <pins>
         <pin num="1" name="K" type="passive"/>
         <pin num="2" name="A" type="passive"/>
-      </pins>
-    </libpart>
-    <libpart lib="nerf_board" part="LSM6DS3TR-C">
-      <description>6-axis IMU, accelerometer and gyroscope, I2C or SPI, LGA-14</description>
-      <docs>https://www.st.com/resource/en/datasheet/lsm6dsl.pdf</docs>
-      <footprints>
-        <fp>LGA*3x2.5mm*P0.5mm*LayoutBorder3x4y*</fp>
-      </footprints>
-      <fields>
-        <field name="Reference">U</field>
-        <field name="Value">LSM6DS3TR-C</field>
-        <field name="Footprint">Package_LGA:LGA-14_3x2.5mm_P0.5mm_LayoutBorder3x4y</field>
-        <field name="Datasheet">https://www.st.com/resource/en/datasheet/lsm6dsl.pdf</field>
-        <field name="Description">6-axis IMU, accelerometer and gyroscope, I2C or SPI, LGA-14</field>
-      </fields>
-      <pins>
-        <pin num="1" name="SDO/SA0" type="input"/>
-        <pin num="2" name="SDX" type="passive"/>
-        <pin num="3" name="SCX" type="input"/>
-        <pin num="4" name="INT1" type="output"/>
-        <pin num="5" name="VDDIO" type="power_in"/>
-        <pin num="6" name="GND" type="power_in"/>
-        <pin num="7" name="GND" type="passive"/>
-        <pin num="8" name="VDD" type="power_in"/>
-        <pin num="9" name="INT2" type="output"/>
-        <pin num="10" name="NC" type="no_connect"/>
-        <pin num="11" name="NC" type="no_connect"/>
-        <pin num="12" name="CS" type="input"/>
-        <pin num="13" name="SCL" type="input"/>
-        <pin num="14" name="SDA" type="bidirectional"/>
       </pins>
     </libpart>
     <libpart lib="nerf_board" part="MAX98357AETE">
@@ -4064,7 +4160,7 @@
       <node ref="R35" pin="2" pintype="passive"/>
       <node ref="U3" pin="5" pinfunction="OUT_5" pintype="power_out"/>
       <node ref="U4" pin="2" pinfunction="3V3_2" pintype="power_in"/>
-      <node ref="U5" pin="12" pinfunction="CS_12" pintype="input"/>
+      <node ref="U5" pin="12" pinfunction="CSB_12" pintype="input"/>
       <node ref="U5" pin="5" pinfunction="VDDIO_5" pintype="power_in"/>
       <node ref="U5" pin="8" pinfunction="VDD_8" pintype="power_in"/>
     </net>
@@ -4220,6 +4316,9 @@
       <node ref="R20" pin="2" pintype="passive"/>
       <node ref="R33" pin="2" pintype="passive"/>
       <node ref="R34" pin="2" pintype="passive"/>
+      <node ref="R39" pin="2" pintype="passive"/>
+      <node ref="R40" pin="2" pintype="passive"/>
+      <node ref="R41" pin="2" pintype="passive"/>
       <node ref="R6" pin="2" pintype="passive"/>
       <node ref="R8" pin="2" pintype="passive"/>
       <node ref="R9" pin="2" pintype="passive"/>
@@ -4238,11 +4337,9 @@
       <node ref="U4" pin="1" pinfunction="GND_1" pintype="power_in"/>
       <node ref="U4" pin="40" pinfunction="GND_40" pintype="passive"/>
       <node ref="U4" pin="41" pinfunction="GND_41" pintype="passive"/>
-      <node ref="U5" pin="1" pinfunction="SDO/SA0_1" pintype="input"/>
-      <node ref="U5" pin="2" pinfunction="SDX_2" pintype="passive"/>
-      <node ref="U5" pin="3" pinfunction="SCX_3" pintype="input"/>
-      <node ref="U5" pin="6" pinfunction="GND_6" pintype="power_in"/>
-      <node ref="U5" pin="7" pinfunction="GND_7" pintype="passive"/>
+      <node ref="U5" pin="1" pinfunction="SDO_1" pintype="input"/>
+      <node ref="U5" pin="6" pinfunction="GNDIO_6" pintype="power_in"/>
+      <node ref="U5" pin="7" pinfunction="GND_7" pintype="power_in"/>
       <node ref="U6" pin="11" pinfunction="GND_11" pintype="passive"/>
       <node ref="U6" pin="15" pinfunction="GND_15" pintype="passive"/>
       <node ref="U6" pin="17" pinfunction="PAD_17" pintype="passive"/>
@@ -4256,12 +4353,12 @@
     <net code="20" name="I2C_SCL" class="Default">
       <node ref="R25" pin="1" pintype="passive"/>
       <node ref="U4" pin="21" pinfunction="IO13_21" pintype="bidirectional"/>
-      <node ref="U5" pin="13" pinfunction="SCL_13" pintype="input"/>
+      <node ref="U5" pin="13" pinfunction="SCx_13" pintype="input"/>
     </net>
     <net code="21" name="I2C_SDA" class="Default">
       <node ref="R24" pin="1" pintype="passive"/>
       <node ref="U4" pin="39" pinfunction="IO1_39" pintype="bidirectional"/>
-      <node ref="U5" pin="14" pinfunction="SDA_14" pintype="bidirectional"/>
+      <node ref="U5" pin="14" pinfunction="SDx_14" pintype="bidirectional"/>
     </net>
     <net code="22" name="I2S_BCLK" class="Default">
       <node ref="U4" pin="10" pinfunction="IO17_10" pintype="bidirectional"/>
@@ -4277,7 +4374,7 @@
     </net>
     <net code="25" name="IMU_INT" class="Default">
       <node ref="U4" pin="20" pinfunction="IO12_20" pintype="bidirectional"/>
-      <node ref="U5" pin="4" pinfunction="INT1_4" pintype="output"/>
+      <node ref="U5" pin="4" pinfunction="INT1_4" pintype="bidirectional"/>
     </net>
     <net code="26" name="LATCH_GATE" class="Default">
       <node ref="C5" pin="2" pintype="passive"/>
@@ -4316,14 +4413,17 @@
       <node ref="R23" pin="2" pintype="passive"/>
     </net>
     <net code="34" name="LED_DATA1" class="Default">
+      <node ref="R39" pin="1" pintype="passive"/>
       <node ref="U4" pin="7" pinfunction="IO7_7" pintype="bidirectional"/>
       <node ref="U8" pin="2" pintype="input"/>
     </net>
     <net code="35" name="LED_DATA2" class="Default">
+      <node ref="R40" pin="1" pintype="passive"/>
       <node ref="U4" pin="8" pinfunction="IO15_8" pintype="bidirectional"/>
       <node ref="U9" pin="2" pintype="input"/>
     </net>
     <net code="36" name="LED_DATA3" class="Default">
+      <node ref="R41" pin="1" pintype="passive"/>
       <node ref="U10" pin="2" pintype="input"/>
       <node ref="U4" pin="38" pinfunction="IO2_38" pintype="bidirectional"/>
     </net>
@@ -4533,28 +4633,34 @@
     <net code="78" name="unconnected-(U4-IO46-Pad16)" class="Default">
       <node ref="U4" pin="16" pinfunction="IO46_16" pintype="bidirectional+no_connect"/>
     </net>
-    <net code="79" name="unconnected-(U5-INT2-Pad9)" class="Default">
-      <node ref="U5" pin="9" pinfunction="INT2_9" pintype="output+no_connect"/>
+    <net code="79" name="unconnected-(U5-ASCx-Pad3)" class="Default">
+      <node ref="U5" pin="3" pinfunction="ASCx_3" pintype="bidirectional+no_connect"/>
     </net>
-    <net code="80" name="unconnected-(U5-NC-Pad10)" class="Default">
-      <node ref="U5" pin="10" pinfunction="NC_10" pintype="no_connect"/>
+    <net code="80" name="unconnected-(U5-ASDx-Pad2)" class="Default">
+      <node ref="U5" pin="2" pinfunction="ASDx_2" pintype="bidirectional+no_connect"/>
     </net>
-    <net code="81" name="unconnected-(U5-NC-Pad11)" class="Default">
-      <node ref="U5" pin="11" pinfunction="NC_11" pintype="no_connect"/>
+    <net code="81" name="unconnected-(U5-INT2-Pad9)" class="Default">
+      <node ref="U5" pin="9" pinfunction="INT2_9" pintype="bidirectional+no_connect"/>
     </net>
-    <net code="82" name="unconnected-(U6-GAIN_SLOT-Pad2)" class="Default">
+    <net code="82" name="unconnected-(U5-OCSB-Pad10)" class="Default">
+      <node ref="U5" pin="10" pinfunction="OCSB_10" pintype="input+no_connect"/>
+    </net>
+    <net code="83" name="unconnected-(U5-OSDO-Pad11)" class="Default">
+      <node ref="U5" pin="11" pinfunction="OSDO_11" pintype="output+no_connect"/>
+    </net>
+    <net code="84" name="unconnected-(U6-GAIN_SLOT-Pad2)" class="Default">
       <node ref="U6" pin="2" pinfunction="GAIN_SLOT_2" pintype="passive+no_connect"/>
     </net>
-    <net code="83" name="unconnected-(U6-NC-Pad5)" class="Default">
+    <net code="85" name="unconnected-(U6-NC-Pad5)" class="Default">
       <node ref="U6" pin="5" pinfunction="NC_5" pintype="no_connect"/>
     </net>
-    <net code="84" name="unconnected-(U6-NC-Pad6)" class="Default">
+    <net code="86" name="unconnected-(U6-NC-Pad6)" class="Default">
       <node ref="U6" pin="6" pinfunction="NC_6" pintype="no_connect"/>
     </net>
-    <net code="85" name="unconnected-(U6-NC-Pad12)" class="Default">
+    <net code="87" name="unconnected-(U6-NC-Pad12)" class="Default">
       <node ref="U6" pin="12" pinfunction="NC_12" pintype="no_connect"/>
     </net>
-    <net code="86" name="unconnected-(U6-NC-Pad13)" class="Default">
+    <net code="88" name="unconnected-(U6-NC-Pad13)" class="Default">
       <node ref="U6" pin="13" pinfunction="NC_13" pintype="no_connect"/>
     </net>
   </nets>

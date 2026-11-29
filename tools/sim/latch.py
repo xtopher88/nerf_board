@@ -11,9 +11,6 @@ import numpy as np
 
 from tools.sim import power_on as P
 
-# Values to try. () is the design as it stands.
-R16_R18 = (("R_TRIG", "10k"), ("R_PGOOD", "10k"))
-R14 = (("R_OFF", "10k"),)
 LDO_ON_V = 1.4                       # the LDO model starts above this VSYS
 OFF_LIMIT = LDO_ON_V / 150e3         # A: more than this through Q1 lifts VSYS to LDO_ON_V against the modelled idle load
 
@@ -22,9 +19,10 @@ def soft(r, c):
     return (("R_SOFT", r), ("C_SOFT", c))
 
 
-PAIRS = (("10k/22nF as designed", ()), ("100k/220nF", soft("100k", "220nF") + R16_R18),
-         ("100k/470nF", soft("100k", "470nF") + R16_R18), ("100k/1uF", soft("100k", "1uF") + R16_R18),
-         ("100k/220nF, R14 10k", soft("100k", "220nF") + R16_R18 + R14), ("1M/100nF", soft("1M", "100nF") + R16_R18))
+# Values to try. () is design.py as it stands, and anything not named comes from design.py. OLD is every latch value before
+# 2026-11-28, kept as the comparison.
+OLD = soft("10k", "22nF") + (("R_OFF", "100k"), ("R_TRIG", "100k"), ("R_PGOOD", "100k"))
+PAIRS = (("as designed", ()), ("old values", OLD), ("100k/220nF", soft("100k", "220nF")), ("100k/1uF", soft("100k", "1uF")))
 
 
 def worst_leaks(temp):
@@ -46,12 +44,17 @@ def off_state(c):
 
 
 def run_off():
-    # Hand check, typical diodes at 85 C: both leak 25 uA. R14, R16 and R18 share it through the other half of each diode,
-    # so 50 uA x 33.3k = 1.67 V, less a little for the forward drops.
-    v, _ = off_state(P.Case(temp=85))
-    print(f"hand check, 85 C, typical diodes: gate drive {v:.3f} V, about 1.67 V expected")
+    # Hand check, typical diodes at 85 C. Both leak 25 uA. R14, R16 and R18 share it through the other half of each diode, so the
+    # gate drive is 50 uA x (R14 || R16 || R18), less a little for the forward drops.
+    for label, parts in (("as designed", ()), ("old values", OLD)):
+        vals = {**{p.tag: p.value for p in P.active().design.build().parts}, **dict(parts)}
+        want = 50e-6 / sum(1 / P.value(vals[k]) for k in ("R_OFF", "R_TRIG", "R_PGOOD"))
+        v, _ = off_state(P.Case(temp=85, parts=parts))
+        print(f"hand check, {label}, 85 C, typical diodes: gate drive {v:.3f} V, about {want:.3f} V expected")
+        if abs(v / want - 1) > 0.05:
+            raise SystemExit("the hand check does not agree with the simulation")
     print(f"'on' means Q1 passes more than {OFF_LIMIT * 1e6:.1f} uA")
-    for label, parts in (("as designed", ()), ("R16, R18 10k", R16_R18), ("R14, R16, R18 10k", R16_R18 + R14)):
+    for label, parts in (("as designed", ()), ("old values", OLD), ("R14 100k", (("R_OFF", "100k"),))):
         for temp in (25, 45, 55, 60, 65, 70, 85):
             row = []
             for q1, w in (("typ", False), ("min", False), ("min", True)):
@@ -107,7 +110,7 @@ def run_cycle():
 def run_usb():
     """USB wake: PGOOD goes low at 1 ms. Then USB is removed at 0.3 s with PWR_HOLD low, and the board must switch off.
     CHG_OUT starts at 4.4 V: the charger's own start-up is not modelled."""
-    for label, parts in PAIRS[:5]:
+    for label, parts in PAIRS:
         for vbat in (4.2, 3.3):
             c = P.Case(vbat=vbat, usb=True, usb_off=0.3, parts=parts)
             head = f"{label:20} battery {vbat} V"
@@ -126,7 +129,7 @@ def run_usb():
 
 def run_plug():
     """Battery connected with everything at 0 V. The charger's start-up is not modelled: its path is already on."""
-    for label, parts in PAIRS[:5]:
+    for label, parts in PAIRS:
         for q1, temp in (("typ", 25), ("min", 25), ("min", 65)):
             c = P.Case(q1=q1, temp=temp, parts=parts, **(worst_leaks(temp) if q1 == "min" else {}))
             head = f"{label:20} Q1 {q1} {temp} C"
@@ -145,7 +148,7 @@ def run_spread():
     """corners() at three battery voltages and three temperatures, with R15 1 % low and C5 at 0.7 of nominal (an allowance
     for 10 % tolerance, 15 % for temperature, and some DC bias at Q1's threshold)."""
     for r, nf in (("100k", 220), ("100k", 330), ("100k", 470), ("100k", 1000)):
-        low = soft(f"{P.value(r) * 0.99 / 1e3:.4g}k", f"{nf * 0.7:.4g}nF") + R16_R18 + R14
+        low = soft(f"{P.value(r) * 0.99 / 1e3:.4g}k", f"{nf * 0.7:.4g}nF")
         worst, fail, n = {}, 0, 0
         for vbat in (3.3, 3.7, 4.2):
             for temp in (-10, 25, 65):

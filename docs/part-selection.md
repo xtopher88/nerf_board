@@ -1,7 +1,7 @@
 # Part selection: JLCPCB sourcing
 
 Stock and prices are live JLCPCB API values from 2026-11-28 (USD, smallest quantity break). Check them again before
-ordering: the local catalogue, one day old, showed 160 LSM6DS3TR-C when the live count was 24,978.
+ordering: the local catalogue, one day old, showed 160 of the first IMU choice when the live count was 24,978.
 
 These are proposals. A part is chosen when `design.py` carries its `lcsc=`.
 
@@ -34,10 +34,10 @@ are in [TODO.md](TODO.md).
 - **Not available as parts JLC can fit:** the LiPo cell, LED strip, cable harnesses, speaker and trigger switch
   (section 4).
 - **JP1 must be closed for the bootloader buttons to work** (section 3.14), so the JP1 fault has to be fixed first.
-- **Loading fees:** the proposed v1 board has 17 different extended parts. At $3.07 each on Economic assembly, that is
-  up to **$52.19 per order**. Any that JLC classes as Preferred Extended are free, but the API does not show which.
+- **Loading fees:** the proposed v1 board has 18 different extended parts. At $3.07 each on Economic assembly, that is
+  up to **$55.26 per order**. Any that JLC classes as Preferred Extended are free, but the API does not show which.
   Standard assembly charges $1.53 for every different part, basic parts included, and has different setup costs.
-- **Part cost:** those extended parts cost about $16.02 per board, with three LED outputs. The optional board NTC and
+- **Part cost:** those extended parts cost about $17.11 per board, with three LED outputs. The optional board NTC and
   the external thermistor are not fitted by JLC, so they are not included.
 
 ## 2. Parts JLC stocks
@@ -50,7 +50,7 @@ are in [TODO.md](TODO.md).
 | Charger | BQ24074RGTR | C54313 | E | 1,672 | 2.17 | Keep; lowest stock of the core parts (3.3) |
 | 3V3 LDO, 1 A | TLV75733PDBVR | C485517 | E | 30,066 | 0.20 | Replaces the buck-boost (3.5) |
 | 3V3 LDO, 500 mA | TLV75533PDBVR | C404027 | E | 62,977 | 0.12 | Alternative; no margin over the module's 500 mA supply requirement |
-| IMU | LSM6DS3TR-C | C967633 | E | 24,978 | 1.32 | Keep; extended, not basic as the README says |
+| IMU | Bosch BMI270 | C2836813 | E | 16,614 | 2.39 | Owner, 2026-11-29 (live that day). Replaces the README's LSM6DS3TR-C. Bosch's page gives no lifecycle status. Checked against BST-BMI270-DS000-08 |
 | Latch P-FET | DMP2035U-7 | C110499 | E | 218,682 | 0.13 | Chosen (3.4) |
 | Latch N-FET | 2N7002 | C8545 | B | 5,600,180 | 0.02 | Keep |
 | Steering diodes, 2 per board | BAT54C,215 (Nexperia) | C37704 | E | 383,543 | 0.01 | Keep; the second one fixes 3.2 |
@@ -73,7 +73,7 @@ nearest figures at 10 % THD+N are 0.93 W into 8 ohm at 3.7 V, and 3.2 W into 4 o
 | 10 uF 10 V 0603, LDO input and amplifier | CL10A106KP8NNNC | C19702 | B | 12,588,483 | 0.01 | |
 | 1 uF 25 V 0402 | CL05A105KA5NQNC | C52923 | B | 10,794,428 | <0.01 | EN reset delay |
 | 100 nF 16 V 0402 | CL05B104KO5NNNC | C1525 | B | 27,687,919 | <0.01 | |
-| 22 nF 50 V 0402 (C1) | 0402B223K500NT | C1532 | B | 488,927 | <0.01 | Final value depends on inrush (3.6) |
+| 470 nF 25 V X5R 0402 (C5, soft start) | Samsung CL05A474KA5NNNC | C92361 | E | 124,089 | 0.02 | Replaces 22 nF (simulated, STATUS.md). JLC's local catalogue showed no Basic 470 nF 0402 |
 | 1 M, 100 k, 10 k, 5.1 k, 330 R, 0402 1 % | UNI-ROYAL | C26083, C25741, C25744, C25905, C25104 | B | over 1.9 M each | <0.01 | |
 | LED switch R_ILIM, 24 k 1 %, 0603 | UNI-ROYAL | C23352 | B | 605,579 | <0.01 | 1.00 to 1.16 A limit (TI's equations, resistor tolerance not included) |
 | R_ISET, 1 %, 0603 | **Value to be chosen** (3.13) | see 3.13 | B | | <0.01 | Sets the charge current |
@@ -100,13 +100,12 @@ connector: pinouts, current limits and mating parts.
 
 | Function | Part | LCSC | Type | Stock | Price | Note |
 |---|---|---|---|---:|---:|---|
-| IMU, second source | LSM6DSLTR | C126672 | E | 19,753 | 2.56 | Compare pinout, registers and driver first |
 | Cell protection IC | DW01A (PUOLOP) | C351410 | E | 79,583 | 0.05 | One of several makers with different limits |
 | Cell protection FETs | FS8205A (TECH PUBLIC, SOT-23-6) | C2830320 | E | 156,742 | 0.05 | Fortune's TSSOP-8 parts showed no stock in the local catalogue. Check the pinout |
 | LEDs for a daughterboard, 2 x 2 mm | WS2812B-2020-V6 | C52917434 | E | 624,500 | 0.09 | See 3.7 |
 | LEDs for a daughterboard, 5 x 5 mm | WS2812B-V6 | C52917433 | E | 149,301 | 0.09 | See 3.7 |
 
-The second-source IMU replaces the first. The protection IC and its FETs would add two more loading
+The protection IC and its FETs would add two more loading
 fees, up to $6.14. An LED daughterboard would be a separate board.
 
 ## 3. Findings that change the design
@@ -310,7 +309,7 @@ KiCad has the footprint. Being surface-mount, it has no pins through the board. 
   for the whole board.**
 - **Pack polarity varies between suppliers, and there is no reverse-battery protection (owner's decision).** The same plug
   can be wired either way round, and a reversed pack can damage the board. The charger's BAT pin is rated to only -0.3 V.
-  **The schematic starts with SparkFun's polarity (KiCad pad 1 = +), which must be checked: see [TODO.md](TODO.md).** Print large **+** and **-** marks beside the connector,
+  **The schematic uses SparkFun's polarity (KiCad pad 1 = +). The owner checked it against SparkFun and Adafruit batteries on 2026-11-29.** Print large **+** and **-** marks beside the connector,
   and say in the manual to check every pack with a meter first.
 - **The battery plug is a different family from Micro-Lock Plus,** so its live contacts should not fit the other
   connectors. Check that on samples.
@@ -548,8 +547,8 @@ The last three are in JLC's catalogue, but they mount off the board.
 
 ## 5. KiCad library work
 
-The TPS2553 symbol is now in `C:\Projects\KiCad\parts`. The SN74LV1T125 and LSM6DS3TR-C use stock symbols with matching
-pins ([schematic.md](schematic.md)). These still need adding, each with a record:
+The TPS2553 symbol is now in `C:\Projects\KiCad\parts`. The SN74LV1T125 uses a stock symbol with matching
+pins, and the BMI270 has its own symbol and footprint there ([schematic.md](schematic.md)). These still need adding, each with a record:
 
 | Part | What is missing |
 |---|---|
@@ -572,12 +571,12 @@ capacitors use KiCad's 1206 footprint.
 | 3V3 regulator | LDO, no buck-boost. Proposed part: TLV75733PDBVR |
 | LEDs | WS2812B-V6, external, with power that can be switched fully off |
 | LED power | Plan to the battery connector's limit, now 2 A for the whole board. Proposed: about 1 A for all LEDs |
-| IMU | In v1. Proposed part: LSM6DS3TR-C |
+| IMU | In v1. Bosch BMI270 only (2026-11-29) |
 | microSD | Not in v1; sounds go in the module's flash |
 | Latch P-FET | DMP2035U-7 |
 | Connectors | Micro-Lock Plus for the LEDs, speaker, thermistor and switches |
 | Battery connector | JST PH 2.0 mm, 2-pin. Proposed part: S2B-PH-SM4-TB |
-| Battery polarity | Start with SparkFun's; verify before connecting a pack ([TODO.md](TODO.md)) |
+| Battery polarity | SparkFun's. Checked by the owner against SparkFun and Adafruit batteries, 2026-11-29. Check any other pack with a meter |
 | Reverse-battery protection | None |
 | Battery temperature | 2-pin Micro-Lock Plus thermistor connector fitted, in parallel with the board NTC (DNI) |
 | LED switch | One shared switch for all the LEDs. Proposed part: TPS2553DBVR |
@@ -606,8 +605,9 @@ capacitors use KiCad's 1206 footprint.
 - **Preferred Extended status.** The API reports only basic or extended. Check on JLC's website.
 - **Datasheets.** Datasheet figures were checked for the BQ2407x, TLV755P/757P, SN74LV1T34/125, SN74AHCT1G125, three
   P-FETs, MAX98357A, three LEDs, the ESP32-S3-WROOM-1 (supply, antenna, output high, RMT), the Micro-Lock Plus series
-  sheet, the JST PH series sheet, the TPS2553, the SY6280 and the polymer capacitor, only for the points above. The rest comes from JLC's listings.
-  Pinouts and land patterns have not been reviewed.
+  sheet, the JST PH series sheet, the TPS2553, the SY6280, the polymer capacitor and the BMI270, only for the points above. The rest comes from JLC's listings.
+  The BMI270's pinout and land pattern were checked on 2026-11-29. [schematic.md](schematic.md) and the shared library's records
+  list the other parts that have been checked.
 - **Connectors.** The Micro-Lock Plus header drawing (5055670000-SD rev D3) was read for the footprints only. Ratings
   and mating parts come from the series sheet, JLC listings and search summaries.
 - **Micro-Lock Plus rating.** Molex's part listings give 1.5 A per contact. Downloads of its product specification, whose
@@ -625,7 +625,7 @@ capacitors use KiCad's 1206 footprint.
 
 - Parts data: JLCPCB Open API through `kicad_builder.jlc`. Local catalogue synced 2026-11-27: 7,328,430 parts, 351 basic.
 - Datasheets: TI SLUS810N (BQ2407x), SBVS320D (TLV755P), SBVS322C (TLV757P), SCLS743E (SN74LV1T34), SCLS745D (SN74LV1T125) and the
-  SN74AHCT1G125. The rest are the makers' datasheets linked from the JLC records.
+  SN74AHCT1G125; Bosch BST-BMI270-DS000-08 (BMI270). The rest are the makers' datasheets linked from the JLC records.
 - Fees, from a web search summary on 2026-11-28 (confirm on a live quote):
   [assembly price](https://jlcpcb.com/help/article/pcb-assembly-price),
   [Basic and Preferred parts](https://jlcpcb.com/help/answers/detail/837-What-is-the-practical-difference-between-Basic-and-Preferred)

@@ -326,8 +326,8 @@ def junction_rise(t, p):
 
 def inrush(c, max_step=None, **kw):
     """Trigger pressed at 1 ms and held, until VSYS is up. max_step limits the time step (default: 2 to 20 us, by R15 x C5)."""
-    over = dict(c.parts)
-    tau = value(over.get("R_SOFT", "10k")) * value(over.get("C_SOFT", "22nF"))
+    vals = {**{p.tag: p.value for p in active().design.build().parts}, **dict(c.parts)}
+    tau = value(vals["R_SOFT"]) * value(vals["C_SOFT"])
     stop = max(8e-3, 1e-3 + 4 * tau)
     max_step = max_step or min(20e-6, max(2e-6, tau / 500))
     r = tran(c, stop, max_step, trig="time>1m ? 1 : 0", **kw)
