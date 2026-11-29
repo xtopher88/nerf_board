@@ -1,46 +1,51 @@
 # Status and where to pick up
 
-Updated 2026-11-28, after the new latch values went into the design. Start here, then use [TODO.md](TODO.md) for the full list.
+Updated 2026-11-29, after the connectors moved to the back and the board was routed. Start here, then use [TODO.md](TODO.md) for the
+full list.
 
 ## In short
 
-- **The schematic is done, the parts are placed and a complete 4-layer test route exists.** `pcb/` has no tracks yet. The final
-  routing has not started.
-- **The soft-power latch has new values, agreed by the owner on 2026-11-28:** R15 100k, C5 470 nF, and R14, R16 and R18 10k.
-  They are in `design.py`, the schematic, the real board and the saved test route. No part moved. The old values let too much
+- **The board is now 30 x 46 mm (was 66 mm) and fully routed** (owner's request, 2026-11-29). All 11 connectors are on the back, and
+  one M2 hole near the middle replaces two. `pcb/nerf_board.kicad_pcb` has the routing: 0 DRC errors, 0 open
+  connections and 0 parity issues. **The owner has not reviewed it yet.**
+- **The circuit is the same except for the hole.** H2 was removed, and H1 is now tagged `H_MID`. No other part was renumbered, and **no MCU pin
+  changed**. Firmware must still account for the IMU being on the back (below).
+- **For the owner to confirm:** the battery and thermistor connectors swapped places, and so did BOOT and RESET. The board and parts
+  are about 10.5 mm thick (was about 7.1 mm). LED1's connector is now 3 mm below the antenna edge (was about 19 mm). See
+  "For the owner to check" in [floor-plan.md](floor-plan.md).
+- **Latch values, agreed by the owner on 2026-11-28:** R15 100k, C5 470 nF, and R14, R16 and R18 10k. The old values let too much
   current through at turn-on, and the board might not have stayed off when hot.
 - **Staying off above 65 C is not required** (owner, 2026-11-28).
-- **100k pull-downs R39 to R41 added to the LED data lines** (owner, 2026-11-29). No other part moved. The limit on labels that do
-  not fit on the silkscreen is now 90, not 86 (owner, 2026-11-29).
-- **The LED_DATA3 and STATUS_LED pin swap was tried on a copy and not applied** (see "LED data pin swap").
-- **The IMU is now the Bosch BMI270 (C2836813),** and only that part is supported (owner, 2026-11-29). Its pins 2 and 3 are left
-  open, because Bosch says never to connect them to ground. Its I2C address is 0x68. No other part moved. Its symbol and its
-  footprint, with Bosch's exact pads, are in the shared library. **Firmware** needs Bosch's driver. It must load an 8 KB configuration
-  file after every power-up or soft reset, and it must allow for the sensor's axis directions on this board.
-- **Next:** the VSYS dip and LED switch-on simulations, and the questions below.
+- **100k pull-downs R39 to R41 are on the LED data lines** (owner, 2026-11-29). The limit on labels that do not fit on the silkscreen
+  is 90 (owner, 2026-11-29). Now 61 do not fit.
+- **The LED_DATA3 and STATUS_LED pin swap was tried on the 66 mm board and not applied** (see "LED data pin swap"). It has not been tried
+  on the 46 mm board.
+- **The IMU is the Bosch BMI270 (C2836813),** and only that part is supported (owner, 2026-11-29). Its pins 2 and 3 are left open,
+  because Bosch says never to connect them to ground. Its I2C address is 0x68. **It is now on the back, which changes its axis
+  directions.** Firmware must load Bosch's 8 KB configuration file after every power-up or soft reset.
+- **Next:** the owner's review, the VSYS dip and LED switch-on simulations, and the questions below.
 
 ## The board
 
 | Item | State |
 |---|---|
-| Size | 30 x 66 mm, plus 6 mm for the antenna. 4 layers, 1.6 mm. 110 parts, all fitted parts on the front |
-| Schematic | ERC clean. All 334 pins matched the design at the last netlist check |
-| Real board, `pcb/nerf_board.kicad_pcb` | Parts placed, no tracks. DRC: only the unrouted connections and 4 silkscreen warnings, where the module and USB-C hang over the edge |
+| Size | 30 x 46 mm, plus 6 mm for the antenna. 4 layers, 1.6 mm. 109 parts, 45 of them on the back |
+| Schematic | ERC clean. All 334 pins match the design |
+| Real board, `pcb/nerf_board.kicad_pcb` | **Routed.** 844 tracks and vias, 0 DRC errors, 0 open connections, 0 parity issues. 4 silkscreen warnings, where the module and USB-C hang over the edge |
 | Project checks | 17 passed, 15 skipped, none failed |
-| **Test route, `build/route/bmi8/routed.kicad_pcb`** | **Use this one. Not in git.** Same parts, pads and nets as the real board. 985 tracks and vias, 0 DRC errors, 0 open connections. VLED copper at least 1.69 mm wide. Its USB pair is close together for 90 % of its length on B.Cu. Nothing touches the IMU's open pins |
-| Older test routes, `4layer` and `pd2` | **Out of date:** both have the old IMU, with its pins 2 and 3 grounded, and `4layer` has no pull-downs. Do not use them for the IMU wiring |
+| `build/route/compact46/` | The same routed board, with the files it was made from. Not in git |
+| Other saved routes (`bmi8`, `4layer`, `pd2`) | **Out of date:** all three are the 66 mm board. Do not use them |
 
-**Keep `build/route/bmi8`.** It is not in git: `4layer` is the only part of `build/` that is. Another routing run may not give the same
-result, or be complete: 4 of the 8 BMI270 runs were. The floor plan describes the older `4layer` route. Its capacitor copper and back labels were changed after routing. Do not use the older
-`build/route/first`.
+**`build` now refuses to run,** because it would erase the routing. Do not use `--overwrite-copper` on the real board.
 
-Owner decisions on 2026-11-28, the latest ones:
+Owner decisions on 2026-11-28, still in force:
 
 - USB-C is the HRO TYPE-C-31-M-12, with its front 0.50 mm past the board edge.
 - C6, C24 and C25 (3 x 100 uF, CL31A107MQHNNNE) replace the 470 uF capacitor. **Together they give about 135 uF at 4 V, not
   300** (part-selection.md, 3.6).
-- Most part numbers are only on the assembly drawing. All 11 connectors, BOOT and RESET are named on the back.
-  **+** and **-** beside the battery connector show how the board is wired, **not** the polarity of any battery pack.
+- Most part numbers are only on the assembly drawing. The connector names are on the back, beside the connectors. BOOT and RESET are now named on the front,
+  with the buttons. **+** and **-** beside the battery connector show how the board is wired, **not** the polarity of any
+  battery pack. Flipping J2 swapped the marks' positions. `tools/route_audit.py` checks that they line up with its pads.
 
 More detail: [floor-plan.md](floor-plan.md) (placement and routing), [schematic.md](schematic.md) (the GPIO table, which firmware
 must use) and [part-selection.md](part-selection.md) (parts and the reasons for them).
@@ -243,17 +248,15 @@ Four runs each is a small sample, but the crossing counts and the pin map score 
    `spread` takes a few minutes. ngspice can hang without giving an error, so run the tests with a time limit.
    Anything a test does not set comes from `design.py`. `latch.py` keeps the old values as `OLD`, for comparison. `sweep` changes
    only R15 and C5, so `sweep 10k/22nF` now uses 10k for R14, R16 and R18, not the old 100k.
-2. **If a value changes again:** close KiCad, then run the engine's `build`, `export erc drc netlist pdf bom` and `check`, and
-   `python tools\netcheck.py`. Check that nothing moved. **Update the saved test route as well:** changed values do not reach it
-   by themselves.
+2. **If a value changes again:** do not run `build`, because it would erase the routing. Close KiCad, read what the engine's `sync` command does, and try it on a copy
+   first. It has not been used on this board. Then run `export erc drc netlist pdf bom`, `check` and `python tools\netcheck.py`.
 3. **Write up the results** and tick off the simulation items in [TODO.md](TODO.md).
-4. **Start the final routing** once the owner approves the placement. Use the test route's power layout, and
-   follow "When routing for real" in [floor-plan.md](floor-plan.md).
+4. **Review the routed board** in KiCad, then go through "Still open in the routing" in [floor-plan.md](floor-plan.md).
 
 ## Questions for the owner
 
-1. **Is the placement OK,** including the hole positions and the space between plugs? This was asked several times and is still
-   open. Do not run `golden` until it is approved. A 1:1 print would show whether the plugs can be gripped.
+1. **Is the new layout OK,** including the two swaps, the hole, the thickness, LED1's distance from the antenna and the space
+   between plugs? Do not run `golden` until it is approved. A 1:1 print would show whether the plugs can be gripped.
 2. **Is it OK to keep KiCad's USB-C pads?** They differ slightly from HRO's drawing. They are kept for now, but the owner has not confirmed this.
 3. **Which battery pack and fuse (F1)?** Both affect the inrush results. R11 (charge current) and the USB input limit are also open.
 
@@ -273,13 +276,14 @@ protection, so check any other pack with a meter.
     before publishing it.
 - **Close KiCad before building.** If it was open, check whether it saved any changes before replacing its files. The engine refuses to
   build while KiCad's lock files exist. Never delete a lock file while KiCad may be running.
-- **Never run `build` once the real board has been routed by hand.** It replaces the board file.
+- **Never run `build` on the routed board.** It replaces the board file. It refuses to run unless given `--overwrite-copper`.
 - **`pinmap --apply` changes the firmware pins.** Get the owner's agreement first.
-- `tools/route.py` makes test routes on copies. Do not reuse `--tag 4layer` or `--tag bmi8`, because that would replace the saved result. The fixed positions
+- `tools/route.py` makes test routes on copies. Use `--maze 96` for the router that completed this board (`tools/maze.py`). It needs an
+  unrouted board (floor-plan.md, "Routing"). Do not reuse `--tag compact46`, because that would replace the saved result. The fixed positions
   in `tools/route_kicad.py` match the current placement. If parts move, check with `--prep-only`.
 - `tools/route_audit.py <routed.kicad_pcb>` runs extra checks that DRC does not. Use KiCad's Python:
-  `& "C:\Program Files\KiCad\10.0\bin\python.exe" -B tools\route_audit.py build\route\bmi8\routed.kicad_pcb`
+  `& "C:\Program Files\KiCad\10.0\bin\python.exe" -B tools\route_audit.py pcb\nerf_board.kicad_pcb`
 - `tools/netcheck.py` compares KiCad's exported netlist with `design.py`. Run `export netlist` first, then use kicad_builder's Python. Both scripts
-  were copied here from a temporary folder and have not been run from here.
+  were run from here on 2026-11-29.
 - Git Bash prints an error about `~/.bashrc` line 1 each time it starts. That file starts with a UTF-16 byte-order mark. It has not affected
   any work, and it was not changed.

@@ -1,9 +1,9 @@
-"""Makes the README picture: a top view of the board, with each connector named outside its edge.
+"""Makes the README picture: the connector side (the back), with each connector named outside its edge.
 
 Run from the project folder with kicad_builder's Python (it has Pillow):
     C:\\Projects\\AI_Design\\kicad_builder\\.venv\\Scripts\\python.exe -B -m tools.readme_image [board.kicad_pcb]
 
-It renders the saved 4-layer test route unless told otherwise, and writes docs/images/board-connectors.png. It works on a
+It renders the real board unless told otherwise, and writes docs/images/board-connectors.png. It works on a
 copy and never changes the board.
 
 Label positions are measured. The same view is rendered without parts, so the edges of that picture are the edges of the
@@ -21,7 +21,7 @@ import yaml
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-BOARD = ROOT / "build" / "route" / "4layer" / "routed.kicad_pcb"
+BOARD = ROOT / "pcb" / "nerf_board.kicad_pcb"
 OUT = ROOT / "docs" / "images" / "board-connectors.png"
 CLI = r"C:\Program Files\KiCad\10.0\bin\kicad-cli.exe"
 FONTS = Path(r"C:\Windows\Fonts")
@@ -77,7 +77,7 @@ def render(folder, name, text, project, quality):
     if project.exists():
         shutil.copy(project, folder / f"{name}.kicad_pro")
     png = folder / f"{name}.png"
-    subprocess.run([CLI, "pcb", "render", "--side", "top", "-w", "2400", "-h", "2400", "--zoom", "0.8", "--quality", quality,
+    subprocess.run([CLI, "pcb", "render", "--side", "bottom", "-w", "2400", "-h", "2400", "--zoom", "0.8", "--quality", quality,
                     "--background", "transparent", "-o", str(png), str(board)], check=True, stdout=subprocess.DEVNULL)
     return Image.open(png).convert("RGBA")
 
@@ -119,9 +119,9 @@ def main(board=BOARD):
     solid = cut.getchannel("A")
 
     def to_page(x, y):
-        """Board file millimetres to picture pixels."""
-        left, top = ox - width / 2, oy - height / 2
-        return (SIDE + ((x - left) * px + x0 - bx0) * k, TOP + ((y - top) * py + y0 - by0) * k)
+        """Board file millimetres to picture pixels. The back is seen mirrored, so X counts from the right edge."""
+        right, top = ox + width / 2, oy - height / 2
+        return (SIDE + ((right - x) * px + x0 - bx0) * k, TOP + ((y - top) * py + y0 - by0) * k)
 
     draw = ImageDraw.Draw(page)
     big, small = font("segoeuib.ttf", 36), font("segoeui.ttf", 25)

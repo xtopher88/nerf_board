@@ -3,62 +3,30 @@
 The board edges decide the placement. Everything on an edge is an **anchor** in `board.yaml`. `kicad_builder` places the
 rest around the anchors.
 
-**State on 2026-11-28: first placement done, 30 x 66 mm, not yet accepted by the owner.** It has been trial-routed, not
-routed. See [First placement](#first-placement).
+**State on 2026-11-29: second placement, 30 x 46 mm, routed. Not yet accepted by the owner.** All the connectors are on the
+back, and there is one mounting hole. The first placement (30 x 66 mm, connectors on the front, two holes) is in git commit
+134e01d. Directions here are **as seen from the front**, as in `board.yaml`. From the back, left and right swap.
 
 ## Edges
 
-**Decided 2026-11-28 (owner):**
-
 | Edge | What goes there |
 |---|---|
-| 1 | USB-C, and the right-angle bootloader buttons (BOOT and RESET) |
-| 2 | Antenna, kept clear |
-| 3 | Battery, thermistor, speaker and some of the LED outputs |
-| 4 | The four switches and the rest of the LED outputs |
+| 1 (USB end) | USB-C on the back, and the right-angle BOOT and RESET buttons on the front |
+| 2 (top) | Antenna, kept clear |
+| 3 (left) | On the back: LED1, LED2, speaker, battery, thermistor (antenna end first) |
+| 4 (right) | On the back: trigger, MODE, AUX1, AUX2, LED3 (antenna end first) |
 
-**Proposed:**
+Which connectors go on each edge is the owner's decision of 2026-11-28, and has not changed. On 2026-11-29 the owner asked to move the connectors to
+the back, shorten the board at the same width, and use one hole near the middle. That led to two changes **for the owner
+to confirm:**
 
-- **The antenna edge is opposite the USB edge.** That keeps the antenna away from the USB plug and cable.
-- **LED1 and LED2 go on the battery edge, and LED3 on the switch edge.** This gives the shortest board:
+- **The battery and thermistor connectors swapped places.** In the corner, the battery connector's courtyard would overlap USB-C's
+  by 0.4 mm. The two are still next to each other.
+- **BOOT and RESET swapped sides.** BOOT is now on the right and RESET on the left, each on the side of its module
+  pin, so each track runs up its own edge of the board. Seen from the back, BOOT is still on the left.
 
-  | LED outputs on edge 3 / edge 4 | Length needed on edge 3 / edge 4 | Longest edge |
-  |---|---:|---:|
-  | **2 / 1** | 43 / 38 mm | **43 mm** |
-  | 1 / 2 | 34 / 47 mm | 47 mm |
-  | 3 / 0 | 52 / 29 mm | 52 mm |
-  | 0 / 3 | 25 / 56 mm | 56 mm |
-
-- **The speaker, thermistor and switches use the same 2-pin plug.** That is accepted (owner, 2026-11-28): each board is
-  wired once, tested and left alone.
-
-```
-                     antenna (past the board edge)
-                        +--------------+
-   +--------------------|--------------|--------------------+   EDGE 2: antenna, kept clear
-   |   (M2)             |   WROOM-1    |        TRIGGER (2) |
-   |                    +--------------+           MODE (2) |
-   | LED1 (3)               IMU, LDO               AUX1 (2) |
-   | LED2 (3)      LED switch, soft power          AUX2 (2) |
-   | SPEAKER (2)   amp                             LED3 (3) |
-   | THERMISTOR (2)         charger                  C_VSYS |
-   | BATTERY (PH 2)             Q1                     (M2) |
-   |     [BOOT]             [USB-C]            [RESET]      |
-   +--------------------------------------------------------+   EDGE 1: USB-C and buttons
- EDGE 3: battery edge                     EDGE 4: switch edge
-```
-
-Not to scale. Pin counts are in brackets. Plugs on edges 3 and 4 go in from the sides. The board NTC is not drawn (see
-Parts inside the board).
-
-## Order along each edge
-
-| Edge | From the antenna end to the USB end | Why |
-|---|---|---|
-| 3 | LED1, LED2, speaker, thermistor, **battery** | The battery is near the charger and USB, with the thermistor beside it, where its lead goes. LED1 and LED2 are on the same edge as the battery, so their supply stays short |
-| 4 | Trigger, MODE, AUX1, AUX2, **LED3** | The low-current switches are nearest the antenna. LED3, with its higher current and fast data, is furthest away |
-
-Route all cables away from the antenna end. Keep the speaker's magnet away from the antenna too.
+The speaker, thermistor and switches use the same 2-pin plug. That is accepted (owner, 2026-11-28): each board is wired
+once, tested and left alone.
 
 ## Antenna
 
@@ -85,180 +53,161 @@ module (footprint y = -6.75 mm).
 
 ## USB edge
 
-| Item | KiCad courtyard | Body |
-|---|---:|---:|
-| USB-C (HRO TYPE-C-31-M-12) | 10.6 mm wide, 9.4 mm deep | about 9 mm wide |
-| Each button (Alps SKRTLAE010) | 5.7 mm wide, 4.35 mm deep | 4.5 mm wide |
+| Item | KiCad courtyard | Side |
+|---|---:|---|
+| USB-C (HRO TYPE-C-31-M-12) | 10.7 mm wide, 9.5 mm deep | Back |
+| Each button (Alps SKRTLAE010) | 5.7 mm wide, 4.4 mm deep | Front |
 
-- USB-C goes in the middle, with one button on each side and a 2 mm gap between courtyards. The button bodies then start
-  about 7.9 mm from the USB centre. A USB-C plug body can be up to about 6.2 mm from its centre (USB-C specification
-  figure, not checked here), so there is room. Check it with a real cable.
-- The button actuators must reach the board edge, or a little past it. Set this from the Alps drawing, together with the
-  openings in the prop.
-- **This edge needs a board at least about 28 mm wide.** The M2 hole on this side sits above RESET.
-- The USB-C legs go through the board, and each button has two unplated holes for locating pegs. Keep this end off the
-  battery if the board is stuck to the cell.
-- The buttons are labelled BOOT and RESET on the back. JP1 must be closed for them to work (part-selection.md, section 3.14).
+- The buttons and USB-C are now on opposite sides. Check that the BOOT and RESET buttons can be reached with a real cable plugged in.
+- **Each button has two unplated peg holes, 1.8 mm from the edge.** They also block the back, so the lowest connector on each side
+  starts 2.8 mm above the edge.
+- The USB-C legs go through the board. On the front, only the two rear legs get in the way, so the LED3 supply runs between
+  the front and rear pairs.
+- JP1 must be closed for the buttons to work (part-selection.md, section 3.14).
 
 ## Side edges
 
 | Connector | Space along the edge | Source |
 |---|---:|---|
-| Battery, PH 2-pin | 9.2 mm (10.2 mm deep) | KiCad courtyard |
-| Micro-Lock Plus, 2-pin | 6.86 mm (body 5.75 mm) | Courtyard of our footprint, drawn from Molex drawing 5055670000-SD rev D3 |
-| Micro-Lock Plus, 3-pin | 8.1 mm (body 7.0 mm) | Same |
+| Battery, PH 2-pin | 9.25 mm (10.25 mm deep) | KiCad courtyard |
+| Micro-Lock Plus, 2-pin | 6.91 mm (body 5.75 mm) | Courtyard of our footprint, drawn from Molex drawing 5055670000-SD rev D3 |
+| Micro-Lock Plus, 3-pin | 8.15 mm (body 7.0 mm) | Same |
 
-The Micro-Lock mating faces are flush with the board edge, as on Molex's drawing. A mated plug then sticks out about 3.2 mm,
-before its wires. The courtyards are only about 0.2 to 0.3 mm apart, and the connector bodies about 1.3 to 1.4 mm. **Check
-that you can grip and release each plug** with a printed board and real plugs.
+The Micro-Lock mating faces are flush with the board edge. A mated plug sticks out about 3.2 mm, before its wires.
+The courtyards are about 0.2 mm apart on the left and 0.6 mm on the right. **Check that you can grip and release each
+plug** with a printed board and real plugs.
 
-## First placement
+## Second placement
 
 | | |
 |---|---|
-| Board | **30 x 66 mm**, plus 6 mm for the antenna. 1.6 mm thick. Every fitted part is on the front |
-| Tallest part | J2, the battery connector: 5.5 mm. It was the 470 uF capacitor, at 7.7 mm |
-| Back | No parts. Each connector's name is printed on it, with + and - beside the battery connector (`placement.texts` in `board.yaml`) |
-| Mounting | **Two M2 holes** (2.2 mm, not plated), 24.6 x 46.5 mm apart on a diagonal, each 2.7 mm in from its side edge |
-| Layers | **4**, test-routed completely (below) |
+| Board | **30 x 46 mm** (was 66 mm), plus 6 mm for the antenna. 1.6 mm thick, 4 layers |
+| Thickness with parts | **About 10.5 mm** (was about 7.1 mm): 5.5 mm on the back (J2), the board, and 3.4 mm on the front (buttons) |
+| Back | All 11 connectors with their ESD diodes, USB ESD chip (U1), USB resistors, the 3 LED buffers, the amplifier and the IMU: 45 of the 109 parts |
+| Front | The module, buttons, charger, fuse, LED switch, latch, LDO, bulk capacitors and test pads |
+| Mounting | **One M2 hole** (2.2 mm, not plated) at x 0, z -2: on the centre line, 2 mm towards USB from the middle |
 
-**What sets the size:**
+**What sets the length:** the connectors on the left edge. They take 40.2 mm, plus 2.8 mm at the USB end for the button
+pegs. The other 3.0 mm is at the antenna end. With the connectors in these groups, **43.6 mm is the shortest they could fit,** and that
+would put LED1's connector and its wires 0.6 mm from the antenna edge. 44 mm was not placed or routed.
 
-- **Width:** the 18 mm module with a column of Micro-Lock connectors on each side.
-- **Length:** the parts below the module, and the left edge, where the connectors run up to the module's USB resistors.
-- **64 mm did not work** with this floor plan: 3 parts had no room and others overlapped. Other floor plans were not tried.
+**One hole does not stop the board turning.** The plugs or a pocket in the prop must do that. Use screw heads no wider than 4 mm,
+**on both sides of the board**. A rule area (`SCREW_H_MID`) keeps tracks and vias 2.25 mm from the hole's centre, and it is in the real board.
 
-**Holes:**
+**The IMU (U5) moved to the back, under the module.** It is 10 mm from the hole, and away from the buttons and connectors.
+**Flipping it changes its axis directions,** so firmware must map them for this board. It is also close to the module's heat,
+which has not been measured.
 
-- **H1 (`H_USB`)** is above RESET, at the lower right.
-- **H2 (`H_TOP`)** is beside the module, 12.4 mm below the antenna edge. A nylon screw is safest there, to keep metal away
-  from the antenna.
-- KiCad keeps parts 2.45 mm from each hole's centre, which is 4.9 mm across. Use screw heads no wider than about 4 mm, and
-  keep tracks out from under them.
+**Assembly needs parts on both sides.** Check JLC's price and process for that. Also check every back-side part's
+rotation in JLC's order preview. `kicad_builder` can only correct rotations for the top side.
 
-**4-layer test route** (2026-11-28). The result is `build/route/4layer/routed.kicad_pcb`, with pictures in `layers.png` and
-`board_3d.png` beside it. It shows that the placement can be routed. **It is not a finished layout.** `pcb/` has no tracks.
+## Routing
+
+The real board (`pcb/nerf_board.kicad_pcb`) is routed. `build/route/compact46` has the same routed board, with the files it
+was made from. It is not in git.
+
+| Check | Result |
+|---|---|
+| Connections left open | **0** |
+| DRC errors, with the board's own rules | **0**. The 4 warnings are silkscreen past the board edge, under the module and USB-C |
+| Schematic parity | 0 issues |
+| Vias | 68 on signal and power nets, 154 on ground and 3V3. 39 of those are extra ground vias |
+| Track length, not counting ground and 3V3 | 681 mm |
+| USB D+ and D- | **25.0 and 29.5 mm, all on B.Cu with no vias** (about 50 mm with 2 vias each on the 66 mm board). They are within 0.6 mm of each other for 72 % of their length. The rest is at the connector and where they reach their resistors |
+| Nearest track or via edge to the hole's centre | 2.30 mm. A 4 mm screw head needs 2.0 mm |
+| Through-holes too close to a pad on the other side | 0 (`tools/route_audit.py`) |
 
 | Layer | Use |
 |---|---|
-| F.Cu | Parts and signals, with ground poured in the gaps |
+| F.Cu | Parts, signals and the main battery and charger tracks. VLED and ground are poured |
 | In1 | Ground only, no tracks |
 | In2 | 3V3, with areas cut out for VLED and VSYS |
-| B.Cu | Signals and the wide VBAT and CHG_OUT tracks, with ground poured in the gaps |
+| B.Cu | Connectors, signals and the USB pair, with ground poured in the gaps |
 
-| Check on the chosen route | Result |
-|---|---|
-| Connections left open | **0** |
-| DRC errors, with the board's own rules and the zones refilled | **0**. The 4 warnings are silkscreen past the board edge, under the module and USB-C. Library warnings on the copy are not counted |
-| Vias | 95 on signal and power nets, 116 on ground and 3V3 |
-| Nearest track or via to a hole's centre | 3.01 mm at H1, 2.44 mm at H2. A 4 mm screw head needs 2.0 mm |
-| USB D+ and D- | About 50 mm each with 2 vias each, and side by side for 87 % of their length on B.Cu |
+Narrowest In2 copper on the best single path:
 
-**The capacitors were changed after routing** (owner, 2026-11-28). Three 100 uF capacitors (C6, C24 and C25) replaced the
-470 uF one. Only the copper at the old C6 changed. The other 956 tracks and vias are exactly where they were, and DRC
-still shows 0 errors and 0 open connections. No other part moved or was renumbered.
+| Path | 46 mm board | 66 mm board |
+|---|---:|---:|
+| VLED to LED1 and LED2 | 1.77 mm | 1.12 mm |
+| VLED to LED3 | 1.59 mm | 1.77 mm |
+| VSYS to the amplifier | 1.14 mm | 1.15 mm |
+| 3V3 to the module's bulk capacitor | 0.97 mm | 1.36 mm |
 
-**One route is one sample.** Eight routes were run with this setup, two at each of four via costs. **4 were complete, and the other
-4 had 2 or 3 connections open. None had a DRC error.** The chosen route is the complete one with the widest In2 copper to the LEDs.
-Freerouting can give a different result each time, so another run may not be complete.
+VLED is also poured on F.Cu, along the left edge and along the strip to LED3. Tracks break up that pour, so do not count it as the same
+width again. The module's 3V3 pin has its own via, so it does not depend on the 0.97 mm path.
 
-Narrowest In2 copper in the chosen route:
+**Power layout** (`tools/route_kicad.py`):
 
-| Path | Narrowest point |
-|---|---:|
-| VLED to LED1 and LED2 | 1.12 mm |
-| VLED to LED3 | 1.77 mm |
-| VSYS to the bulk capacitors | 3.59 mm |
-| VSYS to the amplifier | 1.15 mm |
-| 3V3 to the module | 1.36 mm |
+- **Battery:** J2 is on the back and the fuse is on the front, joined by four vias. After the fuse, VBAT is all on F.Cu: 1.0 mm
+  wide to the charger and 0.8 mm to the LED switch, except for short links to the chips.
+- **CHG_OUT** goes straight from the charger's capacitor to Q1 at 0.8 mm, on F.Cu. Its thin branches only feed pull-ups and C5.
+- **VSYS** goes from Q1 to the bulk capacitors at 1.0 mm (the first 0.8 mm, at Q1's pin, is 0.6 mm), then to the LDO at 0.4 to 0.6 mm. Four vias feed its In2 area, and two take it
+  to the amplifier.
+- **VLED** leaves C20 through three vias. Each LED connector's supply pin has two vias.
+- **Ground:** the three bulk capacitors share a 1 mm bar with three vias.
 
-JLC's inner copper is thin (0.5 oz, about 0.6 mil or 15 um). By the IPC-2221 estimate, the full 1.16 A LED limit through LED1's narrowest point
-would heat it by about 30 C. That estimate is conservative, but **add VLED copper on an outer layer in the real layout.**
+**The routing** was made by `tools/maze.py`, not Freerouting. It reroutes each net while shared space gets more expensive, until no two
+nets are too close. DRC checks the result. Freerouting had no DRC errors on this board once the fixed copper passed, but none of its runs finished:
+**they left 4 to 13 connections open**. With `--maze`, **26 of 96 tries finished**, and each try takes seconds. The complete try with the
+least track and fewest vias was kept.
 
-**How the test route handles power** (`tools/route_kicad.py`):
-
-- **Routed as plain tracks, the power nets did not fit.** With tracks at least 0.5 mm wide on VBAT, CHG_OUT, VSYS and VLED, 18 to 21
-  connections were left open, nearly all of them power. Earlier routes that looked 98 to 99 % complete used 0.25 mm tracks for
-  VBAT, VSYS and CHG_OUT.
-- **VLED and VSYS are copper areas on In2.** No vias are allowed in the VLED strip to LED3.
-- **VBAT, CHG_OUT and the LDO's VSYS supply are pre-placed tracks:** VBAT at 0.8 mm (0.5 mm at the LED switch), CHG_OUT at 0.5 to 1.0 mm, and
-  the LDO supply at 0.4 to 0.5 mm. VBAT and CHG_OUT have two vias at each layer change. The LDO supply has one. Only short 0.25 mm links
-  join the small pads on U2 and U6.
-- **Ground pins on U2 and U6 go straight to the pad under each chip.** Both footprints now have thermal vias (0.2 mm hole and
-  0.5 mm pad, at no extra cost).
-
-**Real rules now, checked by DRC:**
-
-| Rule | Where it is set |
-|---|---|
-| No copper in the 2 x 1.2 mm area under each button (Alps) | `SKRT_NO_COPPER` in the footprint. Also applies in the real layout |
-| Only ground tracks and vias in Molex's areas beside the Micro-Lock solder tabs | `MLP_GND_ONLY` in the footprints, and a rule in `board.yaml`. Also applies in the real layout |
-| No tracks or vias within 2.25 mm of a hole's centre | **Test route only** (`tools/route_kicad.py`). Add it to the real layout: an earlier route had two signals under H2's screw head |
-
-**To run it again** (close KiCad first), from `C:\Projects\AI_Design\nerf_board` in PowerShell:
+**To route a copy again,** from `C:\Projects\AI_Design\nerf_board` in PowerShell (needs `uv`, which supplies numba):
 
 ```powershell
-C:\Projects\AI_Design\kicad_builder\.venv\Scripts\python.exe tools\route.py --tag test1
+C:\Projects\AI_Design\kicad_builder\.venv\Scripts\python.exe tools\route.py --tag test1 --maze 96
 ```
 
-It works on a copy and never changes `pcb/`. Run it several times with different `--tag` names, and compare the results. `--tag 4layer`
-would replace the saved result. The locked copper uses fixed positions: if parts move, check it with `--prep-only`. The
-older `build/route/first` was made before USB-C moved and has thinner power tracks, so do not use it.
+This never changes `pcb/`. But it starts from the board in `pcb/`, so **run it on an unrouted board**. To get one, make a copy of the project
+folder without its `pcb` lock files, and run `build <copy> --overwrite-copper` with `kicad_builder`. Then run the copy's `tools\route.py`. Do not reuse
+`--tag compact46` in this folder, because that would replace the saved result.
 
-**2 layers are not practical at this size.** The earlier 2-layer run left 19 connections open, even with thin power tracks.
+**Still open in the routing:**
 
-**When routing for real:**
+- **Return paths on the back.** B.Cu signals run over In2, not over the solid ground on In1. The USB pair crosses one gap between
+  In2 areas on its way up the board (VSYS to 3V3). The audit also counts the short links at the connector. Full-speed USB should tolerate it, but it
+  was not simulated.
+- **USB impedance** was not calculated.
+- **Heat** was not simulated. The charger, LED switch and Q1 are now closer together.
+- A person should review the copper in KiCad before ordering.
 
-- Start from the test route's power layout, with a second layer of copper for VLED and more vias at the connectors. Each LED connector
-  has only one VLED via.
-- **Ground path on the back.** B.Cu signals run over In2, not over the solid ground on In1. 16 nets on B.Cu cross the gaps between the In2 areas, including
-  USB, I2S, BOOT and LED_DATA3. Route USB and I2S on F.Cu above In1 where possible, or keep them off the gaps. Add ground vias beside
-  signal vias.
-- Route USB D+ and D- as a proper pair.
-- Keep solid ground under the module, up to the antenna edge.
+## Placement numbers
 
-**Placement numbers:** 137 signal crossings and 924 mm of signal airwires, not counting ground or 3V3. The first
-trial placement that fitted everything had 283 and 1064 mm, but that counted 3V3, so **the two cannot be compared directly**. The fair
-comparison is the first pin change. With the same anchors, regions and plane list, 283 crossings fell to 168. The
-placer also moved some free parts to suit the new pins.
+| | 66 mm | 46 mm |
+|---|---:|---:|
+| Signal airwires | 924 mm | 626 mm |
+| Signal crossings | 137 | 104 |
+| MCU escape crossings | 10 | **23** |
+| Wrong-side MCU pins | 9 | **12** |
+| Worst supply pin to its capacitor, among the parts the metric measures | 2.1 mm | 2.0 mm |
 
-**Fixed positions:** 55 parts have set positions in `board.yaml`. 16 are product anchors: the module, connectors, buttons and
-holes. The other 39 are chips, and parts that must stay close to one. The placer had put some of these
-too far away or left no room for others. The placer positions the remaining 52.
-
-**Nearest capacitor to each main supply pin:** 2.1 mm or less on every chip except U1 (below). On the LDO and IMU, some other
-pins on the same supply are up to 2.6 mm away. U1, the USB ESD chip, has no VBUS capacitor near it. The nearest is 11.2 mm away. Compare
-this with ST's datasheet.
+The two MCU numbers are worse because **no MCU pin was changed,** so the firmware's GPIO table is the same. `pinmap --optimize` was not run. It
+could improve them, but it would change firmware pins, so it needs the owner's agreement.
 
 ## Parts inside the board
 
 | Part or block | Where | Why |
 |---|---|---|
-| USB ESD and CC resistors | ESD right behind USB-C, CC resistors beside it | Protects the lines where they enter the board |
-| BQ24074 charger | Between USB-C and the battery connector, near the corner of edges 1 and 3 | Short IN and BAT paths. It is also the hottest part, so keep it away from the board NTC |
-| Battery fuse | Right beside the battery connector | Before the battery current splits |
-| TPS2553 and VLED capacitors | Near edge 3, between the battery feed and LED1 and LED2 | Short battery feed. VLED then crosses the board to LED3 |
-| LED level shifters, 330 ohm resistors and ESD | One set behind each LED connector, drawn the same way and in order | Short, matching data lines. ESD goes next to the connector |
-| MAX98357A amplifier | Behind the speaker connector, and not right beside the charger | Short class-D outputs, and the two warm parts stay apart |
-| Q1, latch, LDO and VSYS capacitors | Q1 beside the three bulk capacitors, in the lower right corner. The latch parts in the middle, and the LDO below the module | Power flows from USB and the battery towards the module. Keep their heat away from the board NTC |
-| 3V3 capacitors | At the module's 3V3 pin | Espressif's guidance, and they help when the LDO is in dropout |
-| IMU | Near the middle, away from the buttons, connectors, mounting holes and hot parts | Pressing buttons or plugging in cables bends the board, which disturbs it |
-| Board NTC (not fitted) | Over the cell area, as far from the charger, Q1, LDO, TPS2553, amplifier and module as possible, with routed slots | It must measure the cell, not the board (part-selection.md, section 3.12) |
-| Thermistor link and ESD | Beside the thermistor connector | Easy to reach when changing to the board NTC |
-| R_ISET | In an open area, away from tall parts | Easy to change by hand |
+| USB ESD and CC resistors | Back, right behind USB-C | Protects the lines on the same layer as the connector, before any via |
+| USB series resistors | Back, level with the module's USB pins | Keeps D+ and D- together on one layer. Each then has one via, to the module |
+| Battery fuse | Front, just below J2's pins | Before the battery current splits. Four vias join it to J2 |
+| BQ24074 charger | Front, near USB-C. Its thermal vias must stay clear of U1's pads on the back | Short IN, BAT and OUT paths. It is also the hottest part |
+| TPS2553 and VLED capacitor | Front left | Short battery feed, and close to VLED's In2 area |
+| LED buffers | Back, one set behind each LED connector, drawn the same way | Short data lines. ESD is at each connector |
+| MAX98357A amplifier | Back, behind the speaker connector | The class-D outputs stay on one layer, with no vias |
+| Q1, bulk capacitors and LDO | Front right, in that order | Short VSYS path |
+| Latch parts | Around the hole. The USB wake parts are on its left | Low current, so their length matters less |
+| MODE, AUX1 and AUX2 filters | Front, on the right | MODE's and AUX1's are beside or just below the module. AUX2's are near its connector |
+| IMU | Back, under the module | Away from the hole, buttons and connectors. See "Second placement" |
+| Board NTC, TH1 (not fitted) | Front, lower left, near edge 3 | **It cannot touch the cell on this layout:** both sides of the board have parts. Use the external thermistor on J3 |
 
-- **Copper:** carry up to 2 A on wide, short pours for BAT+ and GND. The battery, charger and LED switch are
-  all on the edge 3 side, so the full battery current stays there. Only VLED (up to 1.16 A) crosses the board, to LED3, so
-  reserve a wide path for it first, clear of the antenna end. Keep an unbroken ground area under the module, up to the edge by the antenna,
-  with plenty of vias.
-- **If the board will be stuck to the cell:** keep the whole bottom side free of parts, and leave the USB edge off the
-  cell.
-- **MCU pins:** chosen with `pinmap` for this placement. The rules are in `mcu.py`.
+- **MCU pins:** chosen with `pinmap` for the first placement, and unchanged. The rules are in `mcu.py`.
 
 ## For the owner to check
 
-1. Does 30 x 66 mm, plus 6 mm for the antenna, fit the prop? Allow for the plugs, cable bends and the 5.5 mm battery connector.
-2. Are the two hole positions right, or is one enough?
-3. Can the plugs be gripped at this spacing? A printed board will show this.
-4. How far should the buttons stick out? Their tips are about 0.25 mm past the edge. USB-C is 0.50 mm past it (owner,
-   2026-11-28; HRO's drawing has 0.49 mm). The battery connector's face is 0.55 mm inside the edge.
+1. Does 30 x 46 mm, plus 6 mm for the antenna, fit the prop? Allow for **about 10.5 mm of thickness**, the plugs and the cable bends.
+2. Is one hole enough, and is it in the right place? Something else must stop the board turning.
+3. Are the two swaps OK: battery with thermistor, and BOOT with RESET?
+4. LED1's connector is 3.0 mm below the antenna edge (it was about 19 mm). Keep its wires away from the antenna, and check the Bluetooth range.
+5. Can the plugs be gripped at this spacing? A 1:1 print would show this.
+6. How far should the buttons stick out? Their tips are about 0.25 mm past the edge. USB-C is 0.50 mm past it (owner,
+   2026-11-28). The battery connector's face is 0.55 mm inside the edge.

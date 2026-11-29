@@ -1,9 +1,10 @@
 """Extra checks on a routed copy that DRC does not make. Runs under KiCad's Python:
 
-    & "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe" -B tools\\route_audit.py build\\route\\4layer\\routed.kicad_pcb
+    & "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe" -B tools\\route_audit.py build\\route\\compact46\\routed.kicad_pcb
 
 Checks that the parts match the real board, how wide the power tracks are, B.Cu signals that cross gaps in the In2 areas,
-how closely the USB pair runs together, In1, and the space around the M2 holes.
+how closely the USB pair runs together, In1, the space around the M2 hole, through-holes against the parts on the other
+side (the engine does not check fixed parts for this), and the battery marks against the battery connector's pads.
 """
 import pcbnew, sys, math
 sys.path.insert(0, r'C:\Projects\AI_Design\nerf_board\tools')
@@ -47,8 +48,32 @@ if d: print('USB pair on B.Cu: DP within 0.6 mm of DM for %d %% of its length, f
 for nm in ('In1.Cu',):
     z=[z for z in b.Zones() if z.IsOnLayer(b.GetLayerID(nm)) and not z.GetIsRuleArea()]
     print(nm,[(q.GetNetname(),q.GetFilledPolysList(b.GetLayerID(nm)).OutlineCount()) for q in z],'tracks on In1/In2:',sum(1 for t in b.GetTracks() if t.GetClass()=='PCB_TRACK' and t.GetLayer() in(pcbnew.In1_Cu,pcbnew.In2_Cu)))
-for r in('H1','H2'):
+for r in('H1',):
     q=b.FindFootprintByReference(r).GetPosition(); h=(T(q.x),T(q.y))
     d=min((math.dist(h,RK.xy(t))-0.3 if t.GetClass()=='PCB_VIA' else RK.seg_dist(h,*RK.ends(t))-T(t.GetWidth())/2, t.GetNetname()) for t in b.GetTracks())
     print(r,'nearest track or via edge, any net: %.2f mm (%s)'%d)
 print('total tracks+vias',len(list(b.GetTracks())),'| signal tracks narrower than 0.2 mm:',round(sum(T(t.GetLength()) for t in b.GetTracks() if t.GetClass()=='PCB_TRACK' and T(t.GetWidth())<0.199),1),'mm')
+# through-holes against surface pads and parts on the other side
+hit = 0
+box = lambda o: (T(o.GetLeft()), T(o.GetTop()), T(o.GetRight()), T(o.GetBottom()))
+for f in b.GetFootprints():
+    for h in f.Pads():
+        if h.GetDrillSize().x == 0: continue
+        hx0, hy0, hx1, hy1 = box(h.GetBoundingBox())
+        for g in b.GetFootprints():
+            if g.GetReference() == f.GetReference(): continue
+            for q in g.Pads():
+                x0, y0, x1, y1 = box(q.GetBoundingBox())
+                gap = math.hypot(max(hx0 - x1, x0 - hx1, 0), max(hy0 - y1, y0 - hy1, 0))
+                if gap < 0.2 and not (h.GetNetname() and h.GetNetname() == q.GetNetname()):
+                    hit += 1
+                    print('  hole', f.GetReference(), h.GetNumber() or 'peg', 'is', round(gap, 2), 'mm from', g.GetReference(), q.GetNumber())
+print('through-holes too close to another part\'s pad:', hit)
+# + and - on the silkscreen against J2's pads
+j = {q.GetNetname(): T(q.GetPosition().y) for q in b.FindFootprintByReference('J2').Pads() if q.GetNumber() in ('1', '2')}
+marks = {d.GetText(): (T(d.GetEffectiveTextShape().BBox().Centre().y), b.GetLayerName(d.GetLayer()))
+         for d in b.GetDrawings() if isinstance(d, pcbnew.PCB_TEXT) and d.GetText() in ('+', '-')}
+for m, net in (('+', 'VBAT_IN'), ('-', 'GND')):
+    print('battery mark', m, 'on', marks[m][1], 'is', round(abs(marks[m][0] - j[net]), 2), 'mm from the line of the', net, 'pin')
+print('parts on the back:', sum(f.IsFlipped() for f in b.GetFootprints()), 'of', len(list(b.GetFootprints())),
+      '| connectors on the front:', [f.GetReference() for f in b.GetFootprints() if f.GetReference()[0] == 'J' and f.GetReference()[:2] != 'JP' and not f.IsFlipped()])

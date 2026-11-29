@@ -53,7 +53,8 @@ names in brackets are the tags in `design.py`, which stay the same.
   DATA low before turning VLED off.
 - [x] PESD5V0S1BA (TECH PUBLIC, read from its scanned datasheet on 2026-11-29): 0.1 uA maximum leakage at 5 V, 35 pF typical
   at 0 V, and it clamps at 7.0 V typical at 10 A and 9.0 V at 20 A (8/20 us), all at 25 C. Leakage when hot is not given.
-- [ ] Check each part, and parts past the board edge, on JLC's site or in the order preview.
+- [ ] Check each part, and parts past the board edge, on JLC's site or in the order preview. **Parts are now on both sides:** check
+  the price, and every back-side part's rotation.
 
 ## Simulate before routing
 
@@ -75,7 +76,7 @@ names in brackets are the tags in `design.py`, which stay the same.
 - [x] The label limit is now 90 (owner, 2026-11-29).
 - [x] **IMU: Bosch BMI270 only** (owner, 2026-11-29). Pins 2 and 3 are open, and the address is 0x68.
 - [ ] **Firmware: the BMI270 driver.** Load Bosch's 8 KB configuration file after every power-up or soft reset, and check that it
-  loaded (INTERNAL_STATUS). Match the sensor's axes to the prop.
+  loaded (INTERNAL_STATUS). Match the sensor's axes to the prop. **The IMU is now on the back,** so its axes are different.
 - [ ] VSYS dip under a sudden load.
 - [ ] LED switch-on into C20 (`C_VLED`) and the LED strips' own capacitors.
 
@@ -85,31 +86,33 @@ names in brackets are the tags in `design.py`, which stay the same.
 - [ ] Off current. The estimate is 6.5 to 8.4 uA typical, and up to 11.5 uA plus small leakage.
 - [ ] The battery cutoffs, with the real pack and LED cables.
 - [ ] Reset, the bootloader buttons and the watchdog, on both USB and battery.
-- [ ] Bluetooth range in the finished prop, at 8 to 10 ft.
+- [ ] Bluetooth range in the finished prop, at 8 to 10 ft. LED1's connector is now 3 mm below the antenna edge, so test it with the
+  LED wires connected.
 
 ## Layout
 
-- [x] First placement: 30 x 66 mm with two M2 holes. `board.yaml` has the outline, anchors and regions.
-- [x] Choose the movable MCU pins for that placement (`pinmap`, rules in `mcu.py`).
+- [x] First placement: 30 x 66 mm with two M2 holes (git commit 134e01d).
+- [x] **Second placement (owner's request, 2026-11-29):** 30 x 46 mm, all connectors on the back, one M2 hole near the middle.
+- [x] Choose the movable MCU pins for the first placement (`pinmap`, rules in `mcu.py`). They did not change for the second one.
+- [ ] Optional: run `pinmap --optimize` for the 46 mm board. It would change firmware pins, so the owner must agree first.
 - [ ] **Owner:** accept or change the placement ([floor-plan.md](floor-plan.md), "For the owner to check"). Run `golden` only
   after that. Changing a chip or connector position can change the best pins.
 - [x] Most part numbers stay off the printed board (owner, 2026-11-28). 90 are only on the assembly drawing, and the check
   allows up to 90 (it was 86 until 2026-11-29).
-- [x] Connector names, BOOT and RESET on the back (owner, 2026-11-28).
+- [x] Connector names on the back, beside the connectors. BOOT and RESET are now named on the front, with the buttons.
 - [ ] Decide whether U1 (USB ESD) needs its own VBUS capacitor. The nearest is 11.2 mm away. Check ST's datasheet.
 - [x] Make the no-track areas under SW1 and SW2, and the ground-only areas beside the Micro-Lock connectors, real rules that
   DRC checks.
-- [x] 4-layer test route: complete, with no DRC errors ([floor-plan.md](floor-plan.md)). 4 of 8 runs were complete.
-- [ ] Add a rule to the real board that keeps tracks and vias out from under the M2 screw heads. Only the test route has it now.
-- [ ] Add VLED copper on a second layer and more VLED vias. At the 1.16 A limit, LED1's narrowest In2 copper could warm
-  by about 30 C (IPC-2221 estimate).
-- [ ] Decide how USB, I2S and the other B.Cu signals return to ground where they cross the gaps on In2.
+- [x] Keep tracks and vias out from under the M2 screw head. The rule area is now in the real board (`SCREW_H_MID`).
+- [x] VLED copper on a second layer (F.Cu) and more VLED vias. LED1's narrowest In2 copper went from 1.12 to 1.77 mm.
+- [ ] Decide how B.Cu signals return to ground where they cross the gaps on In2. The USB pair crosses one gap on its way up the board.
+- [ ] Check the charger, LED switch and Q1 for heat on the smaller board.
 - [ ] Set the placement limits in `checks.placement` once the placement is accepted. Until then those checks are skipped.
-- [ ] Route the board, following "When routing for real" in [floor-plan.md](floor-plan.md). **Do not run `build` after that:** it
-  replaces the board file.
+- [x] Route the board (2026-11-29): 0 DRC errors, 0 open connections. **Do not run `build` now:** it would replace the board file.
+- [ ] **Owner:** review the routed board in KiCad.
 
 ## Documents
 
 - [x] Rewrite README.md for the real design (2026-11-28). The original is now [original-concept.md](original-concept.md).
 - [ ] Update README.md when its open items change: the status note, soft start, F1, R11, the battery polarity and the final
-  routing. If connectors move, run `tools/readme_image.py` again. It uses the test route unless given another board.
+  routing. If connectors move, run `tools/readme_image.py` again. It shows the back of the real board unless given another one.

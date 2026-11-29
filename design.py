@@ -262,9 +262,8 @@ def build():
     for net in ("TXD0", "RXD0", "GND"):
         d.add("TP", "Connector:TestPoint", net, "TPD1", {1: net}, tag=f"TP_{net}")
 
-    d.group("mounting", "M2 mounting holes", "2.2 mm, not plated and not connected.")
-    for tag in ("H_USB", "H_TOP"):
-        d.add("H", "Mechanical:MountingHole", "M2", "HOLE_M2", {}, tag=tag)
+    d.group("mounting", "M2 mounting hole", "One 2.2 mm hole near the middle, not plated and not connected.")
+    d.add("H", "Mechanical:MountingHole", "M2", "HOLE_M2", {}, tag="H_MID")
 
     d.group("imu", "IMU (BMI270)",
             "I2C address 0x68 (SDO low). CSB high selects I2C. ASDx and ASCx are left open: Bosch says never to connect "

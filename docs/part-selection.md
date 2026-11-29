@@ -593,7 +593,7 @@ capacitors use KiCad's 1206 footprint.
 
 | # | Decision | Recommendation |
 |---|---|---|
-| 1 | Board size and mounting | Proposed: 30 x 66 mm, plus 6 mm for the antenna, with two M2 holes and 4 layers. Does it fit the prop? ([floor-plan.md](floor-plan.md)) |
+| 1 | Board size and mounting | Proposed: 30 x 46 mm, plus 6 mm for the antenna and about 10.5 mm thick, with one M2 hole and 4 layers. Does it fit the prop? ([floor-plan.md](floor-plan.md)) |
 | 2 | Target pack | Its size, continuous current, protection trip current, and charging current and temperature limits. These set R_ISET, the fuse and the firmware limit |
 | 3 | USB input current limit | The schematic uses 500 mA. Choose with R_ISET if larger packs need more (3.13) |
 

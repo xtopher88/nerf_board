@@ -1,6 +1,7 @@
-"""Test-route a copy of the board with Freerouting. Never changes pcb/.
+"""Test-route a copy of the board. Never changes pcb/.
 
     C:\\Projects\\AI_Design\\kicad_builder\\.venv\\Scripts\\python.exe tools\\route.py [--minutes 8] [--passes 60] [--via 50] [--tag test]
+    ... --maze 24        route with tools/maze.py instead of Freerouting: 24 tries, keeps the best complete one
     ... --prep-only      stop after the locked copper and run DRC on that copy
 
 Uses pcb/ as last built, the layers and planes in board.yaml `route`, and the links in tools/route_kicad.py. The result is
@@ -9,12 +10,14 @@ finished layout.
 """
 import argparse
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +56,36 @@ def show(title, items, limit):
         print(f"   [{v['type']}] " + "  <->  ".join(where(i) for i in v["items"]))
 
 
+def maze(d, tries):
+    """Several runs of tools/maze.py with different seeds and via costs. Keeps the complete one with the least track and
+    vias (a via counts as 3 mm). uv supplies numba and numpy in its own environment, so the engine's is not changed."""
+    if kicad.python(SCRIPT, "dump", d):
+        raise SystemExit("could not read the prepared board")
+    uv = shutil.which("uv")
+    if not uv:
+        raise SystemExit("--maze needs uv on the PATH (it supplies numba)")
+
+    def run(k):
+        r = subprocess.run([uv, "run", "--no-project", "--python", "3.12", "--with", "numba", "--with", "numpy", "python", "-B",
+                            str(ROOT / "tools" / "maze.py"), str(d), "--seed", str(k), "--via", str((8, 12, 20, 30)[k % 4]),
+                            "--out", f"maze_{k}.json"], capture_output=True, text=True, cwd=d)
+        (d / f"maze_{k}.log").write_text(r.stdout + r.stderr, encoding="utf-8")
+        out = d / f"maze_{k}.json"
+        if not out.exists():
+            return (99, 0.0, k)
+        m = json.loads(out.read_text())
+        size = sum(math.dist(t["a"], t["b"]) for t in m["tracks"]) + 3 * len(m["vias"])
+        return (len(m["left"]), size, k)
+    first = run(0)                                  # alone, so numba compiles once
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        res = sorted([first, *ex.map(run, range(1, tries))])
+    print(f"maze: {sum(r[0] == 0 for r in res)} of {tries} tries complete; best: try {res[0][2]}, {res[0][0]} nets left, "
+          f"track plus vias {res[0][1]:.0f}")
+    if res[0][0] == 99:
+        raise SystemExit(f"every try failed: see {d / 'maze_0.log'}")
+    shutil.copy(d / f"maze_{res[0][2]}.json", d / "maze.json")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=float, default=8)
@@ -62,6 +95,7 @@ def main():
                     help="narrowest track Freerouting may retry with, even with its neck-down off (the log says "
                          "'Necked retry'). 500 keeps the power nets at their 0.5 mm, or leaves them open")
     ap.add_argument("--tag", default="test")
+    ap.add_argument("--maze", type=int, default=0, metavar="TRIES")
     ap.add_argument("--prep-only", action="store_true")
     a = ap.parse_args()
     a.no_fanout = False                             # as the engine's trial
@@ -81,13 +115,18 @@ def main():
     show("DRC before routing, errors", [v for v in bad if v["severity"] == "error"], 12)
     if a.prep_only:
         return
-    minutes = trial.freeroute(d, a)
-    if not (d / "board.ses").exists():
-        raise SystemExit(f"Freerouting produced no session file after {minutes:.1f} min: see {d / 'stderr.log'}")
-    if kicad.python(SCRIPT, "finish", d):
-        raise SystemExit("session import failed")
+    if a.maze:
+        maze(d, a.maze)
+        if kicad.python(SCRIPT, "finish_maze", d):
+            raise SystemExit("could not add the routed tracks")
+    else:
+        minutes = trial.freeroute(d, a)
+        if not (d / "board.ses").exists():
+            raise SystemExit(f"Freerouting produced no session file after {minutes:.1f} min: see {d / 'stderr.log'}")
+        if kicad.python(SCRIPT, "finish", d):
+            raise SystemExit("session import failed")
+        print(f"Freerouting: {minutes:.1f} min")
     bad, opens = drc(d, "routed")
-    print(f"Freerouting: {minutes:.1f} min")
     show("DRC errors", [v for v in bad if v["severity"] == "error"], 15)
     print("DRC warnings:", dict(Counter(v["type"] for v in bad if v["severity"] == "warning")))
     show("connections left open", opens, 15)

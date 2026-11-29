@@ -1,14 +1,15 @@
 # Blaster FX board. Reference: kicad_builder/docs/board-yaml.md
 # Coordinates are millimetres from the board centre: X right, Z up, seen from the front (F.Cu).
-# FIRST PLACEMENT (2026-11-28), not yet accepted by the owner. Edges and their order: docs/floor-plan.md
+# SECOND PLACEMENT (2026-11-29): connectors on the back, 46 mm long, one hole. Not yet accepted by the owner.
+# The plan and the reasons: docs/floor-plan.md
 project: nerf_board
 title: Blaster FX board
 revision: A
-date: "2026-11-28"
+date: "2026-11-29"
 
-# Narrow board, sized by placement and trial routing (docs/floor-plan.md). The antenna adds 6 mm at the top. 30 mm is
-# the module plus a column of Micro-Lock connectors each side. At 64 mm this floor plan leaves 3 parts unplaced.
-outline: {w: 30.0, h: 66.0, r: 2.0, kicad_origin: [100.0, 100.0], thickness_mm: 1.6}
+# The antenna adds 6 mm at the top. The length is set by the connectors on the left edge: 40.2 mm of them, 2.8 mm at the
+# USB end for the buttons' peg holes, and 3.0 mm at the antenna end. 43.6 mm is the shortest they could ever fit.
+outline: {w: 30.0, h: 46.0, r: 2.0, kicad_origin: [100.0, 100.0], thickness_mm: 1.6}
 
 nets:
   ground: GND
@@ -20,26 +21,27 @@ mcu: {tag: U_MCU}
 placement:
   pack_gap_mm: 0.2
   tht_keepout_margin_mm: 0.5
-  height_limits: {F: 12.0, B: 3.0}
+  height_limits: {F: 4.0, B: 6.0}
   labels: {skip: ["H_*"]}
-  # Connector and button names on the back, beside each one (owner, 2026-11-28). Offsets are from the connector, so the text
-  # moves with it. + and - are the polarity the board is wired for: check any new type of battery against them (docs/TODO.md).
+  # Connector names on the back, beside each connector, and button names on the front (connectors moved to the back, owner,
+  # 2026-11-29). Offsets are from the part, so the text moves with it. + and - are the polarity the board is wired for: check
+  # any new type of battery against them (docs/TODO.md). Moving J2 to the back swapped their positions.
   texts:
-    - {text: "BATTERY", side: B, at: J_BAT, x: -2.0, z: 0.0, align: left, size: 1.4}
-    - {text: "+", side: B, at: J_BAT, x: -3.3, z: 1.0, size: 1.6, thickness: 0.3}     # in line with J2 pad 1, VBAT_IN
-    - {text: "-", side: B, at: J_BAT, x: -3.3, z: -1.0, size: 1.6, thickness: 0.3}    # in line with J2 pad 2, GND
-    - {text: "THERM", side: B, at: J_TH, x: -1.3, z: 0.0, align: left, size: 1.4}
-    - {text: "SPEAKER", side: B, at: J_SPK, x: -1.3, z: 0.0, align: left, size: 1.4}
-    - {text: "LED2", side: B, at: J_LED2, x: -1.3, z: 0.0, align: left, size: 1.4}
-    - {text: "LED1", side: B, at: J_LED1, x: -1.3, z: 0.0, align: left, size: 1.4}
-    - {text: "LED3", side: B, at: J_LED3, x: 1.3, z: 0.0, align: right, size: 1.4}
-    - {text: "AUX2", side: B, at: J_AUX2, x: 1.3, z: 0.0, align: right, size: 1.4}
-    - {text: "AUX1", side: B, at: J_AUX1, x: 1.3, z: 0.0, align: right, size: 1.4}
-    - {text: "MODE", side: B, at: J_MODE, x: 1.3, z: 0.0, align: right, size: 1.4}
-    - {text: "TRIGGER", side: B, at: J_TRIG, x: 1.3, z: 0.0, align: right, size: 1.4}
-    - {text: "USB", side: B, at: J_USB, x: 0.0, z: -0.9, align: center, size: 1.4}
-    - {text: "BOOT", side: B, at: SW_BOOT, z: 1.75, size: 1.4}
-    - {text: "RESET", side: B, at: SW_RESET, z: 1.75, size: 1.4}
+    - {text: "BATTERY", side: B, at: J_BAT, x: 7.0, z: 1.6, align: left, size: 1.2}
+    - {text: "+", side: B, at: J_BAT, x: 5.9, z: -1.0, size: 1.4, thickness: 0.3}     # in line with J2 pad 1, VBAT_IN
+    - {text: "-", side: B, at: J_BAT, x: 5.9, z: 1.0, size: 1.4, thickness: 0.3}      # in line with J2 pad 2, GND
+    - {text: "THERM", side: B, at: J_TH, x: 2.9, z: 2.85, align: left, size: 1.0}
+    - {text: "SPEAKER", side: B, at: J_SPK, x: 9.2, z: 1.7, align: left, size: 1.2}
+    - {text: "LED2", side: B, at: J_LED2, x: 8.4, z: 3.0, align: left, size: 1.2}
+    - {text: "LED1", side: B, at: J_LED1, x: 9.1, z: 1.6, align: left, size: 1.2}
+    - {text: "LED3", side: B, at: J_LED3, x: -7.2, z: 3.7, align: right, size: 1.0}
+    - {text: "AUX2", side: B, at: J_AUX2, x: -2.9, z: -1.6, align: right, size: 1.4}
+    - {text: "AUX1", side: B, at: J_AUX1, x: -2.9, z: -1.6, align: right, size: 1.4}
+    - {text: "MODE", side: B, at: J_MODE, x: -2.9, z: -1.6, align: right, size: 1.4}
+    - {text: "TRIGGER", side: B, at: J_TRIG, x: -2.9, z: -1.6, align: right, size: 1.4}
+    - {text: "USB", side: B, at: U_ESD, x: 0.0, z: 2.95, align: center, size: 1.2}
+    - {text: "BOOT", side: F, at: SW_BOOT, z: 2.85, size: 1.0}
+    - {text: "RESET", side: F, at: SW_RESET, z: 2.85, size: 1.0}
   pinmap:
     w_crossing: 1.0
     w_wrong_side: 3.0
@@ -53,91 +55,127 @@ placement:
     reserved_pins: []
 
   anchors:
-    # Product anchors: connectors, buttons, holes and module. The owner's decisions.
+    # Product anchors: connectors, buttons, hole and module. The owner's decisions.
     # Module: board edge on the antenna line (footprint y -6.75), so the antenna and its keep-out are off the board.
-    U_MCU:     {side: F, x: 0.00, z: 26.25, rot: 0, mode: origin, box: fab}
+    U_MCU:     {side: F, x: 0.00, z: 16.25, rot: 0, mode: origin, box: fab}
     # USB-C front 0.50 mm past the edge (owner, 2026-11-28). HRO's drawing has it 0.49 mm past.
-    J_USB:     {side: F, x: 0.00, z: -29.85, rot: 0, mode: origin}
-    SW_BOOT:   {side: F, x: -10.15, z: -31.20, rot: 0, mode: origin}
-    SW_RESET:  {side: F, x: 10.15, z: -31.20, rot: 0, mode: origin}
-    # Edge 3 (left), USB end first. Micro-Lock mating faces are flush with the edge (Molex 5055670000-SD).
-    J_BAT:     {side: F, x: -10.05, z: -21.80, rot: 270, mode: origin}
-    J_TH:      {side: F, x: -12.78, z: -13.45, rot: 270, mode: origin}
-    J_SPK:     {side: F, x: -12.78, z: -6.30, rot: 270, mode: origin}
-    J_LED2:    {side: F, x: -12.78, z: 1.45, rot: 270, mode: origin}
-    J_LED1:    {side: F, x: -12.78, z: 9.85, rot: 270, mode: origin}
-    # Edge 4 (right), USB end first. C_VSYS is in the corner below.
-    J_LED3:    {side: F, x: 12.78, z: -8.40, rot: 90, mode: origin}
-    J_AUX2:    {side: F, x: 12.78, z: -0.70, rot: 90, mode: origin}
-    J_AUX1:    {side: F, x: 12.78, z: 6.35, rot: 90, mode: origin}
-    J_MODE:    {side: F, x: 12.78, z: 13.40, rot: 90, mode: origin}
-    J_TRIG:    {side: F, x: 12.78, z: 20.45, rot: 90, mode: origin}
-    # M2 holes, a diagonal pair. H_TOP is 12.4 mm below the antenna edge. Keep screw heads to 4 mm or less.
-    H_USB:     {side: F, x: 12.30, z: -25.90, rot: 0, mode: origin}
-    H_TOP:     {side: F, x: -12.30, z: 20.60, rot: 0, mode: origin}
+    J_USB:     {side: B, x: 0.00, z: -19.85, rot: 0, mode: origin}
+    # Each button is on the side of its module pin (swapped 2026-11-29). BOOT is still on the left seen from the back.
+    SW_RESET:  {side: F, x: -10.15, z: -21.20, rot: 0, mode: origin}
+    SW_BOOT:   {side: F, x: 10.15, z: -21.20, rot: 0, mode: origin}
+    # All connectors are on the back (owner, 2026-11-29). Edge 3 (left, seen from the front), USB end first. The lowest
+    # connector on each edge starts 2.8 mm above the USB edge, clear of the buttons' peg holes.
+    J_TH:      {side: B, x: -12.78, z: -16.75, rot: 90, mode: origin}
+    J_BAT:     {side: B, x: -10.05, z: -8.45, rot: 90, mode: origin}
+    J_SPK:     {side: B, x: -12.78, z: -0.15, rot: 90, mode: origin}
+    J_LED2:    {side: B, x: -12.78, z: 7.60, rot: 90, mode: origin}
+    J_LED1:    {side: B, x: -12.78, z: 15.95, rot: 90, mode: origin}
+    # Edge 4 (right), USB end first
+    J_LED3:    {side: B, x: 12.78, z: -16.10, rot: 270, mode: origin}
+    J_AUX2:    {side: B, x: 12.78, z: -8.00, rot: 270, mode: origin}
+    J_AUX1:    {side: B, x: 12.78, z: -0.50, rot: 270, mode: origin}
+    J_MODE:    {side: B, x: 12.78, z: 7.00, rot: 270, mode: origin}
+    J_TRIG:    {side: B, x: 12.78, z: 14.50, rot: 270, mode: origin}
+    # One M2 hole near the middle (owner, 2026-11-29). Keep screw heads to 4 mm or less, on both sides.
+    H_MID:     {side: F, x: 0.00, z: -2.00, rot: 0, mode: origin}
     # From here on: parts placed to keep supply, protection and signal paths short. Free to change.
-    U_ESD:     {side: F, x: 0.00, z: -22.10, rot: 90, mode: center}
-    # Three 1206 capacitors in the space of the 470 uF one (owner, 2026-11-28), long sides along the board edge. Their VSYS
-    # pads face each other, and their pads stay to the right of the EN track at x 8.6 in the test route.
-    C_VSYS:    {side: F, x: 10.35, z: -20.00, rot: 270, mode: center}
-    C_VSYS2:   {side: F, x: 12.85, z: -20.00, rot: 270, mode: center}
-    C_VSYS3:   {side: F, x: 11.60, z: -15.20, rot: 90, mode: center}
-    U_LEDSW:   {side: F, x: -2.60, z: 4.20, rot: 180, mode: center}
+    # --- back: each connector's ESD diode, the USB protection, the LED buffers, the amplifier and the IMU
+    U_ESD:     {side: B, x: 0.00, z: -12.10, rot: 90, mode: center}
+    R1:        {side: B, x: 2.90, z: -13.85, rot: 180, mode: center}
+    R2:        {side: B, x: -2.90, z: -13.85, rot: 0, mode: center}
+    D_TS:      {side: B, x: -7.87, z: -17.40, rot: 180, mode: center}
+    D_SW_AUX2: {side: B, x: 7.87, z: -7.38, rot: 0, mode: center}
+    D_SW_AUX1: {side: B, x: 7.87, z: 0.12, rot: 0, mode: center}
+    D_SW_MODE: {side: B, x: 7.87, z: 7.62, rot: 0, mode: center}
+    D_SW_TRIG: {side: B, x: 7.87, z: 15.12, rot: 0, mode: center}
+    U_LED1:    {side: B, x: -7.46, z: 17.46, rot: 0, mode: center}
+    C_LED1:    {side: B, x: -8.59, z: 19.83, rot: 180, mode: center}
+    R_LED1:    {side: B, x: -8.59, z: 15.09, rot: 0, mode: center}
+    D_LED1:    {side: B, x: -7.87, z: 13.44, rot: 180, mode: center}
+    U_LED2:    {side: B, x: -7.46, z: 9.11, rot: 0, mode: center}
+    C_LED2:    {side: B, x: -8.59, z: 11.48, rot: 180, mode: center}
+    R_LED2:    {side: B, x: -8.59, z: 6.74, rot: 0, mode: center}
+    D_LED2:    {side: B, x: -7.87, z: 5.09, rot: 180, mode: center}
+    U_LED3:    {side: B, x: 7.46, z: -17.10, rot: 180, mode: center}
+    C_LED3:    {side: B, x: 8.59, z: -19.47, rot: 0, mode: center}
+    R_LED3:    {side: B, x: 8.59, z: -14.73, rot: 180, mode: center}
+    D_LED3:    {side: B, x: 7.87, z: -13.08, rot: 0, mode: center}
+    U_AMP:     {side: B, x: -7.89, z: 0.35, rot: 0, mode: center}
+    U_IMU:     {side: B, x: 1.00, z: 8.00, rot: 0, mode: center}
+    C_IMU_VDD: {side: B, x: -1.50, z: 7.75, rot: 90, mode: center}
+    C_IMU_VDDIO: {side: B, x: 1.02, z: 5.75, rot: 0, mode: center}
+    R_SCL:     {side: B, x: 4.60, z: 9.60, rot: 90, mode: center}
+    R_SDA:     {side: B, x: 5.70, z: 9.60, rot: 90, mode: center}
+    # --- front: power
+    F_BAT:     {side: F, x: -7.50, z: -13.20, rot: 0, mode: center}
+    U_CHG:     {side: F, x: 0.40, z: -9.00, rot: 0, mode: center}       # its thermal vias must clear U_ESD's pads
+    C_CHG_BAT: {side: F, x: -3.35, z: -9.00, rot: 180, mode: center}
+    C_CHG_OUT: {side: F, x: 4.25, z: -9.00, rot: 0, mode: center}
+    C_CHG_IN:  {side: F, x: 2.50, z: -5.80, rot: 0, mode: center}
+    R_ISET:    {side: F, x: -3.25, z: -6.55, rot: 90, mode: center}
+    R_EN1_TOP: {side: F, x: -0.95, z: -12.10, rot: 180, mode: center}     # leaves the VBAT track's path free
+    R_EN1_BOT: {side: F, x: -0.95, z: -13.20, rot: 0, mode: center}
+    R_CHG_STAT: {side: F, x: 5.60, z: -6.90, rot: 90, mode: center}     # its 3V3 via must land outside the VSYS area
+    R_PGOOD:   {side: F, x: 2.00, z: -12.10, rot: 180, mode: center}
+    R5:        {side: F, x: -8.25, z: -8.30, rot: 180, mode: center}     # battery sense divider, beside the VBAT track
+    R6:        {side: F, x: -8.25, z: -7.20, rot: 0, mode: center}
+    C1:        {side: F, x: -7.90, z: 2.20, rot: 180, mode: center}     # battery sense capacitor, at the module
+    Q_PWR:     {side: F, x: 4.95, z: -12.30, rot: 270, mode: center}
+    # Three 1206 capacitors side by side (owner, 2026-11-28), VSYS pads up
+    C_VSYS:    {side: F, x: 8.30, z: -15.05, rot: 270, mode: center}
+    C_VSYS2:   {side: F, x: 10.75, z: -15.05, rot: 270, mode: center}
+    C_VSYS3:   {side: F, x: 13.20, z: -15.05, rot: 270, mode: center}
+    U_LDO:     {side: F, x: 12.60, z: -8.60, rot: 90, mode: center}
+    C_LDO_IN:  {side: F, x: 12.60, z: -11.70, rot: 180, mode: center}
+    C_LDO_OUT: {side: F, x: 0.55, z: 2.00, rot: 0, mode: center, rel_pad: [U_LDO, '+3V3']}
+    U_LEDSW:   {side: F, x: -7.60, z: -4.80, rot: 180, mode: center}
     C_LEDSW_IN: {side: F, x: 0.78, z: -1.65, rot: 0, mode: center, rel_pad: [U_LEDSW, VBAT]}
-    C_VLED:    {side: F, x: -0.15, z: -3.20, rot: 270, mode: center, rel_pad: [U_LEDSW, VLED]}
-    Q_HOLD:    {side: F, x: 4.55, z: 2.60, rot: 0, mode: center}
-    U_CHG:     {side: F, x: 1.20, z: -12.80, rot: 0, mode: center}
-    C_IMU_VDD: {side: F, x: 2.10, z: 9.20, rot: 90, mode: center}
-    C_IMU_VDDIO: {side: F, x: -0.42, z: 7.20, rot: 0, mode: center}
-    R_BOOT:    {side: F, x: -7.50, z: -28.40, rot: 180, mode: center}   # leaves room for a via at SW_BOOT's ground pad
-    R_CHG_STAT: {side: F, x: 5.15, z: -6.60, rot: 90, mode: center}     # clear of the CHG_OUT track (tools/route_kicad.py)
-    C_CHG_IN:  {side: F, x: 3.30, z: -9.60, rot: 0, mode: center}
-    C_CHG_OUT: {side: F, x: 5.05, z: -12.80, rot: 0, mode: center}
-    R_SCL:     {side: F, x: -4.00, z: 11.05, rot: 90, mode: center}
-    R_SDA:     {side: F, x: -5.10, z: 11.05, rot: 90, mode: center}
-    U_AMP:     {side: F, x: -7.89, z: -6.80, rot: 180, mode: center}
-    Q_PWR:     {side: F, x: 4.40, z: -21.00, rot: 0, mode: center}
+    C_VLED:    {side: F, x: -12.05, z: -5.75, rot: 180, mode: center}
+    R_LED_ILIM: {side: F, x: -11.45, z: -3.65, rot: 180, mode: center}
+    R_TH_LINK: {side: F, x: -8.60, z: -16.60, rot: 180, mode: center}
+    R_LED_FAULT: {side: F, x: -9.00, z: -2.15, rot: 180, mode: center}   # its 3V3 via must land outside the VLED area
+    R_LED_EN:  {side: F, x: -7.00, z: -2.10, rot: 90, mode: center}     # upright: leaves LED_EN a way out to the right
+    R28:       {side: F, x: 13.20, z: -1.85, rot: 90, mode: center}      # AUX1 pull-up: room for its 3V3 via
+    TH_BOARD:  {side: F, x: -12.60, z: -15.30, rot: 90, mode: center}
+    # MODE filter and pull-up, clear of the module's pins so a via fits between them, in the order of the pins
+    R26:       {side: F, x: 12.90, z: 8.15, rot: 0, mode: center}
+    R27:       {side: F, x: 12.90, z: 12.20, rot: 180, mode: center}
+    C14:       {side: F, x: 12.90, z: 13.35, rot: 0, mode: center}
+    R23:       {side: F, x: 12.10, z: 9.30, rot: 0, mode: center}      # status LED
+    D_STATUS:  {side: F, x: 12.60, z: 10.75, rot: 0, mode: center}
+    R_OFF:     {side: F, x: 3.75, z: -3.60, rot: 180, mode: center}     # clear of the VBAT track
+    # USB wake, left of the hole
+    D_USB:     {side: F, x: -4.85, z: 0.75, rot: 180, mode: center}
+    JP_USB:    {side: F, x: -3.90, z: -2.95, rot: 90, mode: center}
+    R_USB_PGOOD: {side: F, x: -1.60, z: 1.70, rot: 0, mode: center}
+    # --- front: module
+    R_BOOT:    {side: F, x: 12.20, z: 6.10, rot: 180, mode: center}     # at the module's BOOT pin
     C_EN:      {side: F, x: -2.60, z: 0.00, rot: 180, mode: center, rel_pad: [U_MCU, EN]}
     R_EN:      {side: F, x: -2.60, z: -1.15, rot: 0, mode: center, rel_pad: [U_MCU, EN]}
-    R_DP:      {side: F, x: -1.75, z: 0.00, rot: 90, mode: center, rel_pad: [U_MCU, MCU_DP]}
-    R_DM:      {side: F, x: -2.85, z: 0.50, rot: 90, mode: center, rel_pad: [U_MCU, MCU_DM]}
-    U_LED1:    {side: F, x: -8.01, z: 7.54, rot: 180, mode: center}
-    C_LED1:    {side: F, x: -9.14, z: 5.17, rot: 0, mode: center}
-    R_LED1:    {side: F, x: -9.14, z: 9.91, rot: 180, mode: center}
-    D_LED1:    {side: F, x: -8.42, z: 11.56, rot: 0, mode: center}
-    U_LED2:    {side: F, x: -8.01, z: -0.46, rot: 180, mode: center}
-    C_LED2:    {side: F, x: -9.14, z: -2.83, rot: 0, mode: center}
-    R_LED2:    {side: F, x: -9.14, z: 1.91, rot: 180, mode: center}
-    D_LED2:    {side: F, x: -8.42, z: 3.56, rot: 0, mode: center}
-    U_LED3:    {side: F, x: 8.01, z: -7.65, rot: 0, mode: center}
-    C_LED3:    {side: F, x: 9.14, z: -5.28, rot: 180, mode: center}
-    R_LED3:    {side: F, x: 9.14, z: -10.02, rot: 0, mode: center}
-    D_LED3:    {side: F, x: 8.42, z: -11.67, rot: 180, mode: center}
-    U_LDO:     {side: F, x: 4.60, z: 8.55, rot: 270, mode: center}
-    C_LDO_IN:  {side: F, x: 4.60, z: 11.65, rot: 180, mode: center}
-    U_IMU:     {side: F, x: -0.40, z: 9.45, rot: 0, mode: center}
-    C_LDO_OUT: {side: F, x: -0.55, z: -2.00, rot: 180, mode: center, rel_pad: [U_LDO, '+3V3']}
+    # on the back, level with the module's USB pins, so D+ and D- stay together on the back
+    R_DP:      {side: B, x: -4.20, z: 5.00, rot: 0, mode: center}
+    R_DM:      {side: B, x: -4.20, z: 6.27, rot: 0, mode: center}
 
   # The module's body is its fab outline, but its pads reach 0.5 mm past the sides and its courtyard 0.7 mm below
   keepouts:
     - {name: module pads, part: U_MCU, sides: [F], at: [center, top], rect: [-9.75, 9.75, -26.2, 0.0], draw: false}
 
   regions:
-    usb:         [F, -4.80, 4.80, -24.00, -18.50]
-    battery:     [F, -10.14, -4.50, -17.00, -8.00]
-    charger:     [F, -4.60, 6.80, -18.60, -8.00]
-    thermistor:  [F, -10.14, -5.00, -17.00, -8.80]
-    audio:       [F, -10.14, -4.00, -10.00, -1.00]
-    latch:       [F, -5.60, 6.80, -10.50, 5.00]
-    ldo:         [F, -1.00, 6.80, 0.00, 7.00]
-    led_power:   [F, -5.80, 2.00, -1.00, 7.00]
-    led_out:     [F, -10.14, 10.14, -24.00, 12.65]
-    imu:         [F, -5.00, 2.80, 6.15, 12.65]
-    switches:    [F, 5.50, 10.14, -15.00, 12.65]
-    mcu:         [F, -14.40, -9.80, 23.50, 32.40]
-    buttons:     [F, -14.40, -9.80, 23.50, 32.40]
-    led:         [F, 9.85, 14.40, 14.00, 21.00]
-    uart:        [F, 9.85, 14.40, 20.00, 32.40]
+    usb:         [B, -4.80, 4.80, -15.00, -9.00]
+    battery:     [F, -14.40, -3.00, -4.00, 2.75]
+    charger:     [F, -5.20, 7.00, -17.00, -5.20]
+    thermistor:  [F, -14.40, -5.50, -17.60, -12.00]
+    audio:       [B, -10.14, -3.90, -4.50, 3.40]
+    latch:       [F, 2.60, 14.40, -12.80, 2.75]
+    ldo:         [F, 7.00, 14.40, -12.80, -4.00]
+    led_power:   [F, -14.40, -3.00, -11.00, 2.75]
+    led_out:     [B, -10.14, 10.14, -11.00, 20.40]
+    imu:         [B, -2.80, 6.50, 4.00, 11.00]
+    switches:    [F, 9.85, 14.40, -4.00, 22.40]
+    mcu:         [F, -14.40, -9.80, 3.00, 22.40]
+    buttons:     [F, -14.40, -9.80, 3.00, 22.40]
+    led:         [F, 9.85, 14.40, 3.00, 22.40]
+    uart:        [F, 9.85, 14.40, 9.00, 22.40]
 
   auto:
     grid_mm: 0.05
@@ -192,7 +230,7 @@ rules:
 
 checks:
   release: false
-  # Antenna end of the module, USB-C front, button plungers, and the cable faces of the connectors
+  # Antenna end of the module, USB-C front, button plungers, and the cable faces of the connectors (on the back)
   overhang_allowed: [U_MCU, J_USB, SW_BOOT, SW_RESET, J_BAT, J_TH, J_SPK, J_LED1, J_LED2, J_LED3,
                      J_TRIG, J_MODE, J_AUX1, J_AUX2]
   # The module's stock courtyard includes its 48 x 21 mm antenna keep-out, which is off the board

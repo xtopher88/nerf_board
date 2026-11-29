@@ -15,12 +15,12 @@ The board only senses the trigger and other switches. It does not drive flywheel
 | **Switches** | Trigger, mode and two extra inputs, each with its own connector |
 | **Motion** | 3-axis accelerometer and 3-axis gyroscope |
 | **Power** | 1S LiPo battery, USB-C charging, and trigger power-on |
-| **Size** | 30 x 66 mm, or 30 x 72 mm with the antenna. 4 layers, two M2 mounting holes |
+| **Size** | 30 x 46 mm, or 30 x 52 mm with the antenna. 4 layers, one M2 mounting hole. Connectors are on the back, 5.5 mm tall at most |
 
 > [!WARNING]
 > **This is a revision A design that has not been built or tested. Do not order boards from these files yet.** The schematic
-> is complete, but the placement is still under review and the final routing has not started. The power-on circuit will
-> probably change, and the battery fuse (F1) and charge-current resistor (R11) have not been chosen.
+> is complete and the board is routed, but the layout has not been reviewed. The battery fuse (F1) and
+> charge-current resistor (R11) have not been chosen.
 > **There is no firmware in this repository yet.** Figures below come from datasheets and calculations, not measurements.
 > See [docs/STATUS.md](docs/STATUS.md) for progress.
 
@@ -28,10 +28,11 @@ The board only senses the trigger and other switches. It does not drive flywheel
 
 <p align="center">
   <img src="docs/images/board-connectors.png" width="760"
-       alt="Top view of the board, with the antenna at the top. Left edge, top to bottom: LED1, LED2, speaker, thermistor, battery. Right edge, top to bottom: trigger, mode, AUX1, AUX2, LED3. Bottom edge, left to right: BOOT button, USB-C, RESET button.">
+       alt="Back of the board, with the connectors, and the antenna at the top. Left edge, top to bottom: trigger, mode, AUX1, AUX2, LED3. Right edge, top to bottom: LED1, LED2, speaker, battery, thermistor. Bottom edge, left to right: BOOT button, USB-C, RESET button. The mounting hole is near the middle.">
 </p>
 
-*Computer render of the component side. The copper tracks are from a test layout, and the final routing will differ.*
+*Computer render of the back, where all the connectors are. The processor module, the two buttons and most of the power
+parts are on the other side.*
 
 | Connector | Ref. | Pin 1 | Pin 2 | Pin 3 | Connects to |
 |---|---|---|---|---|---|
@@ -47,17 +48,17 @@ The board only senses the trigger and other switches. It does not drive flywheel
 | **AUX2** | J7 | Signal | Ground | | Extra switch, such as a slide |
 | **USB-C** | J1 | | | | 5 V for charging, and USB data |
 
-- **Finding pin 1:** with the board as pictured, pin 1 is at the antenna end of each left-edge connector and at the USB end
-  of each right-edge connector.
+- **Finding pin 1:** with the board as pictured (back view), pin 1 is at the antenna end of each left-edge connector and at
+  the USB end of each right-edge connector.
 - **Battery plug:** 2-pin JST PH, 2.0 mm pitch. JST rates it at 2 A with 24 AWG wire.
 - **LED, speaker, thermistor and switch plugs:** Molex Micro-Lock Plus, 1.25 mm pitch. The LED outputs have 3 pins and the
   others have 2. **All the 2-pin plugs fit each other's connectors,** so check the labels before plugging anything in.
-  Connector names are printed on the back of the board.
+  Connector names are printed beside them. BOOT and RESET are named on the other side, beside the buttons.
 
 > [!CAUTION]
 > **Check the battery's polarity with a meter before connecting it.** JST PH batteries do not all use the same polarity, and
-> the board has **no reverse-battery protection**. A reversed battery can damage it. The **+** and **-** marks on the
-> back show how the board is wired, not how your battery is wired. The board's wiring was
+> the board has **no reverse-battery protection**. A reversed battery can damage it. The **+** and **-** marks beside the
+> battery connector show how the board is wired, not how your battery is wired. The board's wiring was
 > checked against SparkFun and Adafruit batteries. Other brands may be wired the other way round.
 
 ## How the board works

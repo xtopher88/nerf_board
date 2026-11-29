@@ -248,7 +248,7 @@ def uart(c):
 
 
 def mounting(c):
-    c.grid([[chip("H_USB"), chip("H_TOP")]], gx=4)
+    c.grid([[chip("H_MID")]], gx=4)
 
 
 def imu(c):
