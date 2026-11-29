@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "nerf_board")(type "KiCad")(uri "${KIPRJMOD}/nerf_board.pretty")(options "")(descr "Blaster FX board project footprints"))
+)

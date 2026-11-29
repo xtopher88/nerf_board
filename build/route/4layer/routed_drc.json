@@ -1,0 +1,1735 @@
+{
+    "$schema": "https://schemas.kicad.org/drc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-11-28T22:44:08",
+    "ignored_checks": [
+        {
+            "description": "Footprint has no courtyard defined",
+            "key": "missing_courtyard"
+        },
+        {
+            "description": "Track endpoint not centered on via",
+            "key": "track_not_centered_on_via"
+        },
+        {
+            "description": "Tuning profile track geometries",
+            "key": "tuning_profile_track_geometries"
+        },
+        {
+            "description": "Footprint doesn't match symbol's footprint filters",
+            "key": "footprint_filters_mismatch"
+        },
+        {
+            "description": "Footprint component type doesn't match footprint pads",
+            "key": "footprint_type_mismatch"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.3",
+    "schematic_parity": [],
+    "source": "routed.kicad_pcb",
+    "unconnected_items": [],
+    "violations": [
+        {
+            "description": "Silkscreen clipped by board edge",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 113.0,
+                        "y": 133.0
+                    },
+                    "uuid": "7059e112-8375-45b1-ab2d-f14e5cf67829"
+                },
+                {
+                    "description": "Segment of J1 on F.Silkscreen",
+                    "pos": {
+                        "x": 95.3,
+                        "y": 131.85
+                    },
+                    "uuid": "9056c5a9-9385-4442-af42-c0607652647f"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        },
+        {
+            "description": "Silkscreen clipped by board edge",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 113.0,
+                        "y": 133.0
+                    },
+                    "uuid": "7059e112-8375-45b1-ab2d-f14e5cf67829"
+                },
+                {
+                    "description": "Segment of J1 on F.Silkscreen",
+                    "pos": {
+                        "x": 104.7,
+                        "y": 131.85
+                    },
+                    "uuid": "f52d301e-033b-4494-86f2-4d21943c6b40"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        },
+        {
+            "description": "Silkscreen clipped by board edge",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 87.0,
+                        "y": 67.0
+                    },
+                    "uuid": "989a0a21-8d58-4a89-8ae3-4ecc8964b8b3"
+                },
+                {
+                    "description": "Segment of U4 on F.Silkscreen",
+                    "pos": {
+                        "x": 90.8,
+                        "y": 60.85
+                    },
+                    "uuid": "f9426d26-744c-4a20-8ecc-74ed83769eaf"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        },
+        {
+            "description": "Silkscreen clipped by board edge",
+            "items": [
+                {
+                    "description": "Segment on Edge.Cuts",
+                    "pos": {
+                        "x": 87.0,
+                        "y": 67.0
+                    },
+                    "uuid": "989a0a21-8d58-4a89-8ae3-4ecc8964b8b3"
+                },
+                {
+                    "description": "Segment of U4 on F.Silkscreen",
+                    "pos": {
+                        "x": 109.2,
+                        "y": 60.85
+                    },
+                    "uuid": "8920fa96-2257-461b-b477-aeb52558c12c"
+                }
+            ],
+            "severity": "warning",
+            "type": "silk_edge_clearance"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D6",
+                    "pos": {
+                        "x": 108.45,
+                        "y": 88.35
+                    },
+                    "uuid": "027d4527-b0b5-4d7e-8c82-f1282b61546e"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R35",
+                    "pos": {
+                        "x": 96.75,
+                        "y": 93.35
+                    },
+                    "uuid": "059b8d3a-bb17-4c3e-bb57-a839c55a3359"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint JP1",
+                    "pos": {
+                        "x": 99.55,
+                        "y": 101.85
+                    },
+                    "uuid": "07b37552-7369-4a3e-ab1d-b142d64280d5"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R4",
+                    "pos": {
+                        "x": 89.5,
+                        "y": 85.0
+                    },
+                    "uuid": "0c1297b4-b4c6-4d16-8f2e-34d99bca77cc"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C2",
+                    "pos": {
+                        "x": 103.3,
+                        "y": 109.6
+                    },
+                    "uuid": "0fcca31d-7890-4509-84ff-41937c90e146"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R37",
+                    "pos": {
+                        "x": 90.86,
+                        "y": 98.09
+                    },
+                    "uuid": "10c40f59-4dd0-44cd-aac5-9adb8b0c80b7"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U5",
+                    "pos": {
+                        "x": 99.6,
+                        "y": 90.55
+                    },
+                    "uuid": "1361dec6-2fcf-413e-97bc-f4457b003dff"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R18",
+                    "pos": {
+                        "x": 103.15,
+                        "y": 106.0
+                    },
+                    "uuid": "138feb8d-d219-4615-bef0-ca2ab11862d1"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint TP2",
+                    "pos": {
+                        "x": 111.0,
+                        "y": 69.0
+                    },
+                    "uuid": "14c2d27c-778e-40bc-9946-380e479eac8b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U9",
+                    "pos": {
+                        "x": 91.99,
+                        "y": 100.46
+                    },
+                    "uuid": "166e001b-13c4-4971-994f-954fa3e09200"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R2",
+                    "pos": {
+                        "x": 102.9,
+                        "y": 123.85
+                    },
+                    "uuid": "2048967b-bc19-45f0-9567-d833927ea454"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D4",
+                    "pos": {
+                        "x": 113.1,
+                        "y": 72.05
+                    },
+                    "uuid": "2156bf89-7535-467e-b735-0b37988344e4"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R13",
+                    "pos": {
+                        "x": 91.45,
+                        "y": 112.8
+                    },
+                    "uuid": "22612f29-56dc-4439-842d-a14705d1e5db"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J10",
+                    "pos": {
+                        "x": 87.22,
+                        "y": 98.55
+                    },
+                    "uuid": "28d54ff9-556d-4339-acf9-77929fdf96a6"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R21",
+                    "pos": {
+                        "x": 88.65,
+                        "y": 72.18
+                    },
+                    "uuid": "2914005f-32cd-4ef2-8ca4-abc9033996d3"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R3",
+                    "pos": {
+                        "x": 88.4,
+                        "y": 83.23
+                    },
+                    "uuid": "2c34fa10-21f6-4bb1-abda-28554f9a7d06"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint TP3",
+                    "pos": {
+                        "x": 113.25,
+                        "y": 69.25
+                    },
+                    "uuid": "33c44aea-5c59-4fff-9d25-c89603a06582"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R22",
+                    "pos": {
+                        "x": 92.5,
+                        "y": 128.4
+                    },
+                    "uuid": "34206e34-621c-43b8-99c5-801034ec1937"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J8",
+                    "pos": {
+                        "x": 87.22,
+                        "y": 106.3
+                    },
+                    "uuid": "37332365-5cdb-4882-b97f-98475ba6f590"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C18",
+                    "pos": {
+                        "x": 92.95,
+                        "y": 103.95
+                    },
+                    "uuid": "4064ed59-13a1-4c7e-9a01-26af31dcf0e6"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R20",
+                    "pos": {
+                        "x": 101.8,
+                        "y": 95.95
+                    },
+                    "uuid": "419f512f-99d9-4d1c-99b3-224f161a55c0"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C5",
+                    "pos": {
+                        "x": 101.9,
+                        "y": 118.55
+                    },
+                    "uuid": "47ce8a47-3e83-425c-9f4d-3944421595aa"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D10",
+                    "pos": {
+                        "x": 91.58,
+                        "y": 96.44
+                    },
+                    "uuid": "49fa7460-6d0a-48bf-84d8-94745c2781dd"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R1",
+                    "pos": {
+                        "x": 97.1,
+                        "y": 123.85
+                    },
+                    "uuid": "4a2ab9c8-dacd-4709-8b2e-c07152e5be35"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C16",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 98.4
+                    },
+                    "uuid": "4d63774a-3c73-4c90-81ce-62a3e4457279"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint Q1",
+                    "pos": {
+                        "x": 104.4,
+                        "y": 121.0
+                    },
+                    "uuid": "508aac2f-e683-4b3a-a81a-0b2b81f7846a"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U6",
+                    "pos": {
+                        "x": 92.11,
+                        "y": 106.8
+                    },
+                    "uuid": "51c02f6a-9962-4ae1-a62d-dc522ff1cb91"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J1",
+                    "pos": {
+                        "x": 100.0,
+                        "y": 129.85
+                    },
+                    "uuid": "51f11368-ce24-456a-bcff-f0a27e4ae5d3"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C6",
+                    "pos": {
+                        "x": 110.35,
+                        "y": 120.0
+                    },
+                    "uuid": "53306e91-7291-4304-ae22-e4eb91195027"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C14",
+                    "pos": {
+                        "x": 107.45,
+                        "y": 90.75
+                    },
+                    "uuid": "58ae4d78-1a1c-4849-80aa-95b7cc0beec5"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C21",
+                    "pos": {
+                        "x": 90.86,
+                        "y": 94.83
+                    },
+                    "uuid": "5aa122e1-e5e4-4cdb-8776-106bd951ac69"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U8",
+                    "pos": {
+                        "x": 91.99,
+                        "y": 92.46
+                    },
+                    "uuid": "5b228a41-d10a-4b07-b9c0-ff46bc150b5d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D8",
+                    "pos": {
+                        "x": 108.45,
+                        "y": 101.3
+                    },
+                    "uuid": "5e151b78-e0ae-47eb-9732-710dd9fa20f7"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D11",
+                    "pos": {
+                        "x": 108.42,
+                        "y": 111.67
+                    },
+                    "uuid": "61844771-9e26-41d7-acc4-8212cc58a7e1"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C24",
+                    "pos": {
+                        "x": 112.85,
+                        "y": 120.0
+                    },
+                    "uuid": "64e5c454-167f-4958-9fa2-ad8dd22b8221"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R31",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 99.6
+                    },
+                    "uuid": "655d38c5-8227-4965-8cdd-7ef59f347437"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R36",
+                    "pos": {
+                        "x": 90.86,
+                        "y": 90.09
+                    },
+                    "uuid": "68a52d73-4daf-4239-a36d-6ca96109b733"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R7",
+                    "pos": {
+                        "x": 101.45,
+                        "y": 115.7
+                    },
+                    "uuid": "69243550-e0e9-4f44-a577-4007898668e6"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R19",
+                    "pos": {
+                        "x": 99.05,
+                        "y": 107.95
+                    },
+                    "uuid": "6cfbadc0-5464-4025-b145-ee3078c358cb"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint SW1",
+                    "pos": {
+                        "x": 110.15,
+                        "y": 131.199999
+                    },
+                    "uuid": "6edca57f-1214-4cae-8c8d-fa7ea0a0d7e4"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U10",
+                    "pos": {
+                        "x": 108.01,
+                        "y": 107.65
+                    },
+                    "uuid": "7052da3e-0398-46b6-8513-d68c5a084531"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C25",
+                    "pos": {
+                        "x": 111.6,
+                        "y": 115.2
+                    },
+                    "uuid": "731c52e9-2f39-4358-a813-1b58fb2a70d1"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J4",
+                    "pos": {
+                        "x": 112.78,
+                        "y": 79.55
+                    },
+                    "uuid": "7784a73c-85f6-486d-bab7-37f0c90c7a3a"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R27",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 91.25
+                    },
+                    "uuid": "77a468ad-609d-441a-bef0-ed1b7afd4493"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R38",
+                    "pos": {
+                        "x": 109.14,
+                        "y": 110.02
+                    },
+                    "uuid": "79d9609c-0c3d-4c47-afc9-92e01469ec32"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U3",
+                    "pos": {
+                        "x": 104.6,
+                        "y": 91.45
+                    },
+                    "uuid": "7af08ff9-142b-4936-8cf0-19a2201145e9"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R12",
+                    "pos": {
+                        "x": 105.15,
+                        "y": 106.6
+                    },
+                    "uuid": "7b1e65c6-541e-45dc-bccb-f0948173bc3b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C4",
+                    "pos": {
+                        "x": 97.3,
+                        "y": 113.15
+                    },
+                    "uuid": "7be59386-4829-4be9-86ce-257e03eb5a5e"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint H2",
+                    "pos": {
+                        "x": 87.7,
+                        "y": 79.4
+                    },
+                    "uuid": "7e4a41fd-4c05-47e7-8d89-d9e079cf4b63"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D2",
+                    "pos": {
+                        "x": 104.25,
+                        "y": 101.5
+                    },
+                    "uuid": "7e7965ee-a10f-43a7-8558-e0bc8223da29"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D3",
+                    "pos": {
+                        "x": 100.5,
+                        "y": 105.5
+                    },
+                    "uuid": "80a5e6a8-6d71-4250-9255-7ee7fd969528"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R8",
+                    "pos": {
+                        "x": 99.3,
+                        "y": 115.7
+                    },
+                    "uuid": "8108ac54-fa20-4b24-b7df-1cd061c3c87e"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint TH1",
+                    "pos": {
+                        "x": 93.95,
+                        "y": 112.0
+                    },
+                    "uuid": "81b5e399-d805-49cb-95ec-c7628e0f3838"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J9",
+                    "pos": {
+                        "x": 87.22,
+                        "y": 90.15
+                    },
+                    "uuid": "83501a08-bcf1-40d6-8a48-111ec4a67afb"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R23",
+                    "pos": {
+                        "x": 113.0,
+                        "y": 74.75
+                    },
+                    "uuid": "89072415-14f1-415f-a396-6db23f1d51bb"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R9",
+                    "pos": {
+                        "x": 100.05,
+                        "y": 109.65
+                    },
+                    "uuid": "8afc6a91-52db-4a6d-af01-8c1c65c8ea86"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R10",
+                    "pos": {
+                        "x": 104.55,
+                        "y": 111.35
+                    },
+                    "uuid": "8c6e8fdd-acdf-4985-8236-6a8c1607e0a9"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C8",
+                    "pos": {
+                        "x": 105.0,
+                        "y": 94.5875
+                    },
+                    "uuid": "8cbcb317-1f61-4412-ab9f-d8b6488ec206"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R26",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 90.05
+                    },
+                    "uuid": "8e87623a-a565-4380-ba81-699673ff584a"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R32",
+                    "pos": {
+                        "x": 94.95,
+                        "y": 105.55
+                    },
+                    "uuid": "8ec7bb71-e0ba-41a6-b105-6b05047bd9e3"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D1",
+                    "pos": {
+                        "x": 91.55,
+                        "y": 114.75
+                    },
+                    "uuid": "9559f301-d3a7-49b4-85fb-cac822371972"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint SW2",
+                    "pos": {
+                        "x": 89.85,
+                        "y": 131.199999
+                    },
+                    "uuid": "964bacf2-1046-48d1-870a-59d543e3dee4"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J3",
+                    "pos": {
+                        "x": 87.22,
+                        "y": 113.45
+                    },
+                    "uuid": "98403575-a34f-4892-8e8b-dbc8d54a6740"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R17",
+                    "pos": {
+                        "x": 101.8,
+                        "y": 100.05
+                    },
+                    "uuid": "9a255f93-5534-45a5-806f-dc830092a81d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C10",
+                    "pos": {
+                        "x": 89.55,
+                        "y": 69.3
+                    },
+                    "uuid": "9b663406-fd71-4df6-b857-4f8cac730fa1"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C13",
+                    "pos": {
+                        "x": 99.58,
+                        "y": 92.8
+                    },
+                    "uuid": "9bea0736-63b9-4f89-a782-8b03aa6c837b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R30",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 103.0
+                    },
+                    "uuid": "9c6b87bb-13bf-4f62-a618-be1cd85cdaaa"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R5",
+                    "pos": {
+                        "x": 95.95,
+                        "y": 116.35
+                    },
+                    "uuid": "9cba47ee-7f65-47c3-ae9e-d7a547c99271"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R25",
+                    "pos": {
+                        "x": 96.0,
+                        "y": 88.95
+                    },
+                    "uuid": "9d749bff-adb5-4435-bed5-c1b8055c3441"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U1",
+                    "pos": {
+                        "x": 100.0,
+                        "y": 122.1
+                    },
+                    "uuid": "a055e0d6-07dd-430b-96bd-f6f7602335ea"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R16",
+                    "pos": {
+                        "x": 103.75,
+                        "y": 104.15
+                    },
+                    "uuid": "a1e64bd9-7986-439f-854b-c62c08a2832d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C23",
+                    "pos": {
+                        "x": 109.14,
+                        "y": 105.28
+                    },
+                    "uuid": "a2a89365-fa2b-42d7-b27c-10627ac8a7ed"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U7",
+                    "pos": {
+                        "x": 97.4,
+                        "y": 95.8
+                    },
+                    "uuid": "a2f4b193-d13c-4e9a-9d8c-bedcff000b46"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R34",
+                    "pos": {
+                        "x": 94.35,
+                        "y": 95.9
+                    },
+                    "uuid": "a59c9865-4284-4840-b40a-c9c29269ea78"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C11",
+                    "pos": {
+                        "x": 88.65,
+                        "y": 71.03
+                    },
+                    "uuid": "a6a07166-b73f-4235-bfff-794a1afc5dc4"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R29",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 97.2
+                    },
+                    "uuid": "ad8bcae4-e6a3-438d-a678-1786f672a393"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J11",
+                    "pos": {
+                        "x": 112.78,
+                        "y": 108.4
+                    },
+                    "uuid": "ad99d1e2-7e0a-474f-8e03-da4fe85785ba"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D7",
+                    "pos": {
+                        "x": 108.45,
+                        "y": 94.3
+                    },
+                    "uuid": "ae17a35a-9b86-4a55-9682-14c0fb85d11d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R6",
+                    "pos": {
+                        "x": 95.95,
+                        "y": 115.15
+                    },
+                    "uuid": "b0e459fb-59ce-4e9c-8b41-9082e91f8dc8"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R24",
+                    "pos": {
+                        "x": 94.9,
+                        "y": 88.95
+                    },
+                    "uuid": "b10b26c3-2608-408e-9c3c-730a55b46df7"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C19",
+                    "pos": {
+                        "x": 99.3175,
+                        "y": 98.4
+                    },
+                    "uuid": "b6c44d80-c986-4708-9e54-894c9de60261"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J2",
+                    "pos": {
+                        "x": 89.95,
+                        "y": 121.8
+                    },
+                    "uuid": "b7ecf46a-ff22-44e0-b4d5-005870bae67f"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J6",
+                    "pos": {
+                        "x": 112.78,
+                        "y": 93.65
+                    },
+                    "uuid": "ba1a006a-00d0-4397-869c-51b7794c454e"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R15",
+                    "pos": {
+                        "x": 104.0,
+                        "y": 118.55
+                    },
+                    "uuid": "bd7c0c68-577e-46fa-b1f9-aa0f33926572"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint Q2",
+                    "pos": {
+                        "x": 104.55,
+                        "y": 97.4
+                    },
+                    "uuid": "c402b41c-7efb-4151-a842-63d88a19b01c"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D9",
+                    "pos": {
+                        "x": 91.58,
+                        "y": 88.44
+                    },
+                    "uuid": "c531e4ef-4df2-43d0-b4a6-ba3039829361"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C20",
+                    "pos": {
+                        "x": 96.1125,
+                        "y": 99.95
+                    },
+                    "uuid": "c5e390d6-401e-4c3c-9ae3-77b9430dc275"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C17",
+                    "pos": {
+                        "x": 95.2,
+                        "y": 108.25
+                    },
+                    "uuid": "d286e645-7a15-4a70-b6b5-bca781c87c5b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C7",
+                    "pos": {
+                        "x": 104.6,
+                        "y": 88.35
+                    },
+                    "uuid": "d7782447-6e37-46e3-9bb2-d49968d2065c"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint D5",
+                    "pos": {
+                        "x": 111.15,
+                        "y": 74.25
+                    },
+                    "uuid": "d7baaeb7-1efc-4e36-beb3-60f1da00a692"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C1",
+                    "pos": {
+                        "x": 94.3,
+                        "y": 115.85
+                    },
+                    "uuid": "db2fac63-0b10-490c-b295-39b4ae5759a5"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U2",
+                    "pos": {
+                        "x": 101.2,
+                        "y": 112.8
+                    },
+                    "uuid": "dc23c64f-fcbe-4c46-a7e0-03de50cbe2e5"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint H1",
+                    "pos": {
+                        "x": 112.3,
+                        "y": 125.9
+                    },
+                    "uuid": "dd0e08a2-160c-4ea3-b705-a678f4fbf52d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J5",
+                    "pos": {
+                        "x": 112.78,
+                        "y": 86.6
+                    },
+                    "uuid": "e121213c-02ec-4528-89d4-20de90bb4413"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R11",
+                    "pos": {
+                        "x": 97.3,
+                        "y": 111.4
+                    },
+                    "uuid": "e197c4f4-ede1-45c0-aef4-8d18cb3b91f0"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint TP1",
+                    "pos": {
+                        "x": 111.0,
+                        "y": 71.25
+                    },
+                    "uuid": "e19b3202-0416-4cad-b6be-ff2b56b230e6"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C15",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 96.0
+                    },
+                    "uuid": "e3ae5216-f2c7-4564-9e85-8d3d696dfdc9"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R28",
+                    "pos": {
+                        "x": 109.1,
+                        "y": 92.6
+                    },
+                    "uuid": "e4a44756-94ce-4a18-99ef-d2ac2227e0a7"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R14",
+                    "pos": {
+                        "x": 107.25,
+                        "y": 97.9
+                    },
+                    "uuid": "e6194897-a6cc-477c-9525-fd9ef9453ebb"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint R33",
+                    "pos": {
+                        "x": 100.2,
+                        "y": 95.35
+                    },
+                    "uuid": "e903cfc8-fc87-4c7c-86bd-75c453582a5f"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C12",
+                    "pos": {
+                        "x": 102.1,
+                        "y": 90.8
+                    },
+                    "uuid": "ebb45fa7-e2b7-434e-879d-08726a9a08d5"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C3",
+                    "pos": {
+                        "x": 105.05,
+                        "y": 112.8
+                    },
+                    "uuid": "f6fc41db-7026-45b8-970f-4d2bad3dd78c"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint J7",
+                    "pos": {
+                        "x": 112.78,
+                        "y": 100.7
+                    },
+                    "uuid": "f99ebb08-1a15-4fa9-a810-6bd84f9f2108"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint F1",
+                    "pos": {
+                        "x": 96.45,
+                        "y": 119.4
+                    },
+                    "uuid": "fb388546-1127-4172-828e-26815be903c4"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint U4",
+                    "pos": {
+                        "x": 100.0,
+                        "y": 73.75
+                    },
+                    "uuid": "fc2defda-7a6b-47ac-a5d6-13d0ef0f031f"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C9",
+                    "pos": {
+                        "x": 89.0,
+                        "y": 74.65
+                    },
+                    "uuid": "fc5f9384-a4cd-45ab-a2b7-145f43b668c9"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        },
+        {
+            "description": "The current configuration does not include the footprint library 'nerf_board'",
+            "items": [
+                {
+                    "description": "Footprint C22",
+                    "pos": {
+                        "x": 90.86,
+                        "y": 102.83
+                    },
+                    "uuid": "feef9a2f-5952-4445-bda0-ff55d0b4f394"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_issues"
+        }
+    ]
+}
