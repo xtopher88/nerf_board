@@ -2384,7 +2384,7 @@
 				)
 			)
 		)
-		(property "Footprint" "nerf_board:ESP32-S3-WROOM-1"
+		(property "Footprint" "nerf_board:Espressif_ESP32-S3-WROOM-1_NoVias"
 			(at 53.34 99.06 0)
 			(hide yes)
 			(effects

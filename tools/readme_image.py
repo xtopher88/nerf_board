@@ -1,4 +1,4 @@
-"""Makes the two README pictures: the front, with the main parts named, and the back, with the connectors named.
+"""Makes the two README pictures: the front, with the main parts named, and the back, with the connectors and main parts named.
 
 Run from the project folder with kicad_builder's Python (it has Pillow):
     C:\\Projects\\AI_Design\\kicad_builder\\.venv\\Scripts\\python.exe -B -m tools.readme_image [board.kicad_pcb]
@@ -30,25 +30,21 @@ FONTS = Path(r"C:\Windows\Fonts")
 STAND_IN = "TQFN-16-1EP_3x3mm_P0.5mm_EP1.6x1.6mm.step"
 NO_MODEL = ("VQFN-16-1EP_3x3mm_P0.5mm_EP1.6x1.6mm.step", "TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm.step")
 
-# Back. Value on the board: (label, what it is for). The side and height come from the board.
-BACK_LABELS = {
-    "MODE": ("MODE", "mode switch"),
-    "TRIGGER": ("TRIGGER", "power on and fire"),
-    "SPEAKER": ("SPEAKER", "sound output"),
-    "LED": ("LED", "APA102: 5 V, CI, DI, ground"),
-    "BATTERY": ("BATTERY", "1S LiPo, check polarity"),
-}
-# Front. The same, but each line runs to the part itself. The side is chosen here, so that lines do not cross other
-# labelled parts. F1 goes by its reference, so changing its rating does not lose its label.
+# Value on the board: (label, what it is for). Each line runs to the part itself. Left or right, as seen in the picture, is
+# chosen here, so that lines do not cross other labelled parts. F1 goes by its reference, so changing its rating does not lose
+# its label.
 MODULE = "WROOM-1-N16R8"
-FRONT_LEFT = {
-    MODULE: ("PROCESSOR", "ESP32-S3 module"),
-    "10k B3950": ("THERMISTOR", "board temperature"),
-    "F1": ("FUSE", "battery, 2 A"),
-}
-FRONT_RIGHT = {
-    "BQ24074RGTR": ("CHARGER", "battery and USB power"),
-    "red": ("STATUS LED", "set by the firmware"),
+LABELS = {
+    "F": ({MODULE: ("PROCESSOR", "ESP32-S3 module")},
+          {"red": ("STATUS LED", "set by the firmware")}),
+    "B": ({"LED": ("LED", "APA102: 5 V, CI, DI, ground"),
+           "TRIGGER": ("TRIGGER", "power on and fire"),
+           "BQ24074RGTR": ("CHARGER", "battery and USB power"),
+           "F1": ("FUSE", "battery, 2 A")},
+          {"SPEAKER": ("SPEAKER", "sound output"),
+           "MODE": ("MODE", "mode switch"),
+           "BATTERY": ("BATTERY", "1S LiPo, check polarity"),
+           "10k B3950": ("THERMISTOR", "board temperature")}),
 }
 BOTTOM_LABELS = {
     "BOOT": ("BOOT", "button"),
@@ -59,7 +55,7 @@ BOTTOM_LABELS = {
 SCALE = 30                                   # picture pixels per mm
 SIDE, TOP, BOTTOM = 470, 60, 190             # space around the board and module, in pixels
 LEADER = 64
-GAP = 88                                     # least distance between two labels on one side of the front
+GAP = 88                                     # least distance between two labels on one side of a picture
 BG, INK, MUTED, LINE = (228, 233, 239), (31, 35, 40), (89, 99, 110), (9, 105, 218)
 
 
@@ -68,13 +64,14 @@ def font(name, size):
 
 
 def footprints(text):
-    """{value: (reference, x, y)} for every footprint, in the board file's millimetres."""
+    """{value: [(reference, x, y, side)]} for every footprint, in the board file's millimetres."""
     found = {}
     for block in re.split(r"\n\t\(footprint ", text)[1:]:
         at = re.search(r"\n\t\t\(at ([-\d.]+) ([-\d.]+)", block)
         ref = re.search(r'\(property "Reference" "([^"]*)"', block)
         value = re.search(r'\(property "Value" "([^"]*)"', block)
-        found.setdefault(value[1], []).append((ref[1], float(at[1]), float(at[2])))
+        side = re.search(r'\n\t\t\(layer "([FB])\.Cu"\)', block)[1]
+        found.setdefault(value[1], []).append((ref[1], float(at[1]), float(at[2]), side))
     return found
 
 
@@ -109,6 +106,7 @@ def spread(heights):
 
 def picture(board, side, out):
     front = side == "top"
+    facing = "F" if front else "B"
     outline = yaml.safe_load((ROOT / "board.yaml").read_text(encoding="utf-8"))["outline"]
     width, height, (ox, oy) = outline["w"], outline["h"], outline["kicad_origin"]
 
@@ -176,11 +174,8 @@ def picture(board, side, out):
         """Labels for parts anywhere on the board. Each line is level over the board, then slopes to its label."""
         rows = []
         for key, (name, detail) in labels.items():
-            if isinstance(key, tuple):
-                first, (last, x, y) = only(key[0])[0], only(key[-1])
-                ref = f"{first} to {last}"
-            else:
-                ref, x, y = only(key)
+            ref, x, y, on = only(key)
+            assert on == facing, f"{key!r} ({ref}) is on the other side of the board: move its label in LABELS"
             rows.append((*to_page(x, y), name, f"{ref}: {detail}"))
         rows.sort(key=lambda row: row[1])
         edge = SIDE - 10 if left else page.width - SIDE + 10
@@ -191,28 +186,23 @@ def picture(board, side, out):
             draw.line(line, fill=LINE, width=3, joint="curve")
             dot(x, y)
 
-    if front:
-        part_labels(True, FRONT_LEFT)
-        part_labels(False, FRONT_RIGHT)
-    else:
-        for value, (name, detail) in BACK_LABELS.items():
-            ref, x, y = only(value)
-            side_label(*to_page(x, y), name, f"{ref}: {detail}")
+    for left, labels in zip((True, False), LABELS[facing]):
+        part_labels(left, labels)
 
     for value, (name, detail) in BOTTOM_LABELS.items():
-        ref, x, _ = only(value)
+        ref, x, _, on = only(value)
         cx = to_page(x, 0)[0]
         col = solid.crop((round(cx) - SIDE, 0, round(cx) - SIDE + 1, cut.height)).point(lambda a: 255 if a > 128 else 0)
         edge, end = TOP + col.getbbox()[3], page.height - BOTTOM + LEADER
         draw.line((cx, edge, cx, end), fill=LINE, width=3)
         dot(cx, edge)
         draw.text((cx, end + 6), name, font=big, fill=INK, anchor="ma")
-        if front and value == "TYPE-C-31-M-12":
-            detail = "on the back"
+        if on != facing:
+            detail = "on the back" if front else "on the front"
         draw.text((cx, end + 50), f"{ref}: {detail}", font=small, fill=MUTED, anchor="ma")
 
     # The antenna is the part of the module past the top edge of the board
-    ref, x, _ = only(MODULE)
+    ref, x, _, _ = only(MODULE)
     top_edge = to_page(x, oy - height / 2)[1]
     side_label(page.width - SIDE, (TOP + top_edge) / 2, "ANTENNA", f"{ref}: keep metal away")
 

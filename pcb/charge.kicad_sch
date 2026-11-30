@@ -8292,7 +8292,7 @@
 		)
 		(uuid "c4f83f76-89c3-588a-bcb3-bbb73b3d9368")
 	)
-	(text "connector on the board. There is no reverse-battery protection: check the plug with a meter. Micro-"
+	(text "connector on the board. There is no reverse-battery protection: check the plug with a meter. The"
 		(exclude_from_sim no)
 		(at 17.24 117.62 0)
 		(effects
@@ -8303,7 +8303,7 @@
 		)
 		(uuid "a8ec9840-508a-5632-a9aa-820d14d276b9")
 	)
-	(text "Lock Plus is rated 1.5 A per contact. F1 carries 1.5 A continuously and opens within 5 s at 4 A."
+	(text "3-pin DF57H is rated 2 A per contact with 28 AWG wire. F1 carries 1.5 A continuously and opens within"
 		(exclude_from_sim no)
 		(at 17.24 120.02 0)
 		(effects
@@ -8314,7 +8314,7 @@
 		)
 		(uuid "e76b1cb1-5438-5e7f-af84-42e06181a948")
 	)
-	(text "Sense: 2.1 V at 4.2 V."
+	(text "5 s at 4 A. Sense: 2.1 V at 4.2 V."
 		(exclude_from_sim no)
 		(at 17.24 122.42 0)
 		(effects
@@ -8363,7 +8363,7 @@
 				)
 			)
 		)
-		(property "Footprint" "nerf_board:Molex_Micro-Lock_Plus_505567-0371_1x03-1MP_P1.25mm_Horizontal"
+		(property "Footprint" "nerf_board:Hirose_DF57H-3P-1.2V_1x03-1MP_P1.20mm_Vertical"
 			(at 22.86 142.24 0)
 			(hide yes)
 			(effects
@@ -8390,7 +8390,7 @@
 				)
 			)
 		)
-		(property "MPN" "Molex 505567-0371"
+		(property "MPN" "Hirose DF57H-3P-1.2V(21)"
 			(at 22.86 142.24 0)
 			(hide yes)
 			(effects
@@ -8399,7 +8399,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C3015240"
+		(property "LCSC" "C718966"
 			(at 22.86 142.24 0)
 			(hide yes)
 			(effects

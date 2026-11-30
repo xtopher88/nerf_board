@@ -54,24 +54,27 @@ def show(title, items, limit):
         print(f"   [{v['type']}] " + "  <->  ".join(where(i) for i in v["items"]))
 
 
-def maze(d, tries, iters, first_seed):
+def maze(d, tries, iters, first_seed, in2):
     """Several runs with different seeds and via costs. Returns them, fewest nets left first, then the least track and vias
-    (a via counts as 3 mm). uv supplies numba and numpy in its own environment, so the engine's is not changed."""
+    (a via counts as 3 mm, and signals on In2, the 3.3 V plane, count three times). uv supplies numba and numpy in its own environment, so the engine's is not changed."""
     uv = shutil.which("uv")
     if not uv:
         raise SystemExit("needs uv on the PATH (it supplies numba)")
     env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "NUMBA_NUM_THREADS": "1"}
 
+    wide = json.loads((d / "items.json").read_text())["wide"]
+
     def run(k):
         r = subprocess.run([uv, "run", "--no-project", "--python", "3.12", "--with", "numba", "--with", "numpy", "python", "-B",
                             str(ROOT / "tools" / "maze.py"), str(d), "--seed", str(k), "--via", str(VIA_COSTS[k % len(VIA_COSTS)]),
-                            "--iters", str(iters), "--out", f"maze_{k}.json"], capture_output=True, text=True, cwd=d, env=env)
+                            "--iters", str(iters), "--in2", str(in2), "--out", f"maze_{k}.json"], capture_output=True, text=True, cwd=d, env=env)
         (d / f"maze_{k}.log").write_text(r.stdout + r.stderr, encoding="utf-8")
         out = d / f"maze_{k}.json"
         if not out.exists():
             return (99, 0.0, k)
         m = json.loads(out.read_text())
-        return (len(m["left"]), sum(math.dist(t["a"], t["b"]) for t in m["tracks"]) + 3 * len(m["vias"]), k)
+        on_in2 = sum(math.dist(t["a"], t["b"]) for t in m["tracks"] if t["layer"] == 2 and wide.get(t["net"]) != 2)
+        return (len(m["left"]), sum(math.dist(t["a"], t["b"]) for t in m["tracks"]) + 3 * len(m["vias"]) + 2 * on_in2, k)
     res = [run(first_seed)]                         # alone, so numba compiles once
     if res[0][0] == 99:
         raise SystemExit(f"the first try failed: see {d / f'maze_{first_seed}.log'}")
@@ -115,6 +118,7 @@ def main():
     ap.add_argument("--tries", type=int, default=24)
     ap.add_argument("--iters", type=int, default=150)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--in2", type=float, default=8.0, help="cost of a signal on In2, the 3.3 V plane. 99 or more: never")
     ap.add_argument("--tag", default="test")
     ap.add_argument("--finish-only", action="store_true", help="use the maze.json already in the folder")
     a = ap.parse_args()
@@ -130,7 +134,7 @@ def main():
         (d / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
         if kicad.python(SCRIPT, "dump", d):
             raise SystemExit("could not read the board")
-        choose(d, maze(d, a.tries, a.iters, a.seed))
+        choose(d, maze(d, a.tries, a.iters, a.seed, a.in2))
     errors, warnings, opens = add_copper(d)
     show("DRC errors", errors, 25)
     print("DRC warnings:", dict(Counter(v["type"] for v in warnings)))

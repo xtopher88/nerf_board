@@ -15,10 +15,10 @@ The board only senses the trigger and other switches. It does not drive flywheel
 | **Switches** | Trigger and mode, each with its own connector |
 | **Motion** | 3-axis accelerometer and 3-axis gyroscope |
 | **Power** | 1S LiPo battery, USB-C charging, and trigger power-on |
-| **Size** | **20 x 30 mm**, or 20 x 36 mm with the antenna. About 9 mm thick with parts. 4 layers, no mounting holes. Connectors are on the back |
+| **Size** | **20 x 30 mm**, or 20 x 36 mm with the antenna. About 6.5 mm thick with parts. 4 layers, no mounting holes. USB-C is on the front and the other connectors are on the back |
 
 > [!WARNING]
-> **This is revision B, a smaller design that has not been built, tested or reviewed by a person.** The schematic is
+> **This is revision B, a smaller design that has not been built or tested, or had a full design review.** The schematic is
 > complete and the board is routed, but it is **not ready to order** and has no order files. See [docs/STATUS.md](docs/STATUS.md).
 > Revision A (30 x 46 mm) is on the `order-files-rev-a` branch, and [docs/rev-b.md](docs/rev-b.md) lists what changed.
 > **There is no firmware in this repository yet.** Figures below come from datasheets and calculations, not measurements.
@@ -29,20 +29,20 @@ The board only senses the trigger and other switches. It does not drive flywheel
 
 <p align="center">
   <img src="docs/images/board-front.png" width="760"
-       alt="Front of the board. The processor module fills most of it, with its antenna past the top edge. Below the module, on the left: thermistor and battery fuse, with minus and plus marks beside the left edge. In the middle: the charger. On the right: status LED. Bottom edge, left to right: RESET button, USB-C (on the back), BOOT button.">
+       alt="Front of the board. The processor module fills most of it, with its antenna past the top edge. Below the module: USB-C in the middle of the bottom edge, and the status LED at the bottom right. The RESET (left) and BOOT (right) buttons are on the back, and their tips show past the bottom edge.">
 </p>
 
-*Computer render of the front, with the processor module, charger and the two buttons.*
+*Computer render of the front, with the processor module and USB-C.*
 
 ### Back and connectors
 
 <p align="center">
   <img src="docs/images/board-connectors.png" width="760"
-       alt="Back of the board, with the connectors, and the antenna at the top. Left edge, top to bottom: mode, trigger. Right edge, top to bottom: speaker, LED, battery. Bottom edge, left to right: BOOT button, USB-C, RESET button.">
+       alt="Back of the board, with the antenna at the top. Left edge, top to bottom: LED, trigger. Right edge, top to bottom: speaker, mode, battery, with + BAT printed below the battery connector, a minus sign to its left, and the thermistor further down. The charger and the battery fuse are between the two edges. Bottom edge, left to right: BOOT button, USB-C (on the front), RESET button.">
 </p>
 
-*Computer render of the back, where all the connectors are. Left and right are swapped compared with the front. The plain grey
-LED connector is a simplified model.*
+*Computer render of the back, with every connector except USB-C. Left and right are swapped compared with the front. The bright
+blue of the battery connector comes from its 3D model, and the real part may be a different colour.*
 
 | Connector | Ref. | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Connects to |
 |---|---|---|---|---|---|---|
@@ -55,13 +55,19 @@ LED connector is a simplified model.*
 
 - **Finding pin 1:** with the board as pictured above (back view), pin 1 is at the antenna end of each left-edge connector and at
   the USB end of each right-edge connector.
-- **Plugs:** Molex Micro-Lock Plus, 1.25 mm pitch, listed at 1.5 A per contact. **The speaker, trigger and mode plugs are identical.** The
-  board has no room for their names, so use the picture above and label your cables. The battery has 3 pins and the LEDs have 4.
+- **Plugs:** Hirose DF57H, 1.2 mm pitch. They go on from above and lie flat, with the cable leaving over the board's edge. To remove
+  one, lever it out from its inner side, as Hirose's instructions show. **Use DF57H sockets.** The older DF57 ones also fit, but
+  have no guide keys.
+- **Wire:** use 28 AWG for the battery. With it, Hirose rates the 3-pin battery connector at 2 A per contact. **Thinner wire lowers
+  the rating.**
+- **The speaker, trigger and mode plugs are identical.** The board has no room for their names, so use the picture above and label
+  your cables. The battery has 3 pins and the LEDs have 4.
 
 > [!CAUTION]
 > **Check the battery plug's polarity with a meter before connecting it.** The board has **no reverse-battery protection**, so a
-> reversed battery can damage it. The **+** and **-** on the front, above the battery connector, show how the board is
-> wired, not how your plug is wired. **No battery plug has been checked against this board.**
+> reversed battery can damage it. On the back, the **+** below the battery connector and the **-** beside it, level with
+> pin 3, show how the board is wired, not how your plug is wired. The small triangle near the **-** is only the charger's pin 1
+> mark. **No battery plug has been checked against this board.**
 
 ## How the board works
 
@@ -101,8 +107,8 @@ Battery ---> F1 (fuse)                                             +---> 5 V boo
 
 A TLV75733P provides the 3.3 V supply. It is rated for up to 1 A, but its actual limit depends on battery voltage and heat.
 
-**Choosing a battery:** use a protected pack that can supply 1.5 A continuously. That is also the listed limit of the battery
-connector, so the firmware must limit the total current used by the sound and LEDs. The pack must not be able to
+**Choosing a battery:** use a protected pack that can supply 1.5 A continuously. That is also the most the fuse should carry
+continuously, so the firmware must limit the total current used by the sound and LEDs. The pack must not be able to
 deliver more than 35 A into a short, the most F1 can safely break.
 
 **Fuse:** F1 is a 2 A, very fast, one-time fuse. At 25 C it must open within 5 seconds at 4 A, but **it may not open for
@@ -163,7 +169,7 @@ The output is for **APA102** LEDs and compatible types, which use separate clock
   current.** The firmware must control the brightness.
 
 Each LED uses about 60 mA at full white. **Start with a limit of 0.4 A for all the LEDs together,** which is 10 LEDs at about
-two-thirds of full white. This leaves about 0.9 A of the battery connector's limit for everything else. On USB without a battery, use
+two-thirds of full white. This leaves about 0.9 A of the 1.5 A limit for everything else. On USB without a battery, use
 less: the charger takes at most 500 mA from USB, for the whole board.
 
 ### Switch inputs

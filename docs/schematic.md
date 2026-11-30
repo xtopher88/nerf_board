@@ -34,7 +34,7 @@ $env:KICAD_BOARD = "C:\Projects\AI_Design\nerf_board"
 These commands do not change the board layout. `build` regenerates the schematic **and replaces the board layout**, so never run
 `build` or `all` on this project. To change the layout, see [floor-plan.md](floor-plan.md), "Making the layout again".
 
-## State on 2026-11-29 (revision B)
+## State on 2026-11-30 (revision B)
 
 86 parts, all drawn. ERC has no violations, and all 278 pins match `design.py`. Every part that gets fitted has a JLC part
 number. See [STATUS.md](STATUS.md). The latch values and the reasons for them are in [rev-a/STATUS.md](rev-a/STATUS.md), and
@@ -78,7 +78,10 @@ Chosen for the placement on 2026-11-28, using Espressif's ESP32-S3 datasheet v2.
 ## Symbols
 
 - **TPS61023:** added to the shared library as `parts:TPS61023DRL`, and checked against TI's pin table (SLVSF14B, section 5).
-- **SN74LVC2T45:** uses KiCad's own symbol. Its pin numbers match TI's table.
+- **SN74LVC2T45:** uses KiCad's own symbol. Its pin numbers match TI's table. Its two channels are the same. Data uses pins 2
+  and 7, and clock uses pins 3 and 6, so that the lines do not cross on the board. The module and connector pins are unchanged.
+- **Module footprint:** `parts:Espressif_ESP32-S3-WROOM-1_NoVias` is KiCad's footprint without the 12 vias in its centre pad, so that
+  parts fit behind it. The router adds its own ground vias there. The pads have not been compared with Espressif's drawing.
 - **BMI270:** `parts:BMI270` in the shared library, copied from KiCad's BMI160 symbol. All 14 pin numbers and names match Bosch's Table 22
   (BST-BMI270-DS000-08). Four pin types were corrected. It is for I2C use only: SDO is an input, because it selects the address.
   Its footprint is `parts:Bosch_BMI270_LGA-14_3x2.5mm_P0.5mm`. KiCad's Bosch footprint has pads 0.2 mm longer than Bosch recommends, so

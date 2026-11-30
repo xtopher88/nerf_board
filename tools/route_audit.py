@@ -3,7 +3,7 @@
     & "C:\\Program Files\\KiCad\\10.0\\bin\\python.exe" -B tools\\route_audit.py <routed.kicad_pcb> [<board to compare with>]
 
 Checks that the parts, pads and nets match the other board (pcb/ by default), In1 and the 3.3 V plane, the USB lines,
-signals that use In2, vias in pads, through-holes against the pads on the other side (the engine does not check fixed
+signals that use In2, copper under USB-C's metal shell, vias in pads, through-holes against the pads on the other side (the engine does not check fixed
 parts for this), and the battery marks against the battery connector's pads. tools/power_check.py checks the supply copper.
 """
 import math
@@ -79,8 +79,54 @@ for v in vias:
     for f in b.GetFootprints():
         for q in f.Pads():
             if q.GetAttribute() == pcbnew.PAD_ATTRIB_SMD and gap((*p, *p), box(q)) < r:
-                inpad.append((f.GetReference(), q.GetNumber(), v.GetNetname()))
-check("no via holes in surface pads", not inpad, inpad or "")
+                inpad.append((f.GetReference(), q.GetNumber(), v.GetNetname(), f.GetValue().startswith("WROOM") and q.GetNumber() == "41"))
+epad = [q for q in inpad if q[3]]
+check("no via holes in surface pads, except the module's centre pad", len(epad) == len(inpad), [q for q in inpad if not q[3]] or "")
+mod = next(f for f in b.GetFootprints() if f.GetValue().startswith("WROOM"))
+ep = next(box(q) for q in mod.Pads() if q.GetNumber() == "41" and T(q.GetSize().x) > 1)
+close = sum(0 < gap((T(v.GetPosition().x), T(v.GetPosition().y)) * 2, ep) < 1.5 for v in vias if v.GetNetname() == "GND")
+print("       ground vias within 1.5 mm outside the module's centre pad:", close)
+check("the module's centre pad has at least 4 ground vias", len(epad) >= 4 and all(q[2] == "GND" for q in epad), len(epad))
+
+# USB-C's grounded shell may touch the solder mask, so only ground copper may be under it, on its side
+usb = next(f for f in b.GetFootprints() if f.GetValue().startswith("TYPE-C"))
+fab, cu = (pcbnew.B_Fab, BK) if usb.IsFlipped() else (pcbnew.F_Fab, F)
+r = [box(g) for g in usb.GraphicalItems() if g.GetLayer() == fab and g.GetClass() != "PCB_TEXT"]
+x0, y0, x1, y1 = min(q[0] for q in r), min(q[1] for q in r), max(q[2] for q in r), max(q[3] for q in r)
+row = [box(q) for q in usb.Pads() if q.GetAttribute() == pcbnew.PAD_ATTRIB_SMD]
+r0, r1 = min(q[1] for q in row), max(q[3] for q in row)
+y0, y1 = (r1 + 1.0, y1) if r0 < (y0 + y1) / 2 else (y0, r0 - 1.0)         # tracks may pass just behind the row of pins
+shell = (x0, y0, x1, y1)
+under = [(t.GetNetname(), t.GetClass(), round(T(t.GetPosition().x), 1), round(T(t.GetPosition().y), 1)) for t in b.GetTracks()
+         if t.GetNetname() != "GND" and (t.GetClass() == "PCB_VIA" or t.GetLayer() == cu) and gap(box(t), shell) <= 0]
+poly = pcbnew.SHAPE_POLY_SET()
+poly.NewOutline()
+for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+    poly.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
+for z in b.Zones():
+    if z.IsOnLayer(cu) and not z.GetIsRuleArea() and z.GetNetname() != "GND":
+        q = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(cu))
+        q.BooleanIntersection(poly)
+        if q.OutlineCount() and q.Area() > 0:
+            under.append((z.GetNetname(), "pour", round(q.Area() / 1e12, 2)))
+check("only ground copper under USB-C's shell", not under, under or f"{x1 - x0:.1f} x {y1 - y0:.1f} mm")
+
+# Hirose's plugs are levered out from the contact side. Parts over 0.65 mm high there get in the way
+LOW = ("R_0402", "C_0402", "D_SOD-882", "SOT-563", "SOT-666", "R_0603", "Fuse_0603", "TestPoint")
+near = []
+for f in b.GetFootprints():
+    if "DF57" in f.GetFPIDAsString():
+        pins = [box(q) for q in f.Pads() if q.GetNumber() != "MP"]
+        side = 1 if T(f.GetPosition().x) < (T(b.GetBoardEdgesBoundingBox().GetLeft()) + T(b.GetBoardEdgesBoundingBox().GetRight())) / 2 else -1
+        xs = sorted((T(f.GetPosition().x) + side * 2.575, T(f.GetPosition().x) + side * 3.6))       # the plug's overhang, then 1 mm
+        zone = (xs[0], min(q[1] for q in pins) - 0.3, xs[1], max(q[3] for q in pins) + 0.3)
+        for g in b.GetFootprints():
+            if g is not f and g.IsFlipped() == f.IsFlipped() and not any(k in g.GetFPIDAsString() for k in LOW):
+                r = [box(i) for i in g.GraphicalItems() if i.GetLayer() in (pcbnew.F_Fab, pcbnew.B_Fab) and i.GetClass() != "PCB_TEXT"]
+                body = (min(q[0] for q in r), min(q[1] for q in r), max(q[2] for q in r), max(q[3] for q in r))
+                if gap(body, zone) <= 0:
+                    near.append((f.GetValue(), g.GetReference(), g.GetValue()))
+check("no tall part within 1 mm of where a plug is levered out", not near, near or "")
 
 bat = next(f for f in b.GetFootprints() if f.GetValue() == "BATTERY")
 line = {p.GetNetname(): p.GetPosition() for p in bat.Pads() if p.GetNumber() in ("1", "3")}

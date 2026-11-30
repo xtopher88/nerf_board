@@ -336,14 +336,14 @@ def boost(c):
 
 def led_out(c):
     """The level shifter between its two supplies, then a series resistor and an ESD diode on each line to the connector.
-    The data line runs below the clock line, so the clock's diode can hang between them."""
+    Data uses the upper channel, so that the lines do not cross on the board. They cross here instead, at the connector."""
     u = c.ic("U_LS", f="BR")
     for pin, net, d in ((1, "+3V3", "L"), (8, "VLED", "R")):      # supplies and their capacitors
         v = c.w(u.p(pin), mv(u.p(pin), "U", 8))
         c.rail(net, v)
         drop(c, c.w(v, mv(v, d, 8)), net, "GND")
     c.pw("+3V3", c.w(u.p(5), mv(u.p(5), "L", 1)), "L")            # DIR high
-    for pin, net, x in ((2, "LED_CLK", 20), (3, "LED_DATA", 9)):  # inputs and their pull-downs
+    for pin, net, x in ((2, "LED_DATA", 20), (3, "LED_CLK", 9)):  # inputs and their pull-downs
         k = c.w(u.p(pin), mv(u.p(pin), "L", x))
         drop(c, k, net, "GND")
         c.lab(net, c.w(k, mv(k, "L", 1)), "L")
@@ -351,7 +351,7 @@ def led_out(c):
     j = c.ic("J_LED", at=mv(u.p(7), "R", 40), anchor=2, face={2: "L"})
     c.rail("VLED", c.w(j.p(1), mv(j.p(1), "L", 1)))
     c.gnd(c.w(j.p(4), mv(j.p(4), "L", 1)))
-    for pin, net, down in ((7, "CLK", 0), (6, "DATA", 8)):
+    for pin, net, down in ((7, "DATA", 0), (6, "CLK", 8)):
         y, out = f"LED_{net}_Y", f"LED_{net}_OUT"
         k = c.w(u.p(pin), mv(u.p(pin), "R", 3))
         t = Trunk(c, c.w(k, mv(k, "D", down)) if down else k).go(2)
@@ -360,11 +360,9 @@ def led_out(c):
         t.go(1).tag(out, anon=True)
         t.go(8)
         t.drop(out, "GND", adv=0)
-        if down:
-            turn = (mv(j.p(3), "L", 4)[0], t.p[1])
-            c.w(t.p, turn, (turn[0], j.p(3)[1]), j.p(3))
-        else:
-            c.w(t.p, j.p(2))
+        to, back = (j.p(2), 2) if down else (j.p(3), 4)
+        x = mv(to, "L", back)[0]
+        c.w(t.p, (x, t.p[1]), (x, to[1]), to)
 
 
 BLOCKS = {"usb": usb, "battery": battery, "charger": charger, "latch": latch, "ldo": ldo, "flags": flags, "mcu": mcu,

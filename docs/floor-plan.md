@@ -1,39 +1,46 @@
 # Floor plan and routing: revision B
 
-**20 x 30 mm, routed on 2026-11-29. The owner has not accepted it yet.** Revision A's floor plan is in
+**20 x 30 mm, routed and chosen by the owner on 2026-11-30.** It replaces the first revision B layout, which had Micro-Lock
+connectors ([what changed](rev-b.md#layout-change-2026-11-30)). Revision A's floor plan is in
 [rev-a/floor-plan.md](rev-a/floor-plan.md). Directions are **as seen from the front**, as in `board.yaml`. From the back, left and right swap.
 
 ## Edges
 
 | Edge | What goes there |
 |---|---|
-| USB end (bottom) | USB-C on the back. RESET (left) and BOOT (right) on the front. The buttons stick out 0.6 mm, and USB-C 0.5 mm |
+| USB end (bottom) | USB-C on the front. RESET (left) and BOOT (right) on the back. The buttons stick out 0.6 mm, and USB-C 0.5 mm |
 | Top | Antenna, 6 mm past the edge. Keep it clear |
-| Left | On the back, antenna end first: speaker, LED, battery |
-| Right | On the back, antenna end first: mode, trigger |
+| Left | On the back, antenna end first: speaker, mode, battery |
+| Right | On the back, antenna end first: LED, trigger |
 
-- **About 9 mm thick with parts:** about 4 mm of connectors on the back, the 1.6 mm board, and the 3.1 mm module on the front. Mated plugs are 4.2 mm high.
+- **About 6.5 mm thick with parts** in the 3D model. USB-C and the module are the only tall parts, and both are on the front. The board is 1.6 mm.
+  Mated DF57H plugs are 1.4 mm high.
+- **Plugs:** Hirose DF57H plugs go on from above and are levered out from the inner side of the connector. No tall part is within 1 mm of
+  that space (`route_audit.py`). The connectors are all above USB-C's legs. Try this with real plugs.
 - **There are no mounting holes.** The prop has to hold the board by its edges without touching parts. Its plugs also need support.
-- **There is no room for connector names.** Only **+** and **-** are printed, on the front edge above the battery connector's pins. The README
-  picture names the connectors. **The speaker, mode and trigger use the same 2-pin plug.**
-- **Keep metal, the battery and wires away from the antenna.** Aim for 15 mm. The boost converter chip is 4.8 mm below the antenna edge and its
-  inductor 5.6 mm. They are on the back, under the module. Check the Bluetooth range.
+- **There is no room for connector names.** Only the battery connector is marked, on the back: **+ BAT** below it, with the + at the
+  pin 1 end, and **-** level with pin 3. The - is close to the charger's pin 1 triangle. The only clear space beside pin 3 is the
+  gap between them. The README picture names the connectors. **The speaker, mode and trigger use the same 2-pin plug.**
+- **Keep metal, the battery and wires away from the antenna.** Aim for 15 mm. On the back, under the module, the middle of the boost
+  converter's inductor is 7.1 mm below the antenna edge, and the nearest connector's is 7.4 mm. Check the Bluetooth range.
 
 ## Where the parts are
 
 | Part or block | Where | Why |
 |---|---|---|
-| Module | Front, top | Its antenna goes past the edge |
-| Charger, fuse, thermistor and status LED | Front, below the module | The charger is near USB-C, and the thermistor is at the battery end |
-| USB ESD and USB resistors | Back, behind USB-C, at **fixed positions** | The D+ link runs between the connector and the ESD chip, and the D- link just behind the connector's pins. The resistors are in the order of the module's pins |
-| Boost converter | Back, top middle | Its capacitors are beside it, and its switching track is under 1 mm long |
-| Amplifier | Back, top left | Near the speaker connector |
-| Level shifter | Back, beside the LED connector | Short 5 V signals. ESD diodes are at the connector |
-| Regulator and motion sensor | Back, middle | |
-| Q1, its capacitor and most of the latch | Back, bottom right | Next to the charger, on the other side |
+| Module and USB-C | Front | The only tall parts. The antenna goes past the top edge |
+| USB ESD and USB resistors | Front, left of USB-C, at **fixed positions** | The USB pair stays on the front with no vias. Its lines have to cross once, so D+ passes between the pads of D-'s resistor |
+| Status LED, Q2, the trigger diode and a few small parts | Front, either side of USB-C | |
+| Battery connector, fuse, charger and Q1 | Back, left to right across the lower middle | The battery current goes almost straight across, with no vias |
+| Boost converter | Back, middle | Its output capacitor is between the chip and the inductor. The LED connector is beside it |
+| Amplifier | Back, top left | Next to the speaker connector |
+| Level shifter | Back, top right | Above the LED connector. ESD diodes are beside it |
+| Motion sensor | Back, top middle | |
+| Regulator | Back, behind USB-C | |
+| Thermistor (TH1) | Back, below the battery connector | Below the module, and away from the charger |
 
-The positions are in `board.yaml`. Everything after "From here on" came from `tools/pack.py`, except that `C_VSYS` was then moved 0.4 mm away from
-the rounded corner. `pack.py` now allows for the corners.
+The positions are in `board.yaml`. Everything after "From here on", and nothing before it, came from `tools/pack.py`. Its settings are in
+`tools/pack_blocks.py`: the blocks that move together, short links, sides, keep-clear areas and fixed vias.
 
 ## Copper
 
@@ -47,8 +54,12 @@ the rounded corner. `pack.py` now allows for the corners.
 - **Sizes:** signal tracks are 0.15 mm wide with 0.15 mm spacing. Vias are 0.45 mm with a 0.2 mm hole. Main power tracks are 0.6 mm with wider pours
   along them, and narrow only to reach small pins. Their vias are 0.6 mm with a 0.3 mm hole. These meet the JLC limits in `board.yaml`. The small
   vias are exactly at its 0.45 mm limit for no extra cost.
-- **USB:** D+ is 22 mm and D- is 15 mm, counting both sides of the resistors. Each has one via, after its resistor. At
-  USB full speed (12 Mbit/s) the difference should not matter. Impedance was not calculated.
+- **USB:** D+ is 15.4 mm and D- is 17.7 mm, counting both sides of the resistors. Both stay on the front, with no vias. The router
+  does this pair first, then locks it. At USB full speed (12 Mbit/s) the difference should not matter. Impedance was not calculated.
+- **USB-C's shell:** on the front, only ground copper is under the 9.0 x 6.0 mm checked area. That leaves out a 1 mm strip behind the
+  pins, where D-'s short link runs. The first layout had power vias under the shell.
+- **Fixed vias:** eight positions are reserved in `pack_blocks.py` (`ESCAPES`), for pins that the USB pair closes in and for the module's centre
+  pad. The one at USB-C pin A4 was not needed, so it is left out. The centre pad ended up with 5 ground vias.
 - **Return paths:** B.Cu signals run over In2, which has cuts for its tracks. This was not simulated.
 - **Ground pads:** high-current ones join the pours solidly. The others need only one spoke (`min_resolved_spokes: 1`), because the
   router also gives each one a track to a via or to grounded copper.
@@ -60,22 +71,30 @@ close it first. In PowerShell, from the copy:
 
 ```powershell
 $py = "C:\Projects\AI_Design\kicad_builder\.venv\Scripts\python.exe"
-& $py -B tools\pack.py --runs 40 --steps 120                # about 20 minutes: finds layouts. Paste build\pack\anchors.yaml into board.yaml
+& $py -B tools\pack.py --runs 120 --steps 80               # finds layouts, saved in build\pack\runs.json
+& $py -B tools\explore.py --apply 0                        # writes the best one into board.yaml
 Push-Location C:\Projects\AI_Design\kicad_builder; & $py -m kicad_builder <path to the copy> build; Pop-Location
-& $py -B tools\route.py --tries 24 --iters 250              # about 3 minutes: routes it, and stops at the first clean result
-& $py -B tools\power_check.py build\route\test\routed.kicad_pcb
-& "C:\Program Files\KiCad\10.0\bin\python.exe" -B tools\route_audit.py build\route\test\routed.kicad_pcb
+& $py -B tools\explore.py --top 60 --keep 12 --tries 6 --iters 200 --in2 5   # routes many layouts and ranks them
+& $py -B tools\explore.py --apply <N>                      # the layout you choose. Then run the build line again
+& $py -B tools\route.py --tag final --tries 40             # routes it, and stops at the first clean result
+& $py -B tools\power_check.py build\route\final\routed.kicad_pcb
+& "C:\Program Files\KiCad\10.0\bin\python.exe" -B tools\route_audit.py build\route\final\routed.kicad_pcb
 ```
 
-- **`pack.py` scores layouts mainly on wiring length. A shorter layout is not always easier to route.** Route several: every
-  run's positions are in `build/pack/runs.json`. Here, the fourth-best layout was the only one of the best 12 that routed completely.
+- After the first `pack.py` run, `tools/search.sh` (Git Bash) can do another search, up to the ranking. It reuses the first run's part sizes, and
+  takes about half an hour. It only runs in a folder under `build/`.
+- `pack.py --polish <N>` makes small improvements to one layout. Add `--loose` after changing a rule. `tools/pack_view.py` draws layouts before they are built.
+- **Placement scores alone do not choose the layout.** Compare how the layouts route, the voltage drops and the pictures.
 - **The router cannot see a 3.3 V plane that has been cut in two.** `route.py` runs DRC on each complete try, best first, and stops at the first
-  clean one. For this board, 9 of the 15 complete tries had 1 or 2 open connections.
-- **Fixing the USB parts in place helped.** 14 of 40 packing runs then fitted, against 3 of 10 before. That run also used a more relaxed antenna rule.
+  clean one. Here, 38 of 40 tries were complete. The best-ranked one had 1 open connection, and the next was clean.
+- `route.py --tag final --finish-only` makes the pours and stitching again from the saved tracks and unrouted board in `build/route/final/`.
+- **Changing only printed text:** build the new `board.yaml` in an empty copy, and check that it reports no text problems. Then copy that text's
+  position into the routed board, and check that nothing else in the file changed. This is how the - mark was moved on 2026-11-30.
+- **Keeping all signals off In2 did not work:** 0 of 48 tries finished, on an earlier version of this layout.
 
 ## For the owner to check
 
-1. Does 20 x 30 mm, plus 6 mm for the antenna and about 9 mm of thickness, fit the prop? How will it be held?
-2. Print it at 1:1. Can you grip every plug, press both buttons with a USB cable plugged in, and tell the connectors apart?
+1. Does 20 x 30 mm, plus 6 mm for the antenna and about 6.5 mm of thickness, fit the prop? How will it be held?
+2. Print it at 1:1. With a USB cable plugged in, can you press both buttons? Can you fit and remove every plug, and tell the connectors apart?
 3. Are the choices in [rev-b.md](rev-b.md#choices-to-confirm) OK?
-4. Review the copper in KiCad, especially the boost converter and charger.
+4. Before ordering, review the copper in KiCad, especially the boost converter and charger.

@@ -174,6 +174,7 @@ class Router:
         self.it = it = json.loads((d / "items.json").read_text())
         self.via_cost, self.rnd = via_cost, random.Random(seed)
         self.planes, self.wide, self.outer = set(it["planes"]), it["wide"], set(it["outer_only"])
+        self.no_via = set(it.get("no_via", ()))
         self.x0, self.y0 = it["edge"][0], it["edge"][1]
         self.nx = int(round((it["edge"][2] - self.x0) / G)) + 1
         self.ny = int(round((it["edge"][3] - self.y0) / G)) + 1
@@ -195,7 +196,7 @@ class Router:
         self.TV = [[disc(HALF[a] + VIA_R[b] + CLR) for b in range(NV)] for a in range(NW)]
         self.VV = [[disc(VIA_R[a] + VIA_R[b] + CLR) for b in range(NV)] for a in range(NV)]
         self.mark, self.buf = np.zeros(self.n, np.uint8), np.empty(self.n, np.int64)
-        self.routes = {}
+        self.routes, self.stuck = {}, {}
 
     # ---- fixed copper ------------------------------------------------------------------------------------------------
     def window(self, x0, y0, x1, y1, m):
@@ -366,7 +367,7 @@ class Router:
                 if joined:
                     tree.update(c)
             todo = [p for p in parts if not p[2]]
-        novia = np.zeros(self.n, np.uint8)                              # too close to this net's own vias: their holes
+        novia = np.full(self.n, 1 if net in self.no_via else 0, np.uint8)                              # too close to this net's own vias: their holes
         while todo:
             goal = np.zeros(4 * self.n, np.uint8)
             main_left = [p for p in todo if p[1]]
@@ -382,9 +383,11 @@ class Router:
                 for p in group:
                     goal[list(p[0])] = 1
             end, prev = search(self.own, self.ownv, self.occ, self.occv, self.hist, self.histv, self.soft, self.softv, nid, want,
-                               vcls, not isplane and net not in self.outer, isplane, novia, np.array(sorted(start), np.int64), goal, pres, self.via_cost,
-                               NARROW, IN2_POWER if want == 2 else IN2_SIGNAL)
+                               vcls, not isplane and net not in self.outer and (cls == 2 or self.in2 < 99), isplane, novia, np.array(sorted(start), np.int64), goal, pres, self.via_cost,
+                               NARROW, IN2_POWER if want == 2 else self.in2)
             if end < 0:
+                cells = group[0][0]                                     # for the message: where the part that is cut off is
+                self.stuck[net] = tuple(round(float(v), 1) for v in self.xy(next(iter(cells))))
                 return False
             path = [int(end)]
             while prev[path[-1]] >= 0:
@@ -437,9 +440,67 @@ class Router:
             badv += [int(c) for c in idx[self.occv[k].ravel()[idx] > 1]]
         return bad, badv
 
+    def lock(self, nets):
+        """Route these nets by themselves and make them fixed copper. Two lines that weave round the same pins can settle in an
+        order that has to cross, and the passes in run() never undo that. Alone, with a few different orders, they find the right one."""
+        best = None
+        for _ in range(12 if nets else 0):
+            for n in nets:
+                if n in self.routes:
+                    self.stamp(n, -1)
+                    del self.routes[n]
+            self.hist[:], self.histv[:] = 0, 0
+            pres, bad = 0.3, nets
+            for _ in range(60):
+                self.rnd.shuffle(bad)
+                if not all([self.route(n, pres) for n in bad]):
+                    break
+                bad = [n for n in nets if any(self.conflicts(n))]
+                if not bad:
+                    length = sum(len(path) for n in nets for path, *_ in self.routes[n]["paths"])
+                    if best is None or length < best[0]:
+                        best = (length, {n: self.routes[n] for n in nets})
+                    break
+                for n in bad:
+                    for la, c in self.conflicts(n)[0]:
+                        self.hist[la].ravel()[c] += 0.4
+                pres = min(pres * 1.2, 60.0)
+        for n in nets:
+            if n in self.routes:
+                self.stamp(n, -1)
+                del self.routes[n]
+        self.hist[:], self.histv[:] = 0, 0
+        self.locked = set()
+        if best is None:
+            if nets:
+                print("could not route these first, so they are not locked:", nets)
+            return
+        for n, r in best[1].items():
+            self.routes[n] = r
+            self.stamp(n, 1)
+        self.left, self.locked = [], set(nets)
+        self.straighten()
+        for n in nets:
+            for w in range(NW):                                         # nothing else may come near
+                for la in range(NL):
+                    self.block(self.own[w, la], self.occ[w, la], n)
+            for v in range(NV):
+                self.block(self.ownv[v], self.occv[v], n)
+        print("routed first and locked:", nets, best[0], "cells")
+
+    def block(self, own, occ, net):
+        nid = self.ids[net]
+        for arr, idx in self.routes[net]["stamp"]:
+            if np.shares_memory(arr, occ):
+                cells = own.ravel()
+                old = cells[idx]
+                cells[idx] = np.where((old == 0) | (old == nid), nid, -1)
+
     def run(self, iters):
         self.parts = self.components()
         nets = sorted(self.parts)
+        self.lock([n for n in nets if n in self.no_via])
+        nets = [n for n in nets if n not in self.locked]
         print(f"grid {self.nx} x {self.ny}, {len(nets)} nets, {sum(len(p) - (n not in self.planes) for n, p in self.parts.items())} connections")
         blocked, pres, t0 = set(), 0.3, time.time()
         todo, bad = list(nets), {}
@@ -449,7 +510,7 @@ class Router:
                 if not self.route(net, pres):
                     blocked.add(net)
             if k == 0 and blocked:
-                print("NO PATH even without the other nets:", sorted(blocked))
+                print("NO PATH even without the other nets (layer, x, y of one pad):", {n: self.stuck.get(n) for n in sorted(blocked)})
                 nets = [n for n in nets if n not in blocked]
             bad = {}
             for net in nets:
@@ -468,7 +529,7 @@ class Router:
                 break
             todo = sorted(bad) if k % 8 else list(nets)               # now and then move everything
             pres = min(pres * 1.2, 60.0)
-        self.left = sorted(set(bad) | blocked)
+        self.left, self.cells = sorted(set(bad) | blocked), sum(bad.values()) + 100 * len(blocked)
         print("still in conflict:", bad or "none", "| no path:", sorted(blocked) or "none")
         if bad:
             spots = {}
@@ -567,17 +628,19 @@ def main():
     ap.add_argument("--via", type=float, default=10)
     ap.add_argument("--iters", type=int, default=150)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--in2", type=float, default=IN2_SIGNAL, help="cost of a signal on In2. 99 or more: never")
     ap.add_argument("--out", default="maze.json")
     a = ap.parse_args()
     d = Path(a.dir)
     r = Router(d, a.via, a.seed)
+    r.in2 = a.in2
     ok = r.run(a.iters)
     if ok:
         r.straighten()
         clash = [n for n in r.routes if any(r.conflicts(n))]
         assert not clash, clash
     res = r.result()
-    res["complete"] = ok
+    res["complete"], res["cells"] = ok, r.cells
     (d / a.out).write_text(json.dumps(res))
     length = sum(math.dist(t["a"], t["b"]) for t in res["tracks"])
     print(f"RESULT {'complete' if ok else 'INCOMPLETE ' + str(res['left'])}: {length:.0f} mm, {len(res['vias'])} vias")

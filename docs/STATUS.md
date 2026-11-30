@@ -1,18 +1,20 @@
 # Status and where to pick up
 
-Updated 2026-11-29. This page covers **revision B, the small board**, on the branch `minimal_v2`. Start here, then read
+Updated 2026-11-30. This page covers **revision B, the small board**, on the branch `minimal_v2`. Start here, then read
 [rev-b.md](rev-b.md) for the decisions and numbers, and [TODO.md](TODO.md) for what is left.
 
 **Revision A** (30 x 46 mm) is on the branch `order-files-rev-a`, with its order files. Its notes are in [rev-a/](rev-a/).
 
 ## In short
 
-- **20 x 30 mm, 4 layers, fully routed.** 86 parts, 57 of them on the back. **The owner has not reviewed it.**
+- **20 x 30 mm, 4 layers, about 6.5 mm thick, fully routed.** 86 parts, 69 of them on the back.
+- **The owner chose this layout on 2026-11-30:** Hirose DF57H connectors, USB-C on the front, and a cleaner layout
+  ([what changed](rev-b.md#layout-change-2026-11-30)). The first revision B layout is in commit `ac84d10`.
 - **Not ready to order.** `checks.release` is off and there are no JLC order files. Revision A's files were removed from this branch,
   because they would build the wrong board.
 - **Existing signals kept their module pins.** `LED_CLK` (GPIO7) and `LED_DATA` (GPIO15) use pins freed by revision A's LED outputs.
 - **For the owner to confirm:** the choices in [rev-b.md](rev-b.md#choices-to-confirm), especially the 3-pin battery
-  connector, the new buttons and the thermistor that measures the board instead of the cell.
+  connector, the new buttons (now on the back), the module's fewer ground vias, and the thermistor that measures the board instead of the cell.
 
 ## Results
 
@@ -20,13 +22,15 @@ Updated 2026-11-29. This page covers **revision B, the small board**, on the bra
 |---|---|
 | ERC, and the schematic against the board | 0 violations, 0 differences |
 | KiCad's netlist against `design.py` | All 278 pins match |
-| DRC | **0 errors, 0 open connections.** 22 silkscreen warnings: 14 where it is clipped at the board edge, and 8 where it overlaps |
+| DRC | **0 errors, 0 open connections.** 16 silkscreen warnings: 15 near the board edge, and 1 over bare copper |
 | Project checks, with release off | 17 passed, 15 skipped, none failed. Skipped: 3 need JLC order files, 2 are release-only, 6 have no limit set, 1 needs an approved placement, and 3 do not apply |
 | `tools/route_audit.py` | Everything passes. In1 has no tracks, and the ground and 3.3 V planes are each one piece |
-| `tools/power_check.py` | At most 18 mV lost on any single path ([rev-b.md](rev-b.md#supply-copper)) |
-| Power latch simulations | No run with revision B's values failed, and the margins are wider than revision A's |
+| `tools/power_check.py` | At most 14.5 mV lost on any single path ([rev-b.md](rev-b.md#supply-copper)) |
+| Power latch simulations | Run on 2026-11-29, and not again for this layout, because the latch parts have not changed. No run with revision B's values failed, and the margins are wider than revision A's |
 
-`build/route/small30/` holds the routed board and the files it was made from. It is not in git.
+`build/route/final/` holds the routed board and the files it was made from. `build/accepted_check/` is a clean, unrouted build of the final
+design. Its parts, nets and printed text match the routed board, and the project checks use its placement report. The trial is in `build/df57_clean/`.
+None of these are in git.
 
 ## Rules to keep
 
@@ -42,8 +46,9 @@ Updated 2026-11-29. This page covers **revision B, the small board**, on the bra
 
 None of these are committed:
 
-- **Shared parts library** (`C:\Projects\KiCad\parts`): the 4-way Micro-Lock Plus footprint (505567-0471), a simplified 3D model of it, the TPS61023
-  symbol, and their records. `parts.yaml` already had uncommitted servo_driver changes.
-- **Datasheets** (`C:\Projects\AI_Design\datasheets`): TPS61023, SN74LVC2T45, Omron B3U, Littelfuse 467, BAT54CWT1G, PESD5V0S1BL,
+- **Shared parts library** (`C:\Projects\KiCad\parts`): the DF57H footprints and 3D models, the module footprint without vias, the 4-way
+  Micro-Lock Plus footprint (505567-0471) and its simplified 3D model (no longer used here), the TPS61023 symbol, and their records. Copies of the
+  footprints this board uses are in `pcb/nerf_board.pretty`, but the 3D models are not. Hirose's model licence is not recorded. `parts.yaml` already had uncommitted servo_driver changes.
+- **Datasheets** (`C:\Projects\AI_Design\datasheets`): Hirose DF57, TPS61023, SN74LVC2T45, Omron B3U, Littelfuse 467, BAT54CWT1G, PESD5V0S1BL,
   USBLC6-2P6, 2N7002W and the inductor's. Not all of them have been read fully.
 - **kicad_builder:** new entries in `docs/lessons.md`, which already had uncommitted changes. The engine's code has not changed.
