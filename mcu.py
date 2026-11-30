@@ -1,6 +1,6 @@
 """Blaster FX board: ESP32-S3-WROOM-1-N16R8. What each module signal needs, and which pins are restricted.
 
-The GPIO matrix takes I2S, I2C, RMT (LED data) and plain GPIO to any free pin, so most signals can move. Limits from
+The GPIO matrix takes I2S, I2C, SPI (LED clock and data) and plain GPIO to any free pin, so most signals can move. Limits from
 Espressif's ESP32-S3 Series Datasheet v2.2:
 - 2.3.4 and 2.3.5: GPIO0, 3, 45 and 46 are strapping pins. GPIO35 to 37 are used by this module's 8-line PSRAM. GPIO19
   and 20 are USB, and GPIO43 and 44 are UART0. None of these may be moved onto.
@@ -28,11 +28,10 @@ SIGNALS = {
     "BOOT": _s("lock", why="GPIO0 is the boot strapping pin"),
     "VBAT_SENSE": _s("lock", why="needs an ADC1 input (GPIO1 to 10). To move it, choose another ADC1 pin by hand"),
     "CHG_STAT": _s("in"), "USB_PGOOD": _s("in"), "TRIG_SENSE": _s("in"),
-    "MODE": _s("in"), "AUX1": _s("in"), "AUX2": _s("in"),
-    "IMU_INT": _s("in"), "LED_FAULT": _s("in"),
+    "MODE": _s("in"), "IMU_INT": _s("in"),
     "PWR_HOLD": _s("out"), "LED_EN": _s("out"), "AMP_SD": _s("out"), "STATUS_LED": _s("out"),
     "I2C_SDA": _s("out"), "I2C_SCL": _s("out"),                                    # driven both ways
     "I2S_BCLK": _s("out"), "I2S_LRCLK": _s("out"), "I2S_DOUT": _s("out"),
-    "LED_DATA1": _s("out"), "LED_DATA2": _s("out"), "LED_DATA3": _s("out"),
+    "LED_DATA": _s("out"), "LED_CLK": _s("out"),
 }
 GROUPS = {}

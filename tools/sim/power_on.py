@@ -4,7 +4,8 @@ IN PROGRESS: docs/STATUS.md has the results, the assumptions and what is left. O
 run. The options usb, plug_in, v33="dead" and bulk="470u" have never been run.
 
 The resistors, capacitors, diodes and transistors, and how they connect, come from design.py. The component models are
-built from datasheets (see each function): they are not the makers' SPICE models. selftest() compares them with the
+built from datasheets (see each function): they are not the makers' SPICE models. Revision B uses the SOT-323 versions of
+the diodes and Q2 (onsemi BAT54CWT1G and JSCJ 2N7002W). The models are still those of the SOT-23 parts. selftest() compares them with the
 datasheet points they were built from. Run it before trusting a result.
 
 This file has no command of its own. Run tools/sim/sweep.py, which runs selftest() first.
@@ -27,7 +28,7 @@ sys.path[:0] = [str(ROOT), str(ENGINE)]
 from kicad_builder.board import active                      # noqa: E402
 from tools.sim.ngspice import SimError, engine                        # noqa: E402
 
-NETS = {"VBAT", "CHG_OUT", "PG_N", "LATCH_GATE", "VSYS", "TRIG", "TRIG_SENSE", "USB_WAKE", "USB_PGOOD", "CHG_PGOOD",
+NETS = {"VBAT", "CHG_OUT", "PG_N", "LATCH_GATE", "VSYS", "TRIG", "TRIG_SENSE", "USB_PGOOD", "CHG_PGOOD",
         "PWR_HOLD", "+3V3", "GND"}
 NODE = {"GND": "0", "+3V3": "v33"}
 
@@ -124,7 +125,7 @@ class Case:
     """One set of conditions."""
     vbat: float = 4.2
     r_src: float = 0.15             # cell, its protection, connector and 100 mm of wire. Assumed: no pack is chosen
-    r_fuse: float = 0.023           # F1, Littelfuse 046602.5: nominal cold resistance (466 series datasheet, 10/10/16)
+    r_fuse: float = 0.028           # F1, Littelfuse 0467002: nominal cold resistance (467 series datasheet)
     l_src: float = 0.3e-6           # assumed: battery lead inductance
     r_bat_out: float = R_BAT_OUT_TYP
     q1: str = "typ"                 # Q1 threshold: min, typ or max
@@ -160,8 +161,6 @@ def circuit(c: Case, trig="0", hold="0", extra=()):
         k = {i: node(v) for i, v in p.pins.items() if v != "NC"}
         if p.ref[0] == "R":
             out.append(f"R{p.ref} {k['1']} {k['2']} {value(val):.6g}")
-        elif p.ref.startswith("JP"):
-            out.append(f"R{p.ref} {k['1']} {k['2']} 0.01")
         elif p.ref[0] == "C":
             if val.startswith("100uF"):
                 assert k["2"] == "0", p.ref
@@ -176,9 +175,9 @@ def circuit(c: Case, trig="0", hold="0", extra=()):
         elif p.value == "DMP2035U":
             dv = Q1_VTH_SPREAD[c.q1] + Q1_VTH_PER_C * (c.temp - 25)
             out += pfet(p.ref, "q1d", k["1"], k["2"], dv, q1_igss(c.temp, c.igss_worst)) + [f"Vq1 q1d {k['3']} 0"]
-        elif p.value == "2N7002":
+        elif p.value == "2N7002W":
             out += nfet(p.ref, k["3"], k["1"], k["2"], c.n2_vth)
-        elif p.value == "BAT54C":
+        elif p.value == "BAT54CW":
             for a in ("1", "2"):
                 out += [f"D{p.ref}{a} {k[a]} {k['3']} bat54"]
         elif p.ref[0] in "DJFU":
@@ -186,10 +185,10 @@ def circuit(c: Case, trig="0", hold="0", extra=()):
         else:
             raise AssertionError((p.ref, p.value))
         seen.add(p.tag)
-    need = {"Q_PWR", "Q_HOLD", "D_TRIG", "D_USB", "R_OFF", "R_SOFT", "C_SOFT", "R_TRIG", "R_PGOOD", "JP_USB", "C_VSYS", "C_VSYS3"}
-    assert need <= seen | {"C_VSYS", "C_VSYS3"} and bulk == 3, (need - seen, bulk)
+    need = {"Q_PWR", "Q_HOLD", "D_TRIG", "D_USB", "R_OFF", "R_SOFT", "C_SOFT", "R_TRIG", "R_PGOOD", "C_VSYS"}
+    assert need <= seen, need - seen
 
-    if c.bulk == "design":
+    if c.bulk == "design" and bulk:         # revision B has no 100 uF capacitors. Its ceramics are modelled with no DC-bias loss
         out += x5r_100u("bulk", "vsys", bulk * c.cap)
     i_s, n = schottky(c.temp, c.diode_worst) * c.diode_x, 1.05
     t = c.temp

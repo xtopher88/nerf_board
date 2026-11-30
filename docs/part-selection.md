@@ -1,5 +1,9 @@
 # Part selection: JLCPCB sourcing
 
+> **This was written for revision A.** Revision B, the small board, uses different LED, battery connector, button, fuse and ESD parts
+> and fits the board thermistor: see [rev-b.md](rev-b.md). Sections on those parts do not describe revision B. Links to the floor
+> plan and the to-do list now lead to revision B's. Revision A's are in [rev-a/](rev-a/).
+
 Stock and prices are live JLCPCB API values from 2026-11-28 (USD, smallest quantity break). Check them again before
 ordering: the local catalogue, one day old, showed 160 of the first IMU choice when the live count was 24,978.
 

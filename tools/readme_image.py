@@ -32,33 +32,23 @@ NO_MODEL = ("VQFN-16-1EP_3x3mm_P0.5mm_EP1.6x1.6mm.step", "TQFN-16-1EP_3x3mm_P0.5
 
 # Back. Value on the board: (label, what it is for). The side and height come from the board.
 BACK_LABELS = {
-    "LED1": ("LED1", "addressable LEDs"),
-    "LED2": ("LED2", "addressable LEDs"),
-    "LED3": ("LED3", "addressable LEDs"),
-    "SPEAKER": ("SPEAKER", "sound output"),
-    "THERMISTOR": ("THERMISTOR", "battery temperature"),
-    "BATTERY": ("BATTERY", "1S LiPo, check polarity"),
-    "TRIGGER": ("TRIGGER", "power on and fire"),
     "MODE": ("MODE", "mode switch"),
-    "AUX1": ("AUX1", "extra switch"),
-    "AUX2": ("AUX2", "extra switch"),
+    "TRIGGER": ("TRIGGER", "power on and fire"),
+    "SPEAKER": ("SPEAKER", "sound output"),
+    "LED": ("LED", "APA102: 5 V, CI, DI, ground"),
+    "BATTERY": ("BATTERY", "1S LiPo, check polarity"),
 }
 # Front. The same, but each line runs to the part itself. The side is chosen here, so that lines do not cross other
 # labelled parts. F1 goes by its reference, so changing its rating does not lose its label.
 MODULE = "WROOM-1-N16R8"
 FRONT_LEFT = {
     MODULE: ("PROCESSOR", "ESP32-S3 module"),
-    "USB WAKE": ("USB WAKE", "solder jumper"),
-    "TPS2553DBVR": ("LED SWITCH", "LED power and current limit"),
-    "BQ24074RGTR": ("CHARGER", "battery and USB power"),
-    "F1": ("FUSE", "battery, 2.5 A"),
-    "10k B3950 DNI": ("THERMISTOR", "optional, not fitted"),
+    "10k B3950": ("THERMISTOR", "board temperature"),
+    "F1": ("FUSE", "battery, 2 A"),
 }
 FRONT_RIGHT = {
-    ("TXD0", "RXD0", "GND"): ("TEST PADS", "TXD0, RXD0, GND"),      # one label, with its line to the last pad
+    "BQ24074RGTR": ("CHARGER", "battery and USB power"),
     "red": ("STATUS LED", "set by the firmware"),
-    "TLV75733PDBVR": ("3.3 V", "regulator"),
-    "DMP2035U": ("SOFT POWER", "on/off transistor"),
 }
 BOTTOM_LABELS = {
     "BOOT": ("BOOT", "button"),
@@ -66,7 +56,7 @@ BOTTOM_LABELS = {
     "RESET": ("RESET", "button"),
 }
 
-SCALE = 20                                   # picture pixels per mm
+SCALE = 30                                   # picture pixels per mm
 SIDE, TOP, BOTTOM = 470, 60, 190             # space around the board and module, in pixels
 LEADER = 64
 GAP = 88                                     # least distance between two labels on one side of the front
@@ -94,7 +84,7 @@ def render(folder, name, text, project, quality, side):
     if project.exists():
         shutil.copy(project, folder / f"{name}.kicad_pro")
     png = folder / f"{name}.png"
-    subprocess.run([CLI, "pcb", "render", "--side", side, "-w", "2400", "-h", "2400", "--zoom", "0.8", "--quality", quality,
+    subprocess.run([CLI, "pcb", "render", "--side", side, "-w", "2400", "-h", "2400", "--zoom", "0.62", "--quality", quality,
                     "--background", "transparent", "-o", str(png), str(board)], check=True, stdout=subprocess.DEVNULL)
     return Image.open(png).convert("RGBA")
 

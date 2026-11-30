@@ -1,12 +1,10 @@
-"""Test-route a copy of the board. Never changes pcb/.
+"""Route a copy of an unrouted board with tools/maze.py. Never changes pcb/.
 
-    C:\\Projects\\AI_Design\\kicad_builder\\.venv\\Scripts\\python.exe tools\\route.py [--minutes 8] [--passes 60] [--via 50] [--tag test]
-    ... --maze 24        route with tools/maze.py instead of Freerouting: 24 tries, keeps the best complete one
-    ... --prep-only      stop after the locked copper and run DRC on that copy
+    C:\\Projects\\AI_Design\\kicad_builder\\.venv\\Scripts\\python.exe tools\\route.py [--tries 24] [--iters 150] [--tag test]
 
-Uses pcb/ as last built, the layers and planes in board.yaml `route`, and the links in tools/route_kicad.py. The result is
-build/route/<tag>/routed.kicad_pcb, checked by KiCad's DRC with the board's own rules. It is a test of the placement, not a
-finished layout.
+Uses pcb/ as last built, the layers and planes in board.yaml `route`, and the net widths in tools/route_kicad.py. The
+board must be unrouted: to route again, build a copy of the project folder and run that copy's tools/route.py (docs/floor-plan.md).
+The result is build/route/<tag>/routed.kicad_pcb, checked by KiCad's DRC with the board's own rules.
 """
 import argparse
 import json
@@ -30,14 +28,14 @@ from kicad_builder.routing import trial             # noqa: E402
 
 B = active()
 SCRIPT = ROOT / "tools" / "route_kicad.py"
+VIA_COSTS = (6, 10, 16, 24)
 
 
 def drc(d, name):
     out = d / f"{name}_drc.json"
     out.unlink(missing_ok=True)
     shutil.copy(B.pcb_dir / f"{B.project}.kicad_dru", d / f"{name}.kicad_dru")
-    if name != "board":
-        shutil.copy(d / "board.kicad_pro", d / f"{name}.kicad_pro")
+    shutil.copy(B.pcb_dir / f"{B.project}.kicad_pro", d / f"{name}.kicad_pro")
     kicad.cli("pcb", "drc", "--format", "json", "--severity-all", "-o", out, d / f"{name}.kicad_pcb", quiet=True)
     r = json.loads(out.read_text(encoding="utf-8"))
     # the copy has no library table beside it, so every footprint reports a library issue: not a board fault
@@ -47,7 +45,7 @@ def drc(d, name):
 
 def where(item):
     ox, oy = B.outline["kicad_origin"]
-    return f"{item['description'][:70]} ({item['pos']['x'] - ox:.1f}, {oy - item['pos']['y']:.1f})"
+    return f"{item['description'][:70]} ({item['pos']['x'] - ox:.2f}, {oy - item['pos']['y']:.2f})"
 
 
 def show(title, items, limit):
@@ -56,100 +54,105 @@ def show(title, items, limit):
         print(f"   [{v['type']}] " + "  <->  ".join(where(i) for i in v["items"]))
 
 
-def maze(d, tries):
-    """Several runs of tools/maze.py with different seeds and via costs. Keeps the complete one with the least track and
-    vias (a via counts as 3 mm). uv supplies numba and numpy in its own environment, so the engine's is not changed."""
-    if kicad.python(SCRIPT, "dump", d):
-        raise SystemExit("could not read the prepared board")
+def maze(d, tries, iters, first_seed):
+    """Several runs with different seeds and via costs. Returns them, fewest nets left first, then the least track and vias
+    (a via counts as 3 mm). uv supplies numba and numpy in its own environment, so the engine's is not changed."""
     uv = shutil.which("uv")
     if not uv:
-        raise SystemExit("--maze needs uv on the PATH (it supplies numba)")
+        raise SystemExit("needs uv on the PATH (it supplies numba)")
+    env = {**os.environ, "OPENBLAS_NUM_THREADS": "1", "NUMBA_NUM_THREADS": "1"}
 
     def run(k):
         r = subprocess.run([uv, "run", "--no-project", "--python", "3.12", "--with", "numba", "--with", "numpy", "python", "-B",
-                            str(ROOT / "tools" / "maze.py"), str(d), "--seed", str(k), "--via", str((8, 12, 20, 30)[k % 4]),
-                            "--out", f"maze_{k}.json"], capture_output=True, text=True, cwd=d)
+                            str(ROOT / "tools" / "maze.py"), str(d), "--seed", str(k), "--via", str(VIA_COSTS[k % len(VIA_COSTS)]),
+                            "--iters", str(iters), "--out", f"maze_{k}.json"], capture_output=True, text=True, cwd=d, env=env)
         (d / f"maze_{k}.log").write_text(r.stdout + r.stderr, encoding="utf-8")
         out = d / f"maze_{k}.json"
         if not out.exists():
             return (99, 0.0, k)
         m = json.loads(out.read_text())
-        size = sum(math.dist(t["a"], t["b"]) for t in m["tracks"]) + 3 * len(m["vias"])
-        return (len(m["left"]), size, k)
-    first = run(0)                                  # alone, so numba compiles once
-    with ThreadPoolExecutor(max_workers=8) as ex:
-        res = sorted([first, *ex.map(run, range(1, tries))])
-    print(f"maze: {sum(r[0] == 0 for r in res)} of {tries} tries complete; best: try {res[0][2]}, {res[0][0]} nets left, "
-          f"track plus vias {res[0][1]:.0f}")
+        return (len(m["left"]), sum(math.dist(t["a"], t["b"]) for t in m["tracks"]) + 3 * len(m["vias"]), k)
+    res = [run(first_seed)]                         # alone, so numba compiles once
     if res[0][0] == 99:
-        raise SystemExit(f"every try failed: see {d / 'maze_0.log'}")
-    shutil.copy(d / f"maze_{res[0][2]}.json", d / "maze.json")
+        raise SystemExit(f"the first try failed: see {d / f'maze_{first_seed}.log'}")
+    with ThreadPoolExecutor(max_workers=min(12, (os.cpu_count() or 4) // 2)) as ex:
+        res = sorted([*res, *ex.map(run, range(first_seed + 1, first_seed + tries))])
+    print(f"maze: {sum(r[0] == 0 for r in res)} of {tries} tries complete; nets left in each: {[r[0] for r in res]}")
+    print(f"best: try {res[0][2]}, {res[0][0]} nets left, track plus vias {res[0][1]:.0f}")
+    left = Counter(n for r in res if r[0] < 99 for n in json.loads((d / f"maze_{r[2]}.json").read_text())["left"])
+    print("nets left most often:", left.most_common(12))
+    return res
+
+
+def add_copper(d):
+    if kicad.python(SCRIPT, "finish", d):
+        raise SystemExit("could not add the routed tracks")
+    bad, opens = drc(d, "routed")
+    return [v for v in bad if v["severity"] == "error"], [v for v in bad if v["severity"] == "warning"], opens
+
+
+def choose(d, res):
+    """The router cannot see a 3.3 V plane cut in two. So every complete try gets its pours and a DRC, best first, until
+    one has no errors and nothing open. Otherwise the one with the fewest is kept."""
+    best = None
+    for left, _, k in res:
+        if left and best:
+            break
+        shutil.copy(d / f"maze_{k}.json", d / "maze.json")
+        errors, _, opens = add_copper(d)
+        print(f"try {k}: {left} nets left, {len(errors)} DRC errors, {len(opens)} open")
+        n = len(errors) + len(opens)
+        if best is None or n < best[0]:
+            best = (n, k)
+        if not n or left:
+            break
+    shutil.copy(d / f"maze_{best[1]}.json", d / "maze.json")
+    print("kept: try", best[1])
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--minutes", type=float, default=8)
-    ap.add_argument("--passes", type=int, default=60)
-    ap.add_argument("--via", type=int, default=50)
-    ap.add_argument("--neck-um", type=int, default=500,
-                    help="narrowest track Freerouting may retry with, even with its neck-down off (the log says "
-                         "'Necked retry'). 500 keeps the power nets at their 0.5 mm, or leaves them open")
+    ap.add_argument("--tries", type=int, default=24)
+    ap.add_argument("--iters", type=int, default=150)
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="test")
-    ap.add_argument("--maze", type=int, default=0, metavar="TRIES")
-    ap.add_argument("--prep-only", action="store_true")
+    ap.add_argument("--finish-only", action="store_true", help="use the maze.json already in the folder")
     a = ap.parse_args()
-    a.no_fanout = False                             # as the engine's trial
     if not re.fullmatch(r"[\w-]+", a.tag):
         raise SystemExit("--tag: letters, digits, - and _ only")
     d = B.build / "route" / a.tag
-    shutil.rmtree(d, ignore_errors=True)
-    spec = trial.setup(d)
-    parts = json.loads(B.report.read_text(encoding="utf-8"))["parts"]
-    spec["refs"] = {p["tag"]: ref for ref, p in parts.items()}
-    spec["ground"] = B.ground
-    spec["engine_routing"] = str(ENGINE / "kicad_builder" / "routing")
-    (d / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
-    if kicad.python(SCRIPT, "prep", d):
-        raise SystemExit("prep failed")
-    bad, _ = drc(d, "board")
-    show("DRC before routing, errors", [v for v in bad if v["severity"] == "error"], 12)
-    if a.prep_only:
-        return
-    if a.maze:
-        maze(d, a.maze)
-        if kicad.python(SCRIPT, "finish_maze", d):
-            raise SystemExit("could not add the routed tracks")
-    else:
-        minutes = trial.freeroute(d, a)
-        if not (d / "board.ses").exists():
-            raise SystemExit(f"Freerouting produced no session file after {minutes:.1f} min: see {d / 'stderr.log'}")
-        if kicad.python(SCRIPT, "finish", d):
-            raise SystemExit("session import failed")
-        print(f"Freerouting: {minutes:.1f} min")
-    bad, opens = drc(d, "routed")
-    show("DRC errors", [v for v in bad if v["severity"] == "error"], 15)
-    print("DRC warnings:", dict(Counter(v["type"] for v in bad if v["severity"] == "warning")))
-    show("connections left open", opens, 15)
+    if not a.finish_only:
+        shutil.rmtree(d, ignore_errors=True)
+        spec = trial.setup(d)
+        parts = json.loads(B.report.read_text(encoding="utf-8"))["parts"]
+        spec["refs"] = {p["tag"]: ref for ref, p in parts.items()}
+        spec["ground"] = B.ground
+        (d / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+        if kicad.python(SCRIPT, "dump", d):
+            raise SystemExit("could not read the board")
+        choose(d, maze(d, a.tries, a.iters, a.seed))
+    errors, warnings, opens = add_copper(d)
+    show("DRC errors", errors, 25)
+    print("DRC warnings:", dict(Counter(v["type"] for v in warnings)))
+    show("connections left open", opens, 25)
     r = subprocess.run([str(kicad.PYTHON), str(SCRIPT), "report", str(d)], env=kicad.env(), capture_output=True, text=True)
     line = next((x for x in r.stdout.splitlines() if x.startswith("REPORT ")), None)
     if not line:
         print("no report:", r.stderr[-600:])
     else:
         data = json.loads(line[7:])
-        nets = data["nets"]
-        print("In2 power copper, narrowest point between two parts (mm):")
-        for n, path, w in data["necks"]:
-            print(f"   {n:<5} {path:<28} {w}")
-        (d / "copper.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
-        sig = {n: v for n, v in nets.items() if n not in spec["planes"].values()}
+        nets, planes = data["nets"], set(B.cfg["route"]["planes"].values())
+        sig = {n: v for n, v in nets.items() if n not in planes}
         layers = Counter()
         for v in sig.values():
             layers.update(v["mm"])
-        print("track length, not counting plane nets:", {k: round(x) for k, x in layers.items()},
-              "| vias:", sum(v["vias"] for v in sig.values()), "| plane-net vias:", sum(v["vias"] for n, v in nets.items() if n not in sig))
-        for n in ("VBAT_IN", "VBAT", "CHG_OUT", "VSYS", "VLED", "VBUS", "SPK_P", "SPK_N", "USB_DP", "USB_DM"):
+        print("track length, not counting GND and 3V3:", {k: round(x) for k, x in layers.items()}, "| vias:",
+              sum(v["vias"] for v in sig.values()), "| GND and 3V3 vias:", sum(v["vias"] for n, v in nets.items() if n not in sig))
+        for n in ("VBAT_IN", "VBAT", "CHG_OUT", "VSYS", "VLED", "BST_SW", "VBUS", "SPK_P", "SPK_N", "USB_DP", "USB_DM", "MCU_DP", "MCU_DM"):
             if n in nets:
                 print(f"   {n:<8} {nets[n]}")
+        print("pours (pieces, mm2):", data["fills"])
+        (d / "copper.json").write_text(json.dumps(data, indent=1), encoding="utf-8")
     print("routed copy:", d / "routed.kicad_pcb")
 
 

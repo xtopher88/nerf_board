@@ -1,4 +1,4 @@
-ERC report (2026-11-29T10:29:18, Encoding UTF8)
+ERC report (2026-11-29T17:33:18, Encoding UTF8)
 Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /
@@ -11,7 +11,7 @@ Report includes: Errors, Warnings, Exclusions
 
 ***** Sheet /Switch inputs and audio/
 
-***** Sheet /LED power and outputs/
+***** Sheet /LED 5 V supply and output/
 
  ** ERC messages: 0  Errors 0  Warnings 0
 

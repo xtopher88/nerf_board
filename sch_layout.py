@@ -5,14 +5,14 @@ pins already placed, in units U (2.54 mm). Supply paths run left to right, loads
 to their rail. Every signal that stays inside a block is wired. A label is used only where a signal leaves its block, or
 to name a net that is already complete.
 """
-from kicad_builder.sch_blocks import Trunk, chip, divider, drop
+from kicad_builder.sch_blocks import Trunk, divider, drop
 from kicad_builder.schematic import U, mv
 
-SHEETS = {"charge": ["usb", "charger", "battery", "thermistor", "flags"],
+SHEETS = {"charge": ["usb", "charger", "battery", "flags"],
           "power": ["latch", "ldo", "flags"],
-          "mcu": ["mcu", "buttons", "imu", "led", "uart", "mounting"],
+          "mcu": ["mcu", "buttons", "imu", "led", "uart"],
           "io": ["switches", "audio"],
-          "leds": ["led_power", "led_out"]}
+          "leds": ["boost", "led_out"]}
 
 
 def at(p, dx, dy):
@@ -59,7 +59,7 @@ def usb(c):
 def battery(c):
     """Connector, fuse, VBAT rail, then the sense divider with its filter capacitor."""
     j = c.ic("J_BAT", face={1: "R"})
-    c.gnd(c.w(j.p(2), mv(j.p(2), "R", 2)))
+    c.gnd(c.w(j.p(3), mv(j.p(3), "R", 2)))
     t = Trunk(c, j.p(1)).go(6)
     t.tag("VBAT_IN", anon=True)
     t.go(8).ser("VBAT_IN", "VBAT")
@@ -99,26 +99,17 @@ def charger(c):
     t = Trunk(c, c.w(u.p(10), k, mv(k, "U", 4))).go(4)
     t.drop("CHG_OUT", "GND")
     t.rail("CHG_OUT")
-    t = Trunk(c, u.p(2)).go(18)
+    k = c.w(u.p(1), mv(u.p(1), "R", 25))                          # TH_BOARD, right of the status signals
+    c.anon("TS", mv(u.p(1), "R", 19), "D", 1, "R")
+    drop(c, k, "TS", "GND")
+    t = Trunk(c, u.p(2)).go(35)
     t.drop("VBAT", "GND")
     t.rail("VBAT")
 
     n = c.w(u.p(9), mv(u.p(9), "R", 3))                           # CHG_STAT and its pull-up
     c.lab("CHG_STAT", c.w(n, mv(n, "D", 3), at(n, 1, 3)), "R")
     e = c.two("CHG_STAT", "+3V3", c.w(n, mv(n, "R", 6)), "R", f="B")
-    c.rail("+3V3", c.w(e, mv(e, "R", 2)))
-
-
-def thermistor(c):
-    """TS, the board NTC (DNI), the 0 ohm link, the ESD diode and the connector, left to right."""
-    t = Trunk(c, c.lab("TS", (0.0, 0.0), "L")).go(2)
-    t.drop("TS", "GND")                                           # TH_BOARD
-    t.go(1).ser("TS", "TS_EXT")                                   # R_TH_LINK
-    t.go(1).tag("TS_EXT", anon=True)
-    t.go(6)
-    t.drop("TS_EXT", "GND")                                       # D_TS
-    j = c.ic("J_TH", at=t.node(), anchor=1, face={1: "L"})
-    c.gnd(c.w(j.p(2), mv(j.p(2), "L", 1)))
+    c.pw("+3V3", c.w(e, mv(e, "R", 1)), "R")                      # sideways, clear of the TS wire above
 
 
 def latch(c):
@@ -137,9 +128,7 @@ def latch(c):
     c.w(e, gate, (q.p(1)[0], gate[1]), q.p(1))
     c.anon("LATCH_GATE", gate, "D", 1, "R")
     t = Trunk(c, q.p(3)).go(4)
-    t.drop("VSYS", "GND")                                         # C_VSYS, C_VSYS2, C_VSYS3
-    t.go(5).drop("VSYS", "GND")
-    t.go(5).drop("VSYS", "GND")
+    t.drop("VSYS", "GND")                                         # C_VSYS
     t.rail("VSYS")
 
     bus = c.w(pg, mv(pg, "D", 5))
@@ -156,10 +145,8 @@ def latch(c):
     e = c.two("TRIG", "CHG_OUT", c.w(k, mv(k, "R", 1)), "R")
     c.rail("CHG_OUT", c.w(e, mv(e, "R", 2)))
 
-    # USB power: JP1, then D_USB pulls PG_N and USB_PGOOD low together.
-    w = c.two("PG_N", "USB_WAKE", c.w(bus, mv(bus, "D", 1)), "D")
-    w = c.w(w, mv(w, "D", 5))                                     # room for +3V3 under the PG_N line
-    c.anon("USB_WAKE", w, "L", 1)
+    # USB power: D_USB pulls PG_N and USB_PGOOD low together.
+    w = c.w(bus, mv(bus, "D", 9))                                 # room for +3V3 under the PG_N line
     d2 = c.ic("D_USB", at=mv(w, "R", 3), anchor=1, face={1: "L", 3: "D"})
     c.w(w, d2.p(1))
     s = c.w(d2.p(2), mv(d2.p(2), "R", 3))
@@ -247,10 +234,6 @@ def uart(c):
     c.grid([[pad(t) for t in ("TP_TXD0", "TP_RXD0", "TP_GND")]], gx=4)
 
 
-def mounting(c):
-    c.grid([[chip("H_MID")]], gx=4)
-
-
 def imu(c):
     """The IMU with its I2C pull-ups wired to the bus, and its capacitors wired to the supply pins above it."""
     u = c.ic("U_IMU", f="TA")
@@ -290,7 +273,7 @@ def switches(c):
                 t.drop(name, "GND")
             t.lab(name)
         return draw
-    c.grid([[one(n)] for n in ("TRIG", "MODE", "AUX1", "AUX2")], gy=2)
+    c.grid([[one(n)] for n in ("TRIG", "MODE")], gy=2)
 
 
 def audio(c):
@@ -316,60 +299,74 @@ def audio(c):
     c.anon("SPK_N", mv(u.p(10), "R", 3), "D", 1, "R")
 
 
-def led_power(c):
-    """VBAT and its capacitor, the switch with its enable and limit resistors, then VLED and its capacitor."""
-    u = c.ic("U_LEDSW")
-    start = mv(u.p(1), "L", 22)
-    c.rail("VBAT", start)
+def boost(c):
+    """VSYS and its capacitor, the inductor over the top of the converter to SW, then VLED with its capacitors and the
+    feedback divider."""
+    u = c.ic("U_BOOST", f="BR")
+    start = mv(u.p(3), "L", 14)
+    c.rail("VSYS", start)
     t = Trunk(c, start)
-    t.drop("VBAT", "GND")
-    c.w(t.p, u.p(1))
+    t.drop("VSYS", "GND")
+    n = mv(u.p(3), "L", 3)
+    c.w(t.p, n, u.p(3))
+    top = mv(n, "U", 6)
+    e = c.two("VSYS", "BST_SW", c.w(n, top), "R")
+    c.w(e, (u.p(5)[0], top[1]), u.p(5))
+    c.anon("BST_SW", (u.p(5)[0], top[1]), "R", 1)
 
-    k = c.w(u.p(5), mv(u.p(5), "L", 3))                           # current limit
-    c.anon("LED_ILIM", k, "L", 1)
-    drop(c, k, "LED_ILIM", "GND")
-    k = c.w(u.p(3), mv(u.p(3), "L", 12))                          # enable and its pull-down
+    k = c.w(u.p(2), mv(u.p(2), "L", 4))                           # enable and its pull-down
     drop(c, k, "LED_EN", "GND")
     c.lab("LED_EN", c.w(k, mv(k, "L", 1)), "L")
 
-    k = mv(u.p(6), "R", 1)                                        # VLED runs above the fault signal
-    t = Trunk(c, c.w(u.p(6), k, mv(k, "U", 5))).go(16)
+    fb = c.w(u.p(1), mv(u.p(1), "R", 5))                          # feedback divider
+    fb = c.w(fb, mv(fb, "D", 4))
+    c.anon("BST_FB", mv(u.p(1), "R", 1), "D", 1, "R")
+    out = mv(u.p(6), "R", 9)
+    c.w(u.p(6), out)
+    mid = c.two("VLED", "BST_FB", out, "D")
+    m = (mid[0], fb[1])
+    c.w(mid, m)
+    c.w(fb, m)
+    drop(c, m, "BST_FB", "GND")
+    t = Trunk(c, out).go(7)
     t.drop("VLED", "GND")
+    t.go(5).drop("VLED", "GND")
     t.rail("VLED")
-    n = c.w(u.p(4), mv(u.p(4), "R", 3))
-    c.lab("LED_FAULT", c.w(n, mv(n, "D", 3), at(n, 1, 3)), "R")
-    e = c.two("LED_FAULT", "+3V3", c.w(n, mv(n, "R", 3)), "R", f="B")
-    c.rail("+3V3", c.w(e, mv(e, "R", 2)))
 
 
 def led_out(c):
-    """Three identical channels: buffer, series resistor, ESD diode, connector."""
-    def channel(n):
-        def draw(c):
-            y, out = f"LED{n}_Y", f"LED{n}_OUT"
-            u = c.ic(f"U_LED{n}", f="BR")
-            k = c.w(u.p(2), mv(u.p(2), "L", 4))                   # input and its pull-down
-            drop(c, k, f"LED_DATA{n}", "GND")
-            c.lab(f"LED_DATA{n}", c.w(k, mv(k, "L", 1)), "L")
-            oe = c.w(u.p(1), mv(u.p(1), "U", 1))                  # output always enabled
-            c.gnd(c.w(oe, mv(oe, "R", 3)))
-            v = c.w(u.p(5), mv(u.p(5), "U", 4))
-            c.rail("VLED", v)
-            drop(c, c.w(v, mv(v, "L", 7)), "VLED", "GND")         # C_LEDn
-            t = Trunk(c, u.p(4)).go(2)
-            t.tag(y, "U", anon=True)
-            t.go(6).ser(y, out)
-            t.go(1).tag(out, anon=True)
-            t.go(7)
-            t.drop(out, "GND")                                    # D_LEDn
-            t.go(3)
-            j = c.ic(f"J_LED{n}", at=t.node(), anchor=2, face={2: "L"})
-            c.rail("VLED", c.w(j.p(1), mv(j.p(1), "L", 2)))
-            c.gnd(c.w(j.p(3), mv(j.p(3), "L", 1)))
-        return draw
-    c.grid([[channel(1)], [channel(2)], [channel(3)]], gy=3)
+    """The level shifter between its two supplies, then a series resistor and an ESD diode on each line to the connector.
+    The data line runs below the clock line, so the clock's diode can hang between them."""
+    u = c.ic("U_LS", f="BR")
+    for pin, net, d in ((1, "+3V3", "L"), (8, "VLED", "R")):      # supplies and their capacitors
+        v = c.w(u.p(pin), mv(u.p(pin), "U", 8))
+        c.rail(net, v)
+        drop(c, c.w(v, mv(v, d, 8)), net, "GND")
+    c.pw("+3V3", c.w(u.p(5), mv(u.p(5), "L", 1)), "L")            # DIR high
+    for pin, net, x in ((2, "LED_CLK", 20), (3, "LED_DATA", 9)):  # inputs and their pull-downs
+        k = c.w(u.p(pin), mv(u.p(pin), "L", x))
+        drop(c, k, net, "GND")
+        c.lab(net, c.w(k, mv(k, "L", 1)), "L")
+
+    j = c.ic("J_LED", at=mv(u.p(7), "R", 40), anchor=2, face={2: "L"})
+    c.rail("VLED", c.w(j.p(1), mv(j.p(1), "L", 1)))
+    c.gnd(c.w(j.p(4), mv(j.p(4), "L", 1)))
+    for pin, net, down in ((7, "CLK", 0), (6, "DATA", 8)):
+        y, out = f"LED_{net}_Y", f"LED_{net}_OUT"
+        k = c.w(u.p(pin), mv(u.p(pin), "R", 3))
+        t = Trunk(c, c.w(k, mv(k, "D", down)) if down else k).go(2)
+        t.tag(y, "U", anon=True)
+        t.go(7).ser(y, out)
+        t.go(1).tag(out, anon=True)
+        t.go(8)
+        t.drop(out, "GND", adv=0)
+        if down:
+            turn = (mv(j.p(3), "L", 4)[0], t.p[1])
+            c.w(t.p, turn, (turn[0], j.p(3)[1]), j.p(3))
+        else:
+            c.w(t.p, j.p(2))
 
 
-BLOCKS = {"usb": usb, "battery": battery, "charger": charger, "thermistor": thermistor, "latch": latch, "ldo": ldo,
-          "flags": flags, "mcu": mcu, "buttons": buttons, "led": led, "uart": uart, "imu": imu, "mounting": mounting,
-          "switches": switches, "audio": audio, "led_power": led_power, "led_out": led_out}
+BLOCKS = {"usb": usb, "battery": battery, "charger": charger, "latch": latch, "ldo": ldo, "flags": flags, "mcu": mcu,
+          "buttons": buttons, "led": led, "uart": uart, "imu": imu, "switches": switches, "audio": audio, "boost": boost,
+          "led_out": led_out}

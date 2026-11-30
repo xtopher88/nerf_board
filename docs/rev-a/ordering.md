@@ -1,5 +1,7 @@
 # Ordering from JLCPCB
 
+> **Revision A (30 x 46 mm), kept as it was on 2026-11-29.** Its files are on the branch `order-files-rev-a`. For the current board, see [STATUS.md](../STATUS.md).
+
 Files made 2026-11-29. **Step 4, the placement preview, must pass before you pay.**
 
 ## Before ordering
