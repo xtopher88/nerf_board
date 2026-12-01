@@ -35,9 +35,20 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 - [x] Module footprint: it matches Espressif's Figure 11-1 (datasheet v1.8, 2026-11-30), except that its centre pad is one 3.9 mm square.
   The figure shows nine 0.9 mm squares. The nine paste openings match.
 - [ ] **Module temperature:** its centre pad has 5 ground vias. The figure shows 12.
-- [ ] **Compare land patterns:** the stock footprints for the TPS61023, SN74LVC2T45, USBLC6-2P6, inductor, PESD5V0S1BL,
-  2N7002W, BAT54CW and fuse have not been compared with the makers' drawings. The B3U-3000P was compared with Omron's: its pads are
-  0.1 mm wider in total than the nominal drawing, which is within the tolerance.
+- [x] Compare land patterns with the makers' drawings (2026-11-30). Distances are from the middle of the part, along the leads. Coverage
+  is worked out from nominal sizes.
+  - **U1 (USBLC6-2P6) is the one to improve,** below.
+  - U8 (SN74LVC2T45): covers all of TI's pads, but reaches 0.35 mm further in and has 1.7 times the area. The gap between pads is
+    0.15 mm (TI: 0.20 mm), so solder bridges are more likely. Smaller paste openings would help without changing the copper.
+  - F1: covers the terminals. Its pads reach 0.16 mm further in than Littelfuse's and are 0.14 mm narrower.
+  - D1, D2 and Q2: cover the leads. The pads are narrower than onsemi's (0.45 mm, not 0.7 mm) and reach 0.15 mm less past the lead tips than JCET's.
+  - U7 (TPS61023): within 0.03 mm of TI's along the leads, and 0.05 mm wider. L1: the same as cjiang's along its length, and 0.4 mm wider in total.
+    D4 to D7: the same as Nexperia's, including the paste.
+  - The B3U-3000P was compared with Omron's earlier: its pads are 0.1 mm wider in total than the nominal drawing, which is within the tolerance.
+- [ ] **Decide about U1's pads.** They start 0.60 mm from the middle. ST's start at 0.31 mm, and JLC's at 0.30 mm. As read from ST's drawing,
+  each lead touches the board from about 0.41 to 0.80 mm, so the pads cover only about half of it. KiCad suggests this footprint for this part.
+  In a scratch copy with ST's pads, the GND and VBUS vias under U1 were 0.08 mm from the data pads, and the limit is 0.15 mm. ST's pads
+  for pins 2 and 5 would also overlap those vias. So it needs a footprint of its own and small changes to those vias. **Not changed yet.**
 - [x] Inductor: cjiang gives 5.0 A (Max column) and 5.6 A typical saturation, and 4.8 A heating current. An overload could peak at about 5.1 A.
 - [ ] **Output capacitors:** read the 22 uF 25 V curve at 5 V. TI needs at least 4 uF in total after its losses.
 - [ ] **APA102 limits:** the values used came from LED sellers' copies of the datasheet. Check them for the LEDs you buy.
