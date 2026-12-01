@@ -202,10 +202,10 @@ rules:
 
 export:
   # What JLC's own parts need in the placement file: worked out by comparing footprints and pin names (kicad_builder/docs/jlc.md),
-  # and never checked in JLC's preview. Revision A's were compared on 2026-11-29 and the rest on 2026-11-30. `rotate` is
+  # or, for the last two, found by the owner in JLC's preview. Revision A's were compared on 2026-11-29 and the rest on 2026-11-30. `rotate` is
   # counter-clockwise, seen from the part's own side.
-  # NOT COMPARED, because EasyEDA refused more requests (HTTP 403), so check these first in the preview: C82467 (BAT54CW, D1 and D2),
-  # C919459 (boost, U7), C963349 (buttons), C84374 (ESD diodes, either way round) and C5832370 (inductor, either way round)
+  # The owner checked JLC's preview on 2026-11-30: D1, D2 and U7 were turned 180 degrees, and every other part looked right.
+  # The CPL made after that, with those three corrected, has not been reported on yet.
   jlc_corrections:
     C110499: {rotate: 180}                       # Q_PWR
     C485517: {rotate: -90}                       # U_LDO
@@ -217,6 +217,8 @@ export:
     C190607: {rotate: -90}                       # Q_HOLD
     C15999: {rotate: 180}                        # U_ESD. The wrong way round, it would swap VBUS and ground
     C15741: {rotate: 180}                        # U_LS
+    C82467: {rotate: 180}                        # D_TRIG and D_USB (D1 and D2): found by the owner in JLC's preview
+    C919459: {rotate: 180}                       # U_BOOST (U7): found by the owner in JLC's preview
 
 checks:
   release: false     # revision B is not released

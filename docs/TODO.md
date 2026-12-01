@@ -26,19 +26,19 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 
 ## Parts to check
 
-- [ ] **Check the Pico-EZmate footprints against Molex's drawings** (78171-0002, -0003 and -0004): the pads, **which end is pin 1**, any
-  no-copper area, the board thickness and the stencil. Molex's site timed out on 2026-11-30. Then fill in `checked` in the parts
-  library. The release check stops on it until then.
+- [x] Check the Pico-EZmate footprints against Molex's drawing (781710000-SD rev A, 2026-11-30). **Pin 1 and every pad dimension match.**
+- [ ] **Decide about the copper under the connectors** ([rev-b.md](rev-b.md#connector-change-2026-11-30)). Molex does not recommend it there.
+  Molex's pattern is also for a 1.0 mm board and a 0.1 mm stencil. This board is 1.6 mm.
 - [ ] **Try real Pico-EZmate plugs and cables:** fit and remove each one, with its neighbours plugged in. Find out how they are meant to
   come out. Molex's 2-pin header sheet gives only 10 matings.
-- [ ] **3-pin header plating (C564183):** JLC lists tin and DigiKey lists gold. The cable contacts are gold. Ask JLC, or check the
-  drawing.
-- [ ] **Module footprint:** compare its pads with Espressif's Figure 11-1. It has 5 ground vias in its centre pad instead of 12, so check the
-  module's temperature too.
+- [x] 3-pin header plating (C564183): Molex's drawing gives gold contacts for every size. JLC's listing says tin.
+- [x] Module footprint: it matches Espressif's Figure 11-1 (datasheet v1.8, 2026-11-30), except that its centre pad is one 3.9 mm square.
+  The figure shows nine 0.9 mm squares. The nine paste openings match.
+- [ ] **Module temperature:** its centre pad has 5 ground vias. The figure shows 12.
 - [ ] **Compare land patterns:** the stock footprints for the TPS61023, SN74LVC2T45, USBLC6-2P6, inductor, PESD5V0S1BL,
   2N7002W, BAT54CW and fuse have not been compared with the makers' drawings. The B3U-3000P was compared with Omron's: its pads are
   0.1 mm wider in total than the nominal drawing, which is within the tolerance.
-- [ ] **Inductor:** check the saturation limit in cjiang's datasheet, not JLC's listing.
+- [x] Inductor: cjiang gives 5.0 A (Max column) and 5.6 A typical saturation, and 4.8 A heating current. An overload could peak at about 5.1 A.
 - [ ] **Output capacitors:** read the 22 uF 25 V curve at 5 V. TI needs at least 4 uF in total after its losses.
 - [ ] **APA102 limits:** the values used came from LED sellers' copies of the datasheet. Check them for the LEDs you buy.
 
@@ -54,11 +54,14 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 
 - [ ] **Look at the battery marks again.** The - is level with pin 3, but the charger's pin 1 triangle is close to it. There is no other clear space,
   so moving it further away means moving parts.
-- [ ] **Check every part in JLC's placement preview** ([ordering.md](ordering.md)), especially on the back. Start with D1, D2, U7, SW1, SW2,
-  L1 and D4 to D7, which could not be compared. Add the order files to git only after this.
+- [x] Check every part in JLC's placement preview ([ordering.md](ordering.md)). The owner did this on 2026-11-30. D1, D2 and U7 were turned 180
+  degrees, and every other part looked right.
+- [ ] **In the order itself, check that D1, D2 and U7 are right:** either turned by hand with the old CPL, or not touched with the new CPL. Never both.
+- [ ] **Choose the via covering:** epoxy filled and capped (with a note about the 8 holes in U2 and U6, which the drill file calls component
+  holes), or tented. Not ink plugged.
 - [ ] Ask JLC about **the board's size (20 x 30 mm, with the module past the edge), panel rails, and parts close to the edges**. Revision A's notes
   list a 70 x 70 mm minimum for Standard assembly and 2.5 mm from parts to the edge ([rev-a/ordering.md](rev-a/ordering.md)).
-  **The connector bodies are 0.08 mm inside the left and right edges,** so ask about panel tabs and V-cuts beside them.
+  **The connector bodies are 0.14 mm inside the left and right edges,** so ask about panel tabs and V-cuts beside them.
 - [ ] **Check the charger's stock (C54313).** It was 1,620 on 2026-11-29 and 533 on 2026-11-30.
 - [ ] Check live stock. On 2026-11-29 the lowest were the BQ24074 (1,620), 2N7002W (5,376), TPS61023 (10,092) and B3U-3000P (13,548).
   On 2026-11-30 the Pico-EZmate headers had 33,789 (2-pin), 13,915 (3-pin) and 13,125 (4-pin).

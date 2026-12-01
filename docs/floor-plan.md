@@ -18,7 +18,7 @@ connectors ([what changed](rev-b.md#layout-change-2026-11-30)). Revision A's flo
 - **Plugs:** Molex Pico-EZmate plugs go on from above. How they come out has not been checked. The layout keeps the space that the DF57H's
   plugs needed for levering, on the inner side of each connector: no tall part is within 1 mm of it (`route_audit.py`). The connectors are
   all above USB-C's legs. Try this with real plugs.
-- **The connector bodies are 0.08 mm inside the left and right edges.** A holder there must not press on them.
+- **The connector bodies are 0.14 mm inside the left and right edges.** A holder there must not press on them.
 - **There are no mounting holes.** The prop has to hold the board by its edges without touching parts. Its plugs also need support.
 - **There is no room for connector names.** Only the battery connector is marked, on the back: **+ BAT** below it, with the + at the
   pin 1 end, and **-** level with pin 3. The - is close to the charger's pin 1 triangle. The only clear space beside pin 3 is the

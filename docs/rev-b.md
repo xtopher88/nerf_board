@@ -29,16 +29,22 @@ looked at too.
 | Current per contact, 28 AWG | 2 A (3-pin) | **1.5 A** |
 | Lock | Swing lock | Friction lock |
 | Ready-made cables | None found | Molex 36920 series: a plug at each end, 28 AWG on the sheet that was read (5-pin) |
-| Body to board edge | 0.47 mm | **0.08 mm** |
+| Body to board edge | 0.47 mm | **0.14 mm** |
 
 - **Nothing was moved or re-routed.** In KiCad's footprints, the pads have the same sizes and positions. All 747 tracks, 150 vias
   and the other 81 parts are the same, and so are the supply copper results. Only the ground pour on the back changed when it was
   refilled: it grew by 0.3 mm2. The connectors' origins are 0.05 mm nearer the middle of the board, because KiCad puts them in a
   different place.
-- **Not checked against Molex's drawings,** because molex.com timed out. That covers the pads, pin 1 and any no-copper area. KiCad and
-  EasyEDA agree on pin 1. The DF57H's no-copper area was kept, so it is not Molex's.
+- **Checked against Molex's drawing 781710000-SD rev A on 2026-11-30. Pin 1 and every pad dimension match.** Molex's 3D models agree on
+  pin 1 too. KiCad's body outline was 0.06 mm too far towards the cable side. That was corrected on 2026-11-30 in the parts library
+  and on the board, where it only affects the drawing layer. The body is 0.14 mm inside the board edge, not 0.08 mm.
+- **There is copper where Molex does not recommend it.** Molex's drawing marks nearly the whole area under the connector, and says to check
+  that any copper there causes no problem. The board only keeps clear the much smaller area from the DF57H. Every connector has ground copper,
+  other tracks and 4 to 6 vias in Molex's area, all covered by solder mask. The contacts and nails hold the body only 0.05 mm (+0.07, -0.03) off the
+  board. The risks are the body resting on the mask, so that its pins solder badly, and a short if the mask is damaged. Clearing the area would
+  mean a new layout. **The owner has not decided on this.**
 - **The bodies almost reach the board's edge,** and a board cut slightly small could put them past it.
-- **Molex's sheet for the 2-pin header gives 10 matings.** JLC lists the 3-pin header as tin plated, but DigiKey lists it as gold.
+- **Molex's sheet for the 2-pin header gives 10 matings.** The drawing gives gold contacts for every size. JLC lists the 3-pin as tin.
 
 The sections below that name the DF57H describe the layout as it was first chosen, with those connectors.
 
@@ -106,8 +112,10 @@ first six. The last three came with the new layout.
 - **Level shifter:** APA102 needs at least 0.7 x VDD for a high level, about 3.5 V. The processor's 3.3 V is not enough. The
   SN74LVC2T45 shifts both lines. If either of its supplies is off, its outputs turn off, so the processor cannot power the LEDs through their
   data pins.
-- **Inductor:** JLC lists 5.6 A saturation, which may be a typical figure. The maker's own limit was not checked. At 0.6 A and 3.0 V in, the
-  calculated peak is about 1.9 A. During an overload it could be about 5 A.
+- **Inductor:** cjiang's datasheet (page 22) gives saturation as 5.6 A typical and **5.0 A in its Max column**, and heating current as 5.3 A
+  typical and 4.8 A in its Max column. Saturation means about 30 % less inductance, and the heating current is for a rise of about 40 C (page 32). At
+  0.6 A and 3.0 V in, the calculated peak is about 1.9 A. At the converter's typical 3.7 A valley limit, with about 1.4 A of ripple, an overload peaks at
+  about 5.1 A, just over 5.0 A. TI gives no maximum for that limit. Normal use has plenty of margin, but **an overload does not**.
 
 ### How much LED current?
 

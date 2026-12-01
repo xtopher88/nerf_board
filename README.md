@@ -41,7 +41,8 @@ The board only senses the trigger and other switches. It does not drive flywheel
        alt="Back of the board, with the antenna at the top. Left edge, top to bottom: LED, trigger. Right edge, top to bottom: speaker, mode, battery, with + BAT printed below the battery connector, a minus sign to its left, and the thermistor further down. The charger and the battery fuse are between the two edges. Bottom edge, left to right: BOOT button, USB-C (on the front), RESET button.">
 </p>
 
-*Computer render of the back, with every connector except USB-C. Left and right are swapped compared with the front.*
+*Computer render of the back, with every connector except USB-C. Left and right are swapped compared with the front. The
+pale blue of the connectors comes from Molex's 3D models. The real ones are black.*
 
 | Connector | Ref. | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Connects to |
 |---|---|---|---|---|---|---|

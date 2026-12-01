@@ -1,7 +1,7 @@
 # Checking the board in JLCPCB (revision B)
 
-**These are draft files for checking JLC's quote and placement preview. Do not order from them yet.** The header footprints have not been
-checked against Molex's drawings, including which end is pin 1, and `checks.release` is off ([TODO.md](TODO.md)).
+**These are draft files for checking JLC's quote and placement preview. Do not order from them yet.** Some checks and decisions are still
+open, and `checks.release` is off ([TODO.md](TODO.md)).
 
 ## Files
 
@@ -31,28 +31,36 @@ again, run this from `C:\Projects\AI_Design\kicad_builder`, then run `check`:
 for 2.5 mm between parts and the edge. This board is smaller, and many of its parts are closer than that:
 
 - The module (U4) sticks out 6 mm past the top edge. USB-C (J1) sticks out 0.5 mm past the bottom edge, and the buttons 0.6 mm.
-- J2 to J6 are **0.08 mm** inside the left and right edges. Keep rails, tabs and V-cuts away from all of these.
+- J2 to J6 are **0.14 mm** inside the left and right edges. Keep rails, tabs and V-cuts away from all of these.
 
 ## Placement preview
 
 Check every part on both sides. JLC's parts can have a different zero angle or centre from KiCad's, and the corrections are in `board.yaml`
 (`export.jlc_corrections`).
 
-**Check these first. They were not compared,** because EasyEDA refused more requests (HTTP 403) on 2026-11-30:
+**The owner checked the preview on 2026-11-30. D1, D2 and U7 were turned 180 degrees, and every other part looked right.** Both corrections are now in `board.yaml` (C82467 for D1 and
+D2, and C919459 for U7), and the CPL was made again. **Do not also turn them by hand with the new CPL,** or they will be backwards again.
+The new CPL has not been checked in the preview yet. Check that these three are right without any turning:
 
 | Part | Side | What to check |
 |---|---|---|
 | **D1** | Top | BAT54CW: the side with one pin must match its pads. It is part of the power latch |
 | **D2** | Bottom | The same part and check as D1 |
 | **U7**, boost converter | Bottom | Pin 1 |
-| **SW1 and SW2**, buttons | Bottom | Plungers face off the bottom edge |
-| L1, and D4 to D7 | Bottom | Lined up with their pads. They work either way round |
 
-**Then check these:**
+The tables below are for checking a new order. **These parts were not compared,** because EasyEDA refused more requests (HTTP 403) on
+2026-11-30. They looked right in the preview:
 
 | Part | Side | What to check |
 |---|---|---|
-| **J2, battery** | Bottom | Cable side faces the edge. **This does not prove which end is pin 1.** That needs Molex's drawing |
+| **SW1 and SW2**, buttons | Bottom | Plungers face off the bottom edge |
+| L1, and D4 to D7 | Bottom | Lined up with their pads. They work either way round |
+
+**And check these:**
+
+| Part | Side | What to check |
+|---|---|---|
+| **J2, battery** | Bottom | Cable side faces the edge. Which end is pin 1 was checked against Molex's drawing |
 | **J6, LED** | Bottom | Cable side faces the edge. Its 90 degree turn is new |
 | J3, J4 and J5 | Bottom | Cable side faces the edge |
 | **U1, USB protection** | Top | Pin 1. **Backwards, it would swap USB power and ground.** Its 180 degree turn is new |
