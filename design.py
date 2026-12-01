@@ -47,12 +47,12 @@ class Design(BaseDesign):
           "F0603": "Fuse:Fuse_0603_1608Metric",
           "B3U": "Button_Switch_SMD:SW_SPST_B3U-3000P",
           "TPD1": "TestPoint:TestPoint_Pad_D1.0mm",
-          "DF57_2": "parts:Hirose_DF57H-2P-1.2V_1x02-1MP_P1.20mm_Vertical",
-          "DF57_3": "parts:Hirose_DF57H-3P-1.2V_1x03-1MP_P1.20mm_Vertical",
-          "DF57_4": "parts:Hirose_DF57H-4P-1.2V_1x04-1MP_P1.20mm_Vertical"}
+          "EZMATE_2": "parts:Molex_Pico-EZmate_78171-0002_1x02-1MP_P1.20mm_Vertical_SmallCourtyard",
+          "EZMATE_3": "parts:Molex_Pico-EZmate_78171-0003_1x03-1MP_P1.20mm_Vertical_SmallCourtyard",
+          "EZMATE_4": "parts:Molex_Pico-EZmate_78171-0004_1x04-1MP_P1.20mm_Vertical_SmallCourtyard"}
     HEIGHT = {**BaseDesign.HEIGHT, "WROOM1": 3.1, "USBC": 3.3, "VQFN16": 1.0, "TQFN16": 0.8, "LGA14": 0.87,
               "SOD882": 0.5, "SOT323": 1.1, "SOT563": 0.6, "SOT666": 0.6, "VSSOP8": 0.9, "L2520": 1.2, "F0603": 0.6,
-              "B3U": 1.35, "TPD1": 0.0, "DF57_2": 1.4, "DF57_3": 1.4, "DF57_4": 1.4}
+              "B3U": 1.35, "TPD1": 0.0, "EZMATE_2": 1.55, "EZMATE_3": 1.55, "EZMATE_4": 1.55}
     NO_BOM = (*BaseDesign.NO_BOM, "TPD1")
 
     def r(self, a, b, value, **kw):
@@ -68,11 +68,11 @@ class Design(BaseDesign):
         return self.add("D", "Device:D_TVS", "PESD5V0S1BL", "SOD882", {1: net, 2: "GND"}, tag=tag, lcsc="C84374",
                         mpn="Nexperia PESD5V0S1BL,315", note="Place at the connector")
 
-    def df57(self, value, nets, tag, lcsc, mpn, note=""):
-        """Hirose DF57H 1.2 mm header, plug pushed down from above. Its solder tabs go to ground."""
+    def ezmate(self, value, nets, tag, lcsc, mpn, note=""):
+        """Molex Pico-EZmate 1.2 mm header, plug pushed down from above. Its solder tabs go to ground."""
         n = len(nets)
         pins = {**{i + 1: net for i, net in enumerate(nets)}, "MP": "GND"}
-        return self.add("J", f"Connector_Generic_MountingPin:Conn_01x{n:02d}_MountingPin", value, f"DF57_{n}", pins,
+        return self.add("J", f"Connector_Generic_MountingPin:Conn_01x{n:02d}_MountingPin", value, f"EZMATE_{n}", pins,
                         tag=tag, lcsc=lcsc, mpn=mpn, note=note)
 
 
@@ -147,9 +147,9 @@ def build():
 
     d.group("battery", "Battery input and voltage sense",
             "Pin 1 = +, pin 2 = not connected, pin 3 = -. Three pins, so the battery plug matches no other connector on the "
-            "board. There is no reverse-battery protection: check the plug with a meter. The 3-pin DF57H is rated 2 A per "
+            "board. There is no reverse-battery protection: check the plug with a meter. Pico-EZmate is rated 1.5 A per "
             "contact with 28 AWG wire. {F_BAT} carries 1.5 A continuously and opens within 5 s at 4 A. Sense: 2.1 V at 4.2 V.")
-    d.df57("BATTERY", ["VBAT_IN", "NC", "GND"], "J_BAT", "C718966", "Hirose DF57H-3P-1.2V(21)",
+    d.ezmate("BATTERY", ["VBAT_IN", "NC", "GND"], "J_BAT", "C564183", "Molex 78171-0003",
                  "Pin 1 is + and pin 3 is -. Print + and - beside the connector")
     d.add("F", "Device:Fuse", "2A 32V", "F0603", {1: "VBAT_IN", 2: "VBAT"}, tag="F_BAT", lcsc="C187605",
           mpn="Littelfuse 0467002.NRHF", note="Very fast-acting, one-time. Do not fit a larger or slower fuse. Place at the "
@@ -268,7 +268,7 @@ def build():
             "has a 10k pull-up and a 1k / 100 nF filter. Both have an ESD diode.")
     for name, label in (("TRIG", "TRIGGER"), ("MODE", "MODE")):
         raw = name if name == "TRIG" else f"{name}_IN"
-        d.df57(label, [raw, "GND"], f"J_{name}", "C202104", "Hirose DF57H-2P-1.2V(21)")
+        d.ezmate(label, [raw, "GND"], f"J_{name}", "C505023", "Molex 78171-0002")
         d.esd(raw, f"D_SW_{name}")
         if name != "TRIG":
             d.r(raw, "+3V3", "10k", tag=f"R_{name}_PU")
@@ -286,7 +286,7 @@ def build():
     d.c("VSYS", "GND", "10uF 10V", tag="C_AMP_BULK")
     d.c("VSYS", "GND", "100nF 16V", tag="C_AMP", note="At the VDD pins")
     d.r("AMP_SD", "AMP_SD_R", "2k", tag="R_AMP_SD")
-    d.df57("SPEAKER", ["SPK_P", "SPK_N"], "J_SPK", "C202104", "Hirose DF57H-2P-1.2V(21)",
+    d.ezmate("SPEAKER", ["SPK_P", "SPK_N"], "J_SPK", "C505023", "Molex 78171-0002",
                  "Neither side is ground")
 
     # =====================================================================================
@@ -323,7 +323,7 @@ def build():
     for n in ("CLK", "DATA"):
         d.r(f"LED_{n}_Y", f"LED_{n}_OUT", "100", tag=f"R_{n}", note="At the level shifter")
         d.esd(f"LED_{n}_OUT", f"D_{n}")
-    d.df57("LED", ["VLED", "LED_CLK_OUT", "LED_DATA_OUT", "GND"], "J_LED", "C506727", "Hirose DF57H-4P-1.2V(21)")
+    d.ezmate("LED", ["VLED", "LED_CLK_OUT", "LED_DATA_OUT", "GND"], "J_LED", "C588524", "Molex 78171-0004")
 
     # {TAG} in a note becomes the reference on the drawing, so the notes stay right when parts are renumbered.
     refs = {p.tag: p.ref for p in d.parts}

@@ -41,8 +41,7 @@ The board only senses the trigger and other switches. It does not drive flywheel
        alt="Back of the board, with the antenna at the top. Left edge, top to bottom: LED, trigger. Right edge, top to bottom: speaker, mode, battery, with + BAT printed below the battery connector, a minus sign to its left, and the thermistor further down. The charger and the battery fuse are between the two edges. Bottom edge, left to right: BOOT button, USB-C (on the front), RESET button.">
 </p>
 
-*Computer render of the back, with every connector except USB-C. Left and right are swapped compared with the front. The bright
-blue of the battery connector comes from its 3D model, and the real part may be a different colour.*
+*Computer render of the back, with every connector except USB-C. Left and right are swapped compared with the front.*
 
 | Connector | Ref. | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Connects to |
 |---|---|---|---|---|---|---|
@@ -55,11 +54,12 @@ blue of the battery connector comes from its 3D model, and the real part may be 
 
 - **Finding pin 1:** with the board as pictured above (back view), pin 1 is at the antenna end of each left-edge connector and at
   the USB end of each right-edge connector.
-- **Plugs:** Hirose DF57H, 1.2 mm pitch. They go on from above and lie flat, with the cable leaving over the board's edge. To remove
-  one, lever it out from its inner side, as Hirose's instructions show. **Use DF57H sockets.** The older DF57 ones also fit, but
-  have no guide keys.
-- **Wire:** use 28 AWG for the battery. With it, Hirose rates the 3-pin battery connector at 2 A per contact. **Thinner wire lowers
-  the rating.**
+- **Plugs:** Molex Pico-EZmate (78172 series), 1.2 mm pitch. They go on from above, with the cable leaving over the board's edge.
+  Molex rates the 2-pin header for only **10 matings**, so do not unplug them often. How to remove them has not been checked.
+- **Ready-made cables:** Molex's 36920 series has a plug at each end, so no crimping is needed. Cut one in half to make two leads.
+  **The two halves may be wired in opposite order,** so check every lead with a meter from its plug contacts.
+- **Wire:** use 28 AWG for the battery. Molex rates these connectors at 1.5 A per contact, and the board's limit is also 1.5 A, so
+  **there is no margin.**
 - **The speaker, trigger and mode plugs are identical.** The board has no room for their names, so use the picture above and label
   your cables. The battery has 3 pins and the LEDs have 4.
 

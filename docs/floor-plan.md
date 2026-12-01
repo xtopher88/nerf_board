@@ -14,9 +14,11 @@ connectors ([what changed](rev-b.md#layout-change-2026-11-30)). Revision A's flo
 | Right | On the back, antenna end first: LED, trigger |
 
 - **About 6.5 mm thick with parts** in the 3D model. USB-C and the module are the only tall parts, and both are on the front. The board is 1.6 mm.
-  Mated DF57H plugs are 1.4 mm high.
-- **Plugs:** Hirose DF57H plugs go on from above and are levered out from the inner side of the connector. No tall part is within 1 mm of
-  that space (`route_audit.py`). The connectors are all above USB-C's legs. Try this with real plugs.
+  Mated Pico-EZmate plugs are 1.55 mm high.
+- **Plugs:** Molex Pico-EZmate plugs go on from above. How they come out has not been checked. The layout keeps the space that the DF57H's
+  plugs needed for levering, on the inner side of each connector: no tall part is within 1 mm of it (`route_audit.py`). The connectors are
+  all above USB-C's legs. Try this with real plugs.
+- **The connector bodies are 0.08 mm inside the left and right edges.** A holder there must not press on them.
 - **There are no mounting holes.** The prop has to hold the board by its edges without touching parts. Its plugs also need support.
 - **There is no room for connector names.** Only the battery connector is marked, on the back: **+ BAT** below it, with the + at the
   pin 1 end, and **-** level with pin 3. The - is close to the charger's pin 1 triangle. The only clear space beside pin 3 is the
@@ -65,6 +67,9 @@ The positions are in `board.yaml`. Everything after "From here on", and nothing 
   router also gives each one a track to a via or to grounded copper.
 
 ## Making the layout again
+
+**The saved routing in `build/route/final/` still has the DF57H connectors.** `route.py --tag final --finish-only` would bring them
+back, so start from a new build instead. The main board in `pcb/` is the routed one with Pico-EZmate.
 
 Work on a copy of the project folder, **without its `pcb` and `build` folders,** because `build` replaces the board. If the board in KiCad is open,
 close it first. In PowerShell, from the copy:

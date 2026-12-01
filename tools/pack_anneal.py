@@ -56,7 +56,7 @@ def ov(a0, a1, a2, a3, b0, b1, b2, b3, gap):
 
 @njit(cache=True)
 def lever(i, j, pos, box, rot, side, access):
-    """Tall part j in front of connector i, where its plug is levered out."""
+    """Tall part j in front of connector i, where its plug is taken out."""
     b = box[i, side[i], rot[i]]
     if pos[i, 0] < 0:
         x0, x1 = pos[i, 0] + b[2], pos[i, 0] + b[2] + access

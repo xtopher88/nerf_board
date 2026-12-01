@@ -23,9 +23,9 @@ placement:
   # The polarity the board is wired for, on the back: + at the pin 1 end of the battery connector and - level with pin 3. Check every
   # battery's plug against them with a meter: there is no reverse-battery protection. There is no room for the other names.
   texts:
-    - {text: "+", side: B, at: J_BAT, x: 1.65, z: -3.77, size: 1.0, thickness: 0.15}
-    - {text: "-", side: B, at: J_BAT, x: 3.35, z: 1.20, size: 1.0, thickness: 0.15}
-    - {text: "BAT", side: B, at: J_BAT, x: -0.45, z: -3.77, size: 1.0, thickness: 0.15}
+    - {text: "+", side: B, at: J_BAT, x: 1.60, z: -3.77, size: 1.0, thickness: 0.15}
+    - {text: "-", side: B, at: J_BAT, x: 3.30, z: 1.20, size: 1.0, thickness: 0.15}
+    - {text: "BAT", side: B, at: J_BAT, x: -0.50, z: -3.77, size: 1.0, thickness: 0.15}
   pinmap:
     w_crossing: 1.0
     w_wrong_side: 3.0
@@ -55,7 +55,7 @@ placement:
     # From here on: written by tools/pack.py. Change what it is told (tools/pack_blocks.py), not these numbers.
     R_CC1:        {side: B, x: -2.20, z: -7.80, rot: 0, mode: origin}
     R_CC2:        {side: F, x: 2.25, z: -6.00, rot: 0, mode: origin}
-    J_BAT:        {side: B, x: -7.45, z: -4.35, rot: 90, mode: origin}
+    J_BAT:        {side: B, x: -7.40, z: -4.35, rot: 90, mode: origin}
     F_BAT:        {side: B, x: -3.70, z: -4.75, rot: 90, mode: origin}
     R_VS_TOP:     {side: B, x: -5.85, z: -10.35, rot: 270, mode: origin}
     R_VS_BOT:     {side: B, x: -4.35, z: -10.95, rot: 180, mode: origin}
@@ -102,9 +102,9 @@ placement:
     C_IMU_VDDIO:  {side: B, x: 2.20, z: 13.05, rot: 270, mode: origin}
     R_SDA:        {side: B, x: -2.50, z: 14.15, rot: 0, mode: origin}
     R_SCL:        {side: B, x: -2.50, z: 13.05, rot: 0, mode: origin}
-    J_TRIG:       {side: B, x: 7.45, z: 1.60, rot: 270, mode: origin}
+    J_TRIG:       {side: B, x: 7.40, z: 1.60, rot: 270, mode: origin}
     D_SW_TRIG:    {side: B, x: 3.90, z: 5.20, rot: 90, mode: origin}
-    J_MODE:       {side: B, x: -7.45, z: 1.25, rot: 90, mode: origin}
+    J_MODE:       {side: B, x: -7.40, z: 1.25, rot: 90, mode: origin}
     D_SW_MODE:    {side: B, x: -3.75, z: 1.25, rot: 90, mode: origin}
     R_MODE_PU:    {side: B, x: -7.15, z: -10.35, rot: 270, mode: origin}
     R_MODE:       {side: B, x: -3.75, z: 3.50, rot: 90, mode: origin}
@@ -113,7 +113,7 @@ placement:
     C_AMP_BULK:   {side: B, x: -2.00, z: 9.25, rot: 270, mode: origin}
     C_AMP:        {side: B, x: -3.35, z: 9.55, rot: 270, mode: origin}
     R_AMP_SD:     {side: B, x: -4.80, z: 13.30, rot: 0, mode: origin}
-    J_SPK:        {side: B, x: -7.45, z: 6.05, rot: 90, mode: origin}
+    J_SPK:        {side: B, x: -7.40, z: 6.05, rot: 90, mode: origin}
     U_BOOST:      {side: B, x: 1.30, z: 2.85, rot: 90, mode: origin}
     L_BOOST:      {side: B, x: 1.30, z: 7.90, rot: 270, mode: origin}
     C_BST_IN:     {side: B, x: -0.55, z: 2.60, rot: 90, mode: origin}
@@ -131,7 +131,7 @@ placement:
     D_CLK:        {side: B, x: 3.90, z: 9.55, rot: 90, mode: origin}
     R_DATA:       {side: B, x: 4.05, z: 13.05, rot: 0, mode: origin}
     D_DATA:       {side: B, x: 3.90, z: 7.60, rot: 90, mode: origin}
-    J_LED:        {side: B, x: 7.45, z: 7.60, rot: 270, mode: origin}
+    J_LED:        {side: B, x: 7.40, z: 7.60, rot: 270, mode: origin}
 
   # The module's body is its fab outline, but its pads reach 0.5 mm past the sides and its courtyard 0.7 mm below
   keepouts:
@@ -205,7 +205,7 @@ export:
   # 2026-11-29 by comparing footprints (kicad_builder/docs/jlc.md), and never checked in JLC's preview. `rotate` is
   # counter-clockwise, seen from the part's own side.
   # NOT WORKED OUT YET, so do not order: C82467 (BAT54CW), C190607 (2N7002W), C15999 (USB ESD), C919459 (boost), C15741 (level
-  # shifter), C963349 (buttons), C202104, C718966 and C506727 (DF57H connectors), C84374 (ESD diodes), C5832370 (inductor)
+  # shifter), C963349 (buttons), C505023, C564183 and C588524 (Pico-EZmate connectors), C84374 (ESD diodes), C5832370 (inductor)
   jlc_corrections:
     C110499: {rotate: 180}                       # Q_PWR
     C485517: {rotate: -90}                       # U_LDO

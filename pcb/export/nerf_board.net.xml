@@ -2,7 +2,7 @@
 <export version="E">
   <design>
     <source>C:\Projects\AI_Design\nerf_board\pcb\nerf_board.kicad_sch</source>
-    <date>2026-11-30T08:09:11</date>
+    <date>2026-11-30T21:11:25</date>
     <tool>Eeschema 10.0.3</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
@@ -323,19 +323,19 @@
     </comp>
     <comp ref="J2">
       <value>BATTERY</value>
-      <footprint>nerf_board:Hirose_DF57H-3P-1.2V_1x03-1MP_P1.20mm_Vertical</footprint>
+      <footprint>nerf_board:Molex_Pico-EZmate_78171-0003_1x03-1MP_P1.20mm_Vertical_SmallCourtyard</footprint>
       <fields>
-        <field name="MPN">Hirose DF57H-3P-1.2V(21)</field>
-        <field name="LCSC">C718966</field>
+        <field name="MPN">Molex 78171-0003</field>
+        <field name="LCSC">C564183</field>
         <field name="Function">J_BAT</field>
         <field name="Note">Pin 1 is + and pin 3 is -. Print + and - beside the connector</field>
-        <field name="Footprint">nerf_board:Hirose_DF57H-3P-1.2V_1x03-1MP_P1.20mm_Vertical</field>
+        <field name="Footprint">nerf_board:Molex_Pico-EZmate_78171-0003_1x03-1MP_P1.20mm_Vertical_SmallCourtyard</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="Conn_01x03_MountingPin" description="Generic connectable mounting pin connector, single row, 01x03, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
-      <property name="MPN" value="Hirose DF57H-3P-1.2V(21)"/>
-      <property name="LCSC" value="C718966"/>
+      <property name="MPN" value="Molex 78171-0003"/>
+      <property name="LCSC" value="C564183"/>
       <property name="Function" value="J_BAT"/>
       <property name="Note" value="Pin 1 is + and pin 3 is -. Print + and - beside the connector"/>
       <property name="Sheetname" value="USB-C, battery and charging"/>
@@ -2088,18 +2088,18 @@
     </comp>
     <comp ref="J3">
       <value>TRIGGER</value>
-      <footprint>nerf_board:Hirose_DF57H-2P-1.2V_1x02-1MP_P1.20mm_Vertical</footprint>
+      <footprint>nerf_board:Molex_Pico-EZmate_78171-0002_1x02-1MP_P1.20mm_Vertical_SmallCourtyard</footprint>
       <fields>
-        <field name="MPN">Hirose DF57H-2P-1.2V(21)</field>
-        <field name="LCSC">C202104</field>
+        <field name="MPN">Molex 78171-0002</field>
+        <field name="LCSC">C505023</field>
         <field name="Function">J_TRIG</field>
-        <field name="Footprint">nerf_board:Hirose_DF57H-2P-1.2V_1x02-1MP_P1.20mm_Vertical</field>
+        <field name="Footprint">nerf_board:Molex_Pico-EZmate_78171-0002_1x02-1MP_P1.20mm_Vertical_SmallCourtyard</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="Conn_01x02_MountingPin" description="Generic connectable mounting pin connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
-      <property name="MPN" value="Hirose DF57H-2P-1.2V(21)"/>
-      <property name="LCSC" value="C202104"/>
+      <property name="MPN" value="Molex 78171-0002"/>
+      <property name="LCSC" value="C505023"/>
       <property name="Function" value="J_TRIG"/>
       <property name="Sheetname" value="Switch inputs and audio"/>
       <property name="Sheetfile" value="io.kicad_sch"/>
@@ -2119,18 +2119,18 @@
     </comp>
     <comp ref="J4">
       <value>MODE</value>
-      <footprint>nerf_board:Hirose_DF57H-2P-1.2V_1x02-1MP_P1.20mm_Vertical</footprint>
+      <footprint>nerf_board:Molex_Pico-EZmate_78171-0002_1x02-1MP_P1.20mm_Vertical_SmallCourtyard</footprint>
       <fields>
-        <field name="MPN">Hirose DF57H-2P-1.2V(21)</field>
-        <field name="LCSC">C202104</field>
+        <field name="MPN">Molex 78171-0002</field>
+        <field name="LCSC">C505023</field>
         <field name="Function">J_MODE</field>
-        <field name="Footprint">nerf_board:Hirose_DF57H-2P-1.2V_1x02-1MP_P1.20mm_Vertical</field>
+        <field name="Footprint">nerf_board:Molex_Pico-EZmate_78171-0002_1x02-1MP_P1.20mm_Vertical_SmallCourtyard</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="Conn_01x02_MountingPin" description="Generic connectable mounting pin connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
-      <property name="MPN" value="Hirose DF57H-2P-1.2V(21)"/>
-      <property name="LCSC" value="C202104"/>
+      <property name="MPN" value="Molex 78171-0002"/>
+      <property name="LCSC" value="C505023"/>
       <property name="Function" value="J_MODE"/>
       <property name="Sheetname" value="Switch inputs and audio"/>
       <property name="Sheetfile" value="io.kicad_sch"/>
@@ -2150,19 +2150,19 @@
     </comp>
     <comp ref="J5">
       <value>SPEAKER</value>
-      <footprint>nerf_board:Hirose_DF57H-2P-1.2V_1x02-1MP_P1.20mm_Vertical</footprint>
+      <footprint>nerf_board:Molex_Pico-EZmate_78171-0002_1x02-1MP_P1.20mm_Vertical_SmallCourtyard</footprint>
       <fields>
-        <field name="MPN">Hirose DF57H-2P-1.2V(21)</field>
-        <field name="LCSC">C202104</field>
+        <field name="MPN">Molex 78171-0002</field>
+        <field name="LCSC">C505023</field>
         <field name="Function">J_SPK</field>
         <field name="Note">Neither side is ground</field>
-        <field name="Footprint">nerf_board:Hirose_DF57H-2P-1.2V_1x02-1MP_P1.20mm_Vertical</field>
+        <field name="Footprint">nerf_board:Molex_Pico-EZmate_78171-0002_1x02-1MP_P1.20mm_Vertical_SmallCourtyard</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="Conn_01x02_MountingPin" description="Generic connectable mounting pin connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
-      <property name="MPN" value="Hirose DF57H-2P-1.2V(21)"/>
-      <property name="LCSC" value="C202104"/>
+      <property name="MPN" value="Molex 78171-0002"/>
+      <property name="LCSC" value="C505023"/>
       <property name="Function" value="J_SPK"/>
       <property name="Note" value="Neither side is ground"/>
       <property name="Sheetname" value="Switch inputs and audio"/>
@@ -2536,18 +2536,18 @@
     </comp>
     <comp ref="J6">
       <value>LED</value>
-      <footprint>nerf_board:Hirose_DF57H-4P-1.2V_1x04-1MP_P1.20mm_Vertical</footprint>
+      <footprint>nerf_board:Molex_Pico-EZmate_78171-0004_1x04-1MP_P1.20mm_Vertical_SmallCourtyard</footprint>
       <fields>
-        <field name="MPN">Hirose DF57H-4P-1.2V(21)</field>
-        <field name="LCSC">C506727</field>
+        <field name="MPN">Molex 78171-0004</field>
+        <field name="LCSC">C588524</field>
         <field name="Function">J_LED</field>
-        <field name="Footprint">nerf_board:Hirose_DF57H-4P-1.2V_1x04-1MP_P1.20mm_Vertical</field>
+        <field name="Footprint">nerf_board:Molex_Pico-EZmate_78171-0004_1x04-1MP_P1.20mm_Vertical_SmallCourtyard</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
       <libsource lib="nerf_board" part="Conn_01x04_MountingPin" description="Generic connectable mounting pin connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"/>
-      <property name="MPN" value="Hirose DF57H-4P-1.2V(21)"/>
-      <property name="LCSC" value="C506727"/>
+      <property name="MPN" value="Molex 78171-0004"/>
+      <property name="LCSC" value="C588524"/>
       <property name="Function" value="J_LED"/>
       <property name="Sheetname" value="LED 5 V supply and output"/>
       <property name="Sheetfile" value="leds.kicad_sch"/>

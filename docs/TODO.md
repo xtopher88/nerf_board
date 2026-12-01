@@ -7,8 +7,10 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 - [ ] **Check the new battery plug's polarity with a meter.** It is a different connector from revision A's, so the earlier polarity check does
   not cover it. J2 pin 1 is +, pin 2 is unused and pin 3 is -. **There is no reverse-battery protection.**
 - [ ] **Test which plugs fit where.** Try the 2-pin, 3-pin and 4-pin plugs in each size of connector, with no battery connected.
-- [ ] **Use 28 AWG battery wire,** and crimp contacts and sockets made for it. Hirose's catalogue then rates the 3-pin DF57H at 2 A per
-  contact. Thinner wire lowers the rating.
+- [ ] **Check every lead with a meter from its plug contacts before connecting a battery,** then label + and -. Molex's 36920 cables have
+  a plug at each end, and the two halves of a cut cable may be wired in opposite order. Their wire colours are not known.
+- [ ] **Use 28 AWG battery wire.** Molex then rates the Pico-EZmate at 1.5 A per contact. The board's limit is also 1.5 A, so there is
+  no margin.
 - [ ] **Choose the battery pack.** It must allow at least 275 mA charging and supply 1.5 A. Check that it cannot deliver more than 35 A
   into a short, which is the most F1 can safely break.
 - [ ] **Compare TH1 with a thermocouple on the cell** while charging, both hot and cold.
@@ -24,9 +26,13 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 
 ## Parts to check
 
-- [ ] **Try real DF57H plugs:** fit and remove each one, with its neighbours plugged in.
-- [ ] **DF57H footprints:** check the 4-pin footprint against its own drawing. It was only checked against the series catalogue. Hirose's
-  pattern is for a 1.0 mm board and a 0.1 mm stencil. This board is 1.6 mm.
+- [ ] **Check the Pico-EZmate footprints against Molex's drawings** (78171-0002, -0003 and -0004): the pads, **which end is pin 1**, any
+  no-copper area, the board thickness and the stencil. Molex's site timed out on 2026-11-30. Then fill in `checked` in the parts
+  library. The release check stops on it until then.
+- [ ] **Try real Pico-EZmate plugs and cables:** fit and remove each one, with its neighbours plugged in. Find out how they are meant to
+  come out. Molex's 2-pin header sheet gives only 10 matings.
+- [ ] **3-pin header plating (C564183):** JLC lists tin and DigiKey lists gold. The cable contacts are gold. Ask JLC, or check the
+  drawing.
 - [ ] **Module footprint:** compare its pads with Espressif's Figure 11-1. It has 5 ground vias in its centre pad instead of 12, so check the
   module's temperature too.
 - [ ] **Compare land patterns:** the stock footprints for the TPS61023, SN74LVC2T45, USBLC6-2P6, inductor, PESD5V0S1BL,
@@ -48,11 +54,13 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 
 - [ ] **Look at the battery marks again.** The - is level with pin 3, but the charger's pin 1 triangle is close to it. There is no other clear space,
   so moving it further away means moving parts.
-- [ ] **Work out JLC's placement corrections** for the parts listed as not worked out, including the DF57H connectors, in `board.yaml` under `export`. Use the method in
+- [ ] **Work out JLC's placement corrections** for the parts listed as not worked out, including the Pico-EZmate connectors, in `board.yaml` under `export`. Use the method in
   `kicad_builder/docs/jlc.md`, then check every part in JLC's placement preview, especially on the back.
 - [ ] Ask JLC about **the board's size (20 x 30 mm, with the module past the edge), panel rails, and parts close to the edges**. Revision A's notes
   list a 70 x 70 mm minimum for Standard assembly and 2.5 mm from parts to the edge ([rev-a/ordering.md](rev-a/ordering.md)).
+  **The connector bodies are 0.08 mm inside the left and right edges,** so ask about panel tabs and V-cuts beside them.
 - [ ] Check live stock. On 2026-11-29 the lowest were the BQ24074 (1,620), 2N7002W (5,376), TPS61023 (10,092) and B3U-3000P (13,548).
+  On 2026-11-30 the Pico-EZmate headers had 33,789 (2-pin), 13,915 (3-pin) and 13,125 (4-pin).
 - [ ] Turn on `checks.release`, run every check, and export the order files.
 
 ## Firmware

@@ -23,9 +23,9 @@ BLOCKS = {
                 ("R_DATA", 0, 1, "U_LS", 7, "R", 0.3), ("R_CLK", 0, 1, "U_LS", 6, "R", -0.3)],
 }
 CONNECTORS = ("J_BAT", "J_LED", "J_SPK", "J_TRIG", "J_MODE")
-CONN_EDGE = 2.55                            # connector origin to the board edge: the solder tab pads are then 0.3 mm inside it
+CONN_EDGE = 2.60                            # connector origin to the board edge: the solder tab pads are then 0.3 mm inside it
 CONN_BOTTOM = 7.6                           # lowest courtyard edge of a connector above the USB edge: clear of the USB-C legs
-ACCESS = 1.0                                # inboard of each connector, where the plug is levered out: no tall parts
+ACCESS = 1.0                                # inboard of each connector, room to take the plug out: no tall parts
 TALL = ("U_LDO", "Q_PWR", "D_TRIG", "D_USB", "Q_HOLD", "L_BOOST", "C_VSYS", "C_BST_OUT1", "C_BST_OUT2", "C_MCU_BULK", "U_AMP",
         "U_CHG", "U_IMU", "U_LS", "C_CHG_IN", "C_CHG_OUT", "C_CHG_BAT", "C_LDO_IN", "C_LDO_OUT", "C_AMP_BULK", "C_BST_IN")
 

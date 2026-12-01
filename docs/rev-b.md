@@ -12,9 +12,35 @@ Asked for by the owner on 2026-11-29. Revision A (30 x 46 mm) is on the git bran
 | Boost converter for the LEDs' 5 V | TPS61023, set to 4.95 V |
 | No LED power switch. The processor may control the converter | TPS2553 removed. `LED_EN` turns the converter on and off |
 | No thermistor connector. Fit the board thermistor | TH1 fitted. The connector, its ESD diode and its 0 ohm link are removed |
-| Battery connector in the same series as the rest | Hirose DF57H, **3 pins** (below). It was Micro-Lock Plus until 2026-11-30 |
+| Battery connector in the same series as the rest | Molex Pico-EZmate, **3 pins** (below). It was Micro-Lock Plus, then Hirose DF57H, until 2026-11-30 |
 | No mounting holes | None |
 | As small as possible | **20 x 30 mm**, plus 6 mm for the antenna. It has 57 % less area than revision A, and 86 parts instead of 109 |
+
+## Connector change, 2026-11-30
+
+**The owner chose Molex Pico-EZmate connectors to replace the Hirose DF57H ones,** because ready-made cables are sold for them. The
+DF57H needs difficult crimping with an expensive tool, and no ready-made DF57 cables were found. JST ACH and Molex Pico-Clasp were
+looked at too.
+
+| | Hirose DF57H | Molex Pico-EZmate |
+|---|---|---|
+| Header | DF57H-2P/3P/4P-1.2V(21) | 78171-0002, -0003 and -0004 (C505023, C564183, C588524) |
+| Height with the plug | 1.4 mm | 1.55 mm |
+| Current per contact, 28 AWG | 2 A (3-pin) | **1.5 A** |
+| Lock | Swing lock | Friction lock |
+| Ready-made cables | None found | Molex 36920 series: a plug at each end, 28 AWG on the sheet that was read (5-pin) |
+| Body to board edge | 0.47 mm | **0.08 mm** |
+
+- **Nothing was moved or re-routed.** In KiCad's footprints, the pads have the same sizes and positions. All 747 tracks, 150 vias
+  and the other 81 parts are the same, and so are the supply copper results. Only the ground pour on the back changed when it was
+  refilled: it grew by 0.3 mm2. The connectors' origins are 0.05 mm nearer the middle of the board, because KiCad puts them in a
+  different place.
+- **Not checked against Molex's drawings,** because molex.com timed out. That covers the pads, pin 1 and any no-copper area. KiCad and
+  EasyEDA agree on pin 1. The DF57H's no-copper area was kept, so it is not Molex's.
+- **The bodies almost reach the board's edge,** and a board cut slightly small could put them past it.
+- **Molex's sheet for the 2-pin header gives 10 matings.** JLC lists the 3-pin header as tin plated, but DigiKey lists it as gold.
+
+The sections below that name the DF57H describe the layout as it was first chosen, with those connectors.
 
 ## Layout change, 2026-11-30
 
@@ -57,8 +83,8 @@ first six. The last three came with the new layout.
    cutting it.
 4. **The bulk capacitors are smaller:** one 22 uF instead of three 100 uF. This suits lower volume. The effect of sudden loads
    was not simulated.
-5. **The fuse is 2 A** (Littelfuse 0467002, 0603), chosen when the battery connector was rated at 1.5 A per contact. The DF57H's 2 A
-   rating does not change it.
+5. **The fuse is 2 A** (Littelfuse 0467002, 0603), chosen when the battery connector was rated at 1.5 A per contact, as the
+   Pico-EZmate is now.
 6. **Some parts use smaller packages:** USB ESD (SOT-666), the diodes and Q2 (SOT-323), the wire ESD diodes (DFN1006), and the 0603
    resistors (0402). Q1, the regulator, charger, amplifier, motion sensor and module have not changed.
 7. **The buttons are on the back**, on the other side from USB-C. Check that they can be pressed with a cable plugged in.
@@ -99,10 +125,10 @@ for the whole board. Not measured.
 
 ## Battery fuse: 2 A
 
-Revision A's rule still applies: choose the fuse from the most current the board can take. Hirose's catalogue rates the 3-pin DF57H
-at 2 A per contact **with 28 AWG wire**, and thinner wire lowers that. The board's 1.5 A limit was not raised.
+Revision A's rule still applies: choose the fuse from the most current the board can take. Molex rates the Pico-EZmate at
+1.5 A per contact **with 28 AWG wire**, the same as the board's limit. **That leaves no margin.**
 
-- **Continuous:** 1.5 A, which is 75 % of its rating (Littelfuse). The fuse now sets the limit, not the connector.
+- **Continuous:** 1.5 A, which is 75 % of its rating (Littelfuse). The connector has the same limit.
 - **Overload:** it opens within 5 s at 4 A. **Between about 2 A and 4 A it may take much longer, or never open,** so the
   firmware must limit the current.
 - **Melting I2t:** 0.19 A2s nominal. Cold resistance: 28 mohm. Its breaking capacity is 35 A (revision A's was 50 A), so check that the

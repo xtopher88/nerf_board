@@ -5020,7 +5020,7 @@
 				)
 			)
 		)
-		(property "Footprint" "nerf_board:Hirose_DF57H-4P-1.2V_1x04-1MP_P1.20mm_Vertical"
+		(property "Footprint" "nerf_board:Molex_Pico-EZmate_78171-0004_1x04-1MP_P1.20mm_Vertical_SmallCourtyard"
 			(at 381 78.74 0)
 			(hide yes)
 			(effects
@@ -5047,7 +5047,7 @@
 				)
 			)
 		)
-		(property "MPN" "Hirose DF57H-4P-1.2V(21)"
+		(property "MPN" "Molex 78171-0004"
 			(at 381 78.74 0)
 			(hide yes)
 			(effects
@@ -5056,7 +5056,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C506727"
+		(property "LCSC" "C588524"
 			(at 381 78.74 0)
 			(hide yes)
 			(effects

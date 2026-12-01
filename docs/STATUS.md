@@ -8,7 +8,10 @@ Updated 2026-11-30. This page covers **revision B, the small board**, on the bra
 ## In short
 
 - **20 x 30 mm, 4 layers, about 6.5 mm thick, fully routed.** 86 parts, 69 of them on the back.
-- **The owner chose this layout on 2026-11-30:** Hirose DF57H connectors, USB-C on the front, and a cleaner layout
+- **Connectors: Molex Pico-EZmate, chosen by the owner on 2026-11-30** to replace the Hirose DF57H, because ready-made cables are sold
+  for them. Nothing was moved or re-routed ([connector change](rev-b.md#connector-change-2026-11-30)). **The footprints have not been
+  checked against Molex's drawings, including which end is pin 1.** The DF57H board is commit `a71b942`.
+- **The owner chose this layout on 2026-11-30,** when it had Hirose DF57H connectors: USB-C on the front, and a cleaner layout
   ([what changed](rev-b.md#layout-change-2026-11-30)). The first revision B layout is in commit `ac84d10`.
 - **Not ready to order.** `checks.release` is off and there are no JLC order files. Revision A's files were removed from this branch,
   because they would build the wrong board.
@@ -29,7 +32,9 @@ Updated 2026-11-30. This page covers **revision B, the small board**, on the bra
 | Power latch simulations | Run on 2026-11-29, and not again for this layout, because the latch parts have not changed. No run with revision B's values failed, and the margins are wider than revision A's |
 
 `build/route/final/` holds the routed board and the files it was made from. `build/accepted_check/` is a clean, unrouted build of the final
-design. Its parts, nets and printed text match the routed board, and the project checks use its placement report. The trial is in `build/df57_clean/`.
+design. Its parts, nets and printed text match the routed board, and the project checks use its placement report. The DF57H layout's
+trial is in `build/df57_clean/`, and its clean build is in `build/accepted_check_df57h/`. **`build/route/final/` still has the DF57H
+connectors.** The connector change was tested in `build/ezmate_trial/`, from the clean build in `build/ezmate_clean/`.
 None of these are in git.
 
 ## Rules to keep
@@ -46,9 +51,10 @@ None of these are in git.
 
 None of these are committed:
 
-- **Shared parts library** (`C:\Projects\KiCad\parts`): the DF57H footprints and 3D models, the module footprint without vias, the 4-way
+- **Shared parts library** (`C:\Projects\KiCad\parts`): the Pico-EZmate footprints (not checked against Molex's drawings), their
+  records and their EasyEDA 3D models (licence not recorded, so do not publish them), the DF57H footprints and 3D models (no longer used here), the module footprint without vias, the 4-way
   Micro-Lock Plus footprint (505567-0471) and its simplified 3D model (no longer used here), the TPS61023 symbol, and their records. Copies of the
   footprints this board uses are in `pcb/nerf_board.pretty`, but the 3D models are not. Hirose's model licence is not recorded. `parts.yaml` already had uncommitted servo_driver changes.
-- **Datasheets** (`C:\Projects\AI_Design\datasheets`): Hirose DF57, TPS61023, SN74LVC2T45, Omron B3U, Littelfuse 467, BAT54CWT1G, PESD5V0S1BL,
+- **Datasheets** (`C:\Projects\AI_Design\datasheets`): Molex 78171-0002 and 36920-0506 (part sheets, not drawings), Hirose DF57, TPS61023, SN74LVC2T45, Omron B3U, Littelfuse 467, BAT54CWT1G, PESD5V0S1BL,
   USBLC6-2P6, 2N7002W and the inductor's. Not all of them have been read fully.
 - **kicad_builder:** new entries in `docs/lessons.md`, which already had uncommitted changes. The engine's code has not changed.

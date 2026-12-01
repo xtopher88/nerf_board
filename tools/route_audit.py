@@ -111,14 +111,15 @@ for z in b.Zones():
             under.append((z.GetNetname(), "pour", round(q.Area() / 1e12, 2)))
 check("only ground copper under USB-C's shell", not under, under or f"{x1 - x0:.1f} x {y1 - y0:.1f} mm")
 
-# Hirose's plugs are levered out from the contact side. Parts over 0.65 mm high there get in the way
+# Room to take a plug out, on the contact side. It was set for Hirose's DF57H plugs, which are levered out there. How Molex's
+# Pico-EZmate plugs come out is not known yet, so the same area is kept. Parts over 0.65 mm high there get in the way
 LOW = ("R_0402", "C_0402", "D_SOD-882", "SOT-563", "SOT-666", "R_0603", "Fuse_0603", "TestPoint")
 near = []
 for f in b.GetFootprints():
-    if "DF57" in f.GetFPIDAsString():
+    if "Pico-EZmate" in f.GetFPIDAsString():
         pins = [box(q) for q in f.Pads() if q.GetNumber() != "MP"]
         side = 1 if T(f.GetPosition().x) < (T(b.GetBoardEdgesBoundingBox().GetLeft()) + T(b.GetBoardEdgesBoundingBox().GetRight())) / 2 else -1
-        xs = sorted((T(f.GetPosition().x) + side * 2.575, T(f.GetPosition().x) + side * 3.6))       # the plug's overhang, then 1 mm
+        xs = sorted((T(f.GetPosition().x) + side * 2.525, T(f.GetPosition().x) + side * 3.55))       # the DF57H plug's overhang, then 1 mm
         zone = (xs[0], min(q[1] for q in pins) - 0.3, xs[1], max(q[3] for q in pins) + 0.3)
         for g in b.GetFootprints():
             if g is not f and g.IsFlipped() == f.IsFlipped() and not any(k in g.GetFPIDAsString() for k in LOW):
@@ -126,7 +127,7 @@ for f in b.GetFootprints():
                 body = (min(q[0] for q in r), min(q[1] for q in r), max(q[2] for q in r), max(q[3] for q in r))
                 if gap(body, zone) <= 0:
                     near.append((f.GetValue(), g.GetReference(), g.GetValue()))
-check("no tall part within 1 mm of where a plug is levered out", not near, near or "")
+check("no tall part within 1 mm of where a plug is taken out", not near, near or "")
 
 bat = next(f for f in b.GetFootprints() if f.GetValue() == "BATTERY")
 line = {p.GetNetname(): p.GetPosition() for p in bat.Pads() if p.GetNumber() in ("1", "3")}

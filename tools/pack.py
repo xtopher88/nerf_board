@@ -8,7 +8,7 @@ What it places and how it judges the result is in pack_blocks.py. The search is 
 
 Three things keep the result tidy:
   - the support parts round each IC are drawn once, by relation to its pads, and move as one block
-  - the connectors slide along the left and right edges. Tall parts stay away from where a plug is levered out
+  - the connectors slide along the left and right edges. Tall parts stay away from where a plug is taken out
   - neighbours are rewarded for lining up, and charged for being close together
 
 It writes every run to build/pack/runs.json, and the best to build/pack/anchors.yaml, to paste into board.yaml after
