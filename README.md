@@ -19,7 +19,7 @@ The board only senses the trigger and other switches. It does not drive flywheel
 
 > [!WARNING]
 > **This is revision B, a smaller design that has not been built or tested, or had a full design review.** The schematic is
-> complete and the board is routed, but it is **not ready to order** and has no order files. See [docs/STATUS.md](docs/STATUS.md).
+> complete and the board is routed, but it is **not ready to order** and has no order files here. See [docs/STATUS.md](docs/STATUS.md).
 > Revision A (30 x 46 mm) is on the `order-files-rev-a` branch, and [docs/rev-b.md](docs/rev-b.md) lists what changed.
 > **There is no firmware in this repository yet.** Figures below come from datasheets and calculations, not measurements.
 

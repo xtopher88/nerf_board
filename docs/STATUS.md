@@ -1,6 +1,7 @@
 # Status and where to pick up
 
-Updated 2026-11-30. This page covers **revision B, the small board**, on the branch `minimal_v2`. Start here, then read
+Updated 2026-11-30. This page covers **revision B, the small board**, which has been the main version, on the branch `main`,
+since 2026-11-30. It was made on `minimal_v2`. Start here, then read
 [rev-b.md](rev-b.md) for the decisions and numbers, and [TODO.md](TODO.md) for what is left.
 
 **Revision A** (30 x 46 mm) is on the branch `order-files-rev-a`, with its order files. Its notes are in [rev-a/](rev-a/).
@@ -13,8 +14,9 @@ Updated 2026-11-30. This page covers **revision B, the small board**, on the bra
   checked against Molex's drawings, including which end is pin 1.** The DF57H board is commit `a71b942`.
 - **The owner chose this layout on 2026-11-30,** when it had Hirose DF57H connectors: USB-C on the front, and a cleaner layout
   ([what changed](rev-b.md#layout-change-2026-11-30)). The first revision B layout is in commit `ac84d10`.
-- **Not ready to order.** `checks.release` is off and there are no JLC order files. Revision A's files were removed from this branch,
-  because they would build the wrong board.
+- **Not ready to order.** `checks.release` is off. Draft JLC files can be made for checking JLC's quote and placement preview
+  ([ordering.md](ordering.md)). They are not in git until the preview has been checked. Revision A's files were removed, because they would
+  build the wrong board.
 - **Existing signals kept their module pins.** `LED_CLK` (GPIO7) and `LED_DATA` (GPIO15) use pins freed by revision A's LED outputs.
 - **For the owner to confirm:** the choices in [rev-b.md](rev-b.md#choices-to-confirm), especially the 3-pin battery
   connector, the new buttons (now on the back), the module's fewer ground vias, and the thermistor that measures the board instead of the cell.
@@ -26,7 +28,7 @@ Updated 2026-11-30. This page covers **revision B, the small board**, on the bra
 | ERC, and the schematic against the board | 0 violations, 0 differences |
 | KiCad's netlist against `design.py` | All 278 pins match |
 | DRC | **0 errors, 0 open connections.** 16 silkscreen warnings: 15 near the board edge, and 1 over bare copper |
-| Project checks, with release off | 17 passed, 15 skipped, none failed. Skipped: 3 need JLC order files, 2 are release-only, 6 have no limit set, 1 needs an approved placement, and 3 do not apply |
+| Project checks, with release off | With the draft JLC files: 20 passed, 12 skipped, none failed. Without them: 17 passed, 15 skipped. The other skips: 2 are release-only, 6 have no limit set, 1 needs an approved placement, and 3 do not apply |
 | `tools/route_audit.py` | Everything passes. In1 has no tracks, and the ground and 3.3 V planes are each one piece |
 | `tools/power_check.py` | At most 14.5 mV lost on any single path ([rev-b.md](rev-b.md#supply-copper)) |
 | Power latch simulations | Run on 2026-11-29, and not again for this layout, because the latch parts have not changed. No run with revision B's values failed, and the margins are wider than revision A's |

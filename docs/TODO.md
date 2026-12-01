@@ -54,11 +54,12 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 
 - [ ] **Look at the battery marks again.** The - is level with pin 3, but the charger's pin 1 triangle is close to it. There is no other clear space,
   so moving it further away means moving parts.
-- [ ] **Work out JLC's placement corrections** for the parts listed as not worked out, including the Pico-EZmate connectors, in `board.yaml` under `export`. Use the method in
-  `kicad_builder/docs/jlc.md`, then check every part in JLC's placement preview, especially on the back.
+- [ ] **Check every part in JLC's placement preview** ([ordering.md](ordering.md)), especially on the back. Start with D1, D2, U7, SW1, SW2,
+  L1 and D4 to D7, which could not be compared. Add the order files to git only after this.
 - [ ] Ask JLC about **the board's size (20 x 30 mm, with the module past the edge), panel rails, and parts close to the edges**. Revision A's notes
   list a 70 x 70 mm minimum for Standard assembly and 2.5 mm from parts to the edge ([rev-a/ordering.md](rev-a/ordering.md)).
   **The connector bodies are 0.08 mm inside the left and right edges,** so ask about panel tabs and V-cuts beside them.
+- [ ] **Check the charger's stock (C54313).** It was 1,620 on 2026-11-29 and 533 on 2026-11-30.
 - [ ] Check live stock. On 2026-11-29 the lowest were the BQ24074 (1,620), 2N7002W (5,376), TPS61023 (10,092) and B3U-3000P (13,548).
   On 2026-11-30 the Pico-EZmate headers had 33,789 (2-pin), 13,915 (3-pin) and 13,125 (4-pin).
 - [ ] Turn on `checks.release`, run every check, and export the order files.

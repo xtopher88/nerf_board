@@ -201,11 +201,11 @@ rules:
       (constraint hole_clearance (min 0.28mm)))
 
 export:
-  # What JLC's own parts need in the placement file, for the parts that revision A also used: worked out for revision A on
-  # 2026-11-29 by comparing footprints (kicad_builder/docs/jlc.md), and never checked in JLC's preview. `rotate` is
+  # What JLC's own parts need in the placement file: worked out by comparing footprints and pin names (kicad_builder/docs/jlc.md),
+  # and never checked in JLC's preview. Revision A's were compared on 2026-11-29 and the rest on 2026-11-30. `rotate` is
   # counter-clockwise, seen from the part's own side.
-  # NOT WORKED OUT YET, so do not order: C82467 (BAT54CW), C190607 (2N7002W), C15999 (USB ESD), C919459 (boost), C15741 (level
-  # shifter), C963349 (buttons), C505023, C564183 and C588524 (Pico-EZmate connectors), C84374 (ESD diodes), C5832370 (inductor)
+  # NOT COMPARED, because EasyEDA refused more requests (HTTP 403), so check these first in the preview: C82467 (BAT54CW, D1 and D2),
+  # C919459 (boost, U7), C963349 (buttons), C84374 (ESD diodes, either way round) and C5832370 (inductor, either way round)
   jlc_corrections:
     C110499: {rotate: 180}                       # Q_PWR
     C485517: {rotate: -90}                       # U_LDO
@@ -213,6 +213,10 @@ export:
     C910544: {rotate: -90}                       # U_AMP
     C2913202: {move: [0, -3.627]}                # U_MCU: JLC's origin is the middle of its pads
     C165948: {move: [0, 1.424]}                  # J_USB: from the four shell legs, which hold it in place
+    C588524: {rotate: 90}                        # J_LED. The 2-pin and 3-pin Pico-EZmate headers need nothing
+    C190607: {rotate: -90}                       # Q_HOLD
+    C15999: {rotate: 180}                        # U_ESD. The wrong way round, it would swap VBUS and ground
+    C15741: {rotate: 180}                        # U_LS
 
 checks:
   release: false     # revision B is not released
