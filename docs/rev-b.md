@@ -55,8 +55,10 @@ The placement is the same: no part moved. Only the copper changed.
 
 - **U1 (ST USBLC6-2P6) has ST's land pattern** (datasheet Figure 20, `parts:ST_USBLC6-2P6_SOT-666`). KiCad's pads covered only about half of
   each lead. With ST's pads the rows are 0.62 mm apart, so the two vias that were between them no longer fit. The part joins pins 1 and 6,
-  and 3 and 4, inside, and ST's Figure 18 routes each data line in at one pin and out at the opposite one. The footprint marks those pairs as
-  jumper pad groups, so KiCad treats them as joined. **The USB pair now passes through U1, with no copper between its rows.** GND and VBUS
+  and 3 and 4, inside, and ST routes each data line in at one pin and out at the opposite one (DS4260 rev 7, Figures 15 and 17). **The owner
+  drew it that way:** USB-C's lines go to pins 1 and 3 (`USB_DM`, `USB_DP`), and pins 6 and 4 go to the 22 ohm resistors on their own nets
+  (`ESD_DM`, `ESD_DP`). The routed copper already ran that way, so only those nets' names changed on the board. **The USB pair passes through U1,
+  with no copper between its rows.** GND and VBUS
   leave pins 2 and 5 into that gap on fixed tracks (`STUBS` in `tools/pack_blocks.py`). GND then goes about 2 mm to USB-C's shell, and VBUS
   goes up to its via. There is no room for a via at the ends of the gap on the back (the mode pull-up below, the battery marks above).
 - **U8 (TI SN74LVC2T45) has TI's land pattern** (DCU0008A, `parts:VSSOP-8_TI_DCU0008A`): 0.20 mm between pads instead of 0.15 mm, and 0.6 times

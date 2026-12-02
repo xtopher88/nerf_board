@@ -3,7 +3,7 @@
 	(generator "pcbnew")
 	(generator_version "10.0")
 	(layer "F.Cu")
-	(descr "ST USBLC6-2P6 (SOT-666) with ST's land pattern (datasheet Doc ID 11265 Rev 5, Figure 20): pads 0.30 x 0.99 mm, 0.50 mm pitch, 0.62 mm between rows, 2.60 mm overall. Pins 1 and 6 (I/O1) and pins 3 and 4 (I/O2) are joined inside the part, so they are jumper pad groups, for ST's flow-through layout (Figure 18)")
+	(descr "ST USBLC6-2P6 (SOT-666) with ST's land pattern (datasheet Doc ID 11265 Rev 5, Figure 20): pads 0.30 x 0.99 mm, 0.50 mm pitch, 0.62 mm between rows, 2.60 mm overall. Pins 1 and 6 (I/O1), and 3 and 4 (I/O2), are joined inside the part: route each line in at one and out at the other (ST's Figure 18)")
 	(tags "SOT-666 USBLC6-2P6 ST")
 	(property "Reference" "REF**"
 		(at 0 -2 0)
@@ -55,7 +55,6 @@
 	)
 	(attr smd)
 	(duplicate_pad_numbers_are_jumpers no)
-	(jumper_pad_groups ("1" "6") ("3" "4"))
 	(fp_line
 		(start 0.65 -0.99)
 		(end -0.4 -0.99)

@@ -41,7 +41,6 @@ class Design(BaseDesign):
           "SOD882": "Diode_SMD:D_SOD-882",
           "SOT323": "Package_TO_SOT_SMD:SOT-323_SC-70",
           "SOT563": "Package_TO_SOT_SMD:SOT-563",
-          "SOT666": "parts:ST_USBLC6-2P6_SOT-666",
           "VSSOP8": "parts:VSSOP-8_TI_DCU0008A",
           "L2520": "Inductor_SMD:L_Changjiang_FTC252012S",
           "F0603": "Fuse:Fuse_0603_1608Metric",
@@ -51,7 +50,7 @@ class Design(BaseDesign):
           "EZMATE_3": "parts:Molex_Pico-EZmate_78171-0003_1x03-1MP_P1.20mm_Vertical_SmallCourtyard",
           "EZMATE_4": "parts:Molex_Pico-EZmate_78171-0004_1x04-1MP_P1.20mm_Vertical_SmallCourtyard"}
     HEIGHT = {**BaseDesign.HEIGHT, "WROOM1": 3.1, "USBC": 3.3, "VQFN16": 1.0, "TQFN16": 0.8, "LGA14": 0.87,
-              "SOD882": 0.5, "SOT323": 1.1, "SOT563": 0.6, "SOT666": 0.6, "VSSOP8": 0.9, "L2520": 1.2, "F0603": 0.6,
+              "SOD882": 0.5, "SOT323": 1.1, "SOT563": 0.6, "VSSOP8": 0.9, "L2520": 1.2, "F0603": 0.6,
               "B3U": 1.35, "TPD1": 0.0, "EZMATE_2": 1.55, "EZMATE_3": 1.55, "EZMATE_4": 1.55}
     NO_BOM = (*BaseDesign.NO_BOM, "TPD1")
 
@@ -130,8 +129,8 @@ def build():
     d.sheet("charge", "USB-C, battery and charging")
     # =====================================================================================
     d.group("usb", "USB-C port",
-            "USB 2.0 device. A separate 5.1k on each CC pin. The ESD array's two pins per line are the same node, so each "
-            "line is wired to both. 22 ohm in series at the module, as Espressif suggests.")
+            "USB 2.0 device. A separate 5.1k on each CC pin. Each data line passes through the ESD array, in at pin 1 or 3 "
+            "and out at the opposite pin (ST's flow-through layout). 22 ohm in series at the module, as Espressif suggests.")
     d.add("J", "Connector:USB_C_Receptacle_USB2.0_16P", "TYPE-C-31-M-12", "USBC",
           {"A4": "VBUS", "A9": "VBUS", "B4": "VBUS", "B9": "VBUS",
            "A1": "GND", "A12": "GND", "B1": "GND", "B12": "GND", "SH": "GND", "A5": "CC1", "B5": "CC2",
@@ -139,11 +138,11 @@ def build():
           tag="J_USB", lcsc="C165948", mpn="Korean Hroparts TYPE-C-31-M-12", note="USB edge, between BOOT and RESET")
     d.r("CC1", "GND", "5.1k", tag="R_CC1")
     d.r("CC2", "GND", "5.1k", tag="R_CC2")
-    d.add("U", "Power_Protection:USBLC6-2P6", "USBLC6-2P6", "SOT666",
-          {1: "USB_DM", 6: "USB_DM", 3: "USB_DP", 4: "USB_DP", 5: "VBUS", 2: "GND"},
-          tag="U_ESD", lcsc="C15999", mpn="ST USBLC6-2P6", note="Place at the connector")
-    d.r("USB_DM", "MCU_DM", "22", tag="R_DM", note="Place at the module")
-    d.r("USB_DP", "MCU_DP", "22", tag="R_DP", note="Place at the module")
+    # The data lines pass through U_ESD, in at pins 1 and 3 and out at 6 and 4 (ST DS4260 rev 7, Figures 15 and 17; owner, 2026-12-01).
+    # D- on I/O1 (pins 1 and 6), where the routing put it
+    d.usb_esd("USB_DP", "USB_DM", "ESD_DP", "ESD_DM", dm_first=True, tag="U_ESD", note="Place at the connector")
+    d.r("ESD_DM", "MCU_DM", "22", tag="R_DM", note="Place at the module")
+    d.r("ESD_DP", "MCU_DP", "22", tag="R_DP", note="Place at the module")
 
     d.group("battery", "Battery input and voltage sense",
             "Pin 1 = +, pin 2 = not connected, pin 3 = -. Three pins, so the battery plug matches no other connector on the "

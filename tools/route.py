@@ -152,7 +152,7 @@ def main():
             layers.update(v["mm"])
         print("track length, not counting GND and 3V3:", {k: round(x) for k, x in layers.items()}, "| vias:",
               sum(v["vias"] for v in sig.values()), "| GND and 3V3 vias:", sum(v["vias"] for n, v in nets.items() if n not in sig))
-        for n in ("VBAT_IN", "VBAT", "CHG_OUT", "VSYS", "VLED", "BST_SW", "VBUS", "SPK_P", "SPK_N", "USB_DP", "USB_DM", "MCU_DP", "MCU_DM"):
+        for n in ("VBAT_IN", "VBAT", "CHG_OUT", "VSYS", "VLED", "BST_SW", "VBUS", "SPK_P", "SPK_N", "USB_DP", "USB_DM", "ESD_DP", "ESD_DM", "MCU_DP", "MCU_DM"):
             if n in nets:
                 print(f"   {n:<8} {nets[n]}")
         print("pours (pieces, mm2):", data["fills"])

@@ -58,15 +58,15 @@ The positions are in `board.yaml`. Everything after "From here on", and nothing 
   along them, and narrow only to reach small pins. Their vias are 0.6 mm with a 0.3 mm hole. These meet the JLC limits in `board.yaml`. The small
   vias are exactly at its 0.45 mm limit for no extra cost.
 - **USB:** D+ is 13.7 mm and D- is 16.0 mm, counting both sides of the resistors. Both stay on the front, with no vias. The router
-  does this pair first, then locks it. Each line goes into U1 at one pin and out at the opposite one: the part joins them inside (ST's
-  Figure 18), and its footprint marks them as jumper pad groups. At USB full speed (12 Mbit/s) the difference should not matter. Impedance was not calculated.
+  does this pair first, then locks it. Each line goes into U1 at one pin and out at the opposite one, as ST draws it: `USB_DM` and
+  `USB_DP` from USB-C to pins 1 and 3, then `ESD_DM` and `ESD_DP` from pins 6 and 4 to the resistors, then `MCU_DM` and `MCU_DP`. The lengths count all three. At USB full speed (12 Mbit/s) the difference should not matter. Impedance was not calculated.
 - **USB-C's shell:** on the front, only ground copper is under the 9.0 x 6.0 mm checked area. That leaves out a 1 mm strip behind the
   pins, where D-'s short link runs. The first layout had power vias under the shell.
 - **Fixed vias:** six positions are reserved in `pack_blocks.py` (`ESCAPES`), for USB-C pins that the USB pair closes in and for the module's centre
   pad. The one at USB-C pin A4 was not needed, so it is left out. The centre pad ended up with 5 ground vias.
 - **Fixed tracks at U1:** with ST's pads, U1's rows are 0.62 mm apart and no via fits between them. GND and VBUS leave its middle pins into
   that gap at 45 degrees, GND down and VBUS up (`STUBS` in `pack_blocks.py`), and the router joins each end to its net. `tools/route_kicad.py`
-  shows the router these tracks, and treats U1's jumper pad groups as one pad each.
+  shows the router these tracks. It also treats any footprint's jumper pad groups as one pad, but U1 no longer has any.
 - **Return paths:** B.Cu signals run over In2, which has cuts for its tracks. This was not simulated.
 - **Ground pads:** high-current ones join the pours solidly. The others need only one spoke (`min_resolved_spokes: 1`), because the
   router also gives each one a track to a via or to grounded copper.

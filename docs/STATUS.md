@@ -64,7 +64,7 @@ None of these are committed:
   Micro-Lock Plus footprint (505567-0471) and its simplified 3D model (no longer used here), the TPS61023 symbol, and their records. Copies of the
   footprints this board uses are in `pcb/nerf_board.pretty`, but the 3D models are not. Hirose's model licence is not recorded. `parts.yaml` already had uncommitted servo_driver changes.
 - **Datasheets** (`C:\Projects\AI_Design\datasheets`): Molex's 781710000-SD drawing (three copies, `78171000N_sd.pdf`) and 3D models, its 78171-0002 and 36920-0506 part sheets, Hirose DF57, TPS61023, SN74LVC2T45, Omron B3U, Littelfuse 467, BAT54CWT1G, PESD5V0S1BL,
-  USBLC6-2P6, 2N7002W and the inductor's. Not all of them have been read fully.
-- **Shared parts library, 2026-12-01:** `ST_USBLC6-2P6_SOT-666` (ST's pads, with pins 1-6 and 3-4 as jumper pad groups) and
+  USBLC6-2P6 (Doc ID 11265 rev 5, and DS4260 rev 7 as `DS_cd00050750.pdf`), 2N7002W and the inductor's. Not all of them have been read fully.
+- **Shared parts library, 2026-12-01:** `ST_USBLC6-2P6_SOT-666` (ST's pads) and
   `VSSOP-8_TI_DCU0008A` (TI's pads), with `checked` records.
 - **kicad_builder:** new entries in `docs/lessons.md`, which already had uncommitted changes. The engine's code has not changed.

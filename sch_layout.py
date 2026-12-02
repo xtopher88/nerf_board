@@ -47,11 +47,12 @@ def usb(c):
     c.w(dp, esd.p(3))
     c.anon("USB_DM", mv(dm, "R", 5), "U", 1, "R")
     c.anon("USB_DP", mv(dp, "R", 5), "D", 1, "R")
-    for near, far, net, out, d in ((1, 6, "USB_DM", "MCU_DM", "U"), (3, 4, "USB_DP", "MCU_DP", "D")):
-        a, b = mv(esd.p(near), "L", 4), mv(esd.p(far), "R", 6)
-        top = mv(a, d, 7)
-        c.w(a, top, (b[0], top[1]), b, esd.p(far))
-        tap = mv(b, d, 3)
+    # Each line goes in at pin 1 or 3 and out at the opposite pin, then through its series resistor (ST's flow-through layout)
+    for far, net, out, d in ((6, "ESD_DM", "MCU_DM", "U"), (4, "ESD_DP", "MCU_DP", "D")):
+        b = mv(esd.p(far), "R", 4)
+        tap = mv(b, d, 3)                                           # the two resistors 3 grid apart, so their labels clear
+        c.w(esd.p(far), b, tap)
+        c.anon(net, mv(esd.p(far), "R", 2), d, 1, "R")
         e = c.two(net, out, c.w(tap, mv(tap, "R", 2)), "R")
         c.lab(out, c.w(e, mv(e, "R", 1)), "R")
 

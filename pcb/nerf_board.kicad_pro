@@ -240,7 +240,7 @@
       "internal_id": "",
       "mfg": "",
       "mpn": "",
-      "sch_revision": ""
+      "sch_revision": "B"
     },
     "layer_pairs": [],
     "layer_presets": [],
@@ -720,13 +720,38 @@
       {
         "filename": "nerf_board.kicad_sch",
         "name": "nerf_board",
-        "uuid": "00000000-0000-0000-0000-000000000000"
+        "uuid": "082981b4-4a24-598b-862d-20903dedeaa9"
       }
     ],
     "used_designators": "",
     "variants": []
   },
-  "sheets": [],
+  "sheets": [
+    [
+      "082981b4-4a24-598b-862d-20903dedeaa9",
+      "nerf_board"
+    ],
+    [
+      "8757fa92-71c4-5900-a4b4-17057ba00513",
+      "USB-C, battery and charging"
+    ],
+    [
+      "9869103a-0292-5621-8535-f6ec2e25bd49",
+      "Soft power and 3.3 V"
+    ],
+    [
+      "543fbcd3-ba9d-5047-a004-1297c16079c7",
+      "ESP32-S3 module, buttons, status LED and IMU"
+    ],
+    [
+      "8ab84198-b24b-56e9-a2d8-7aa2733f04a2",
+      "Switch inputs and audio"
+    ],
+    [
+      "e6c2b90b-211d-5bae-983a-1d9efd431527",
+      "LED 5 V supply and output"
+    ]
+  ],
   "text_variables": {},
   "tuning_profiles": {
     "meta": {

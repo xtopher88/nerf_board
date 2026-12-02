@@ -28,8 +28,8 @@ LAYERS = (F, BK, IN2)                                                   # maze.p
 # Width class of each net in maze.py: 2 = 0.6 mm (and may use In2), 1 = 0.3 mm. Everything else is 0.15 mm.
 WIDE = {"VBAT_IN": 2, "VBAT": 2, "CHG_OUT": 2, "VSYS": 2, "VLED": 2, "BST_SW": 2, "VBUS": 1, "SPK_P": 1, "SPK_N": 1,
         "+3V3": 1, "GND": 1}
-OUTER_ONLY = ("BST_SW", "SPK_P", "SPK_N", "USB_DP", "USB_DM", "MCU_DP", "MCU_DM")       # never on In2
-NO_VIA = ("USB_DP", "USB_DM", "MCU_DP", "MCU_DM")       # the whole USB pair stays on the side its parts are on
+OUTER_ONLY = ("BST_SW", "SPK_P", "SPK_N", "USB_DP", "USB_DM", "ESD_DP", "ESD_DM", "MCU_DP", "MCU_DM")       # never on In2
+NO_VIA = ("USB_DP", "USB_DM", "ESD_DP", "ESD_DM", "MCU_DP", "MCU_DM")       # the whole USB pair stays on the side its parts are on
 MINOR = ("R", "D", "TH", "TP")               # parts that carry little current: reached with signal-width tracks
 WIDEN = {"VBAT_IN": 1.4, "VBAT": 1.4, "CHG_OUT": 1.4, "VSYS": 1.6, "VLED": 1.4, "BST_SW": 1.0}     # pour width along their wide tracks
 # Allowed under these parts' bodies (their fab outlines), but expensive: tag, cost, whether vias are too

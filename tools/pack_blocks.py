@@ -64,7 +64,7 @@ FROM_TOP = {"U_BOOST": 4.5, "L_BOOST": 5.0, "U_AMP": 3.0,
             "TH_BOARD": 20.5,                               # below the module, whose heat would hide a cold cell
             **dict.fromkeys(CONNECTORS, 5.5)}
 NET_W = {"VSYS": 1.2, "CHG_OUT": 1.2, "VBAT": 1.5, "VBUS": 1.2, "VLED": 1.2, "BST_SW": 6.0, "BST_FB": 3.0, "USB_DP": 2.0,
-         "USB_DM": 2.0, "MCU_DP": 2.0, "MCU_DM": 2.0, "VBAT_IN": 4.0, "SPK_P": 1.5, "SPK_N": 1.5}
+         "USB_DM": 2.0, "ESD_DP": 2.0, "ESD_DM": 2.0, "MCU_DP": 2.0, "MCU_DM": 2.0, "VBAT_IN": 4.0, "SPK_P": 1.5, "SPK_N": 1.5}
 PLANES = ("GND", "+3V3")
 
 FLIP = 1.5                                  # mm of link added when a link's ends are on different sides: it needs vias

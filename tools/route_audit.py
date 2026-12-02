@@ -57,8 +57,8 @@ for t in tracks:
     if t.GetLayer() == IN2:
         use[t.GetNetname()] += T(t.GetLength())
 print("      track on In2, mm:", {n: round(v, 1) for n, v in sorted(use.items(), key=lambda q: -q[1])})
-check("no USB data, speaker or switching net on In2", not set(use) & {"USB_DP", "USB_DM", "MCU_DP", "MCU_DM", "SPK_P", "SPK_N", "BST_SW"})
-for nets in (("USB_DP", "MCU_DP"), ("USB_DM", "MCU_DM")):
+check("no USB data, speaker or switching net on In2", not set(use) & {"USB_DP", "USB_DM", "ESD_DP", "ESD_DM", "MCU_DP", "MCU_DM", "SPK_P", "SPK_N", "BST_SW"})
+for nets in (("USB_DP", "ESD_DP", "MCU_DP"), ("USB_DM", "ESD_DM", "MCU_DM")):
     print("      ", " + ".join(nets), "mm:", round(sum(T(t.GetLength()) for t in tracks if t.GetNetname() in nets), 1),
           "vias:", sum(v.GetNetname() in nets for v in vias))
 
