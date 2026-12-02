@@ -4022,7 +4022,7 @@
 				)
 			)
 		)
-		(property "Footprint" "nerf_board:VSSOP-8_2.3x2mm_P0.5mm"
+		(property "Footprint" "nerf_board:VSSOP-8_TI_DCU0008A"
 			(at 264.16 81.28 0)
 			(hide yes)
 			(effects

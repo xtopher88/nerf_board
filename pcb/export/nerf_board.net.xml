@@ -2,7 +2,7 @@
 <export version="E">
   <design>
     <source>C:\Projects\AI_Design\nerf_board\pcb\nerf_board.kicad_sch</source>
-    <date>2026-11-30T23:34:24</date>
+    <date>2026-12-01T19:47:11</date>
     <tool>Eeschema 10.0.3</tool>
     <sheet number="1" name="/" tstamps="/">
       <title_block>
@@ -763,13 +763,13 @@
     </comp>
     <comp ref="U1">
       <value>USBLC6-2P6</value>
-      <footprint>nerf_board:SOT-666</footprint>
+      <footprint>nerf_board:ST_USBLC6-2P6_SOT-666</footprint>
       <fields>
         <field name="MPN">ST USBLC6-2P6</field>
         <field name="LCSC">C15999</field>
         <field name="Function">U_ESD</field>
         <field name="Note">Place at the connector</field>
-        <field name="Footprint">nerf_board:SOT-666</field>
+        <field name="Footprint">nerf_board:ST_USBLC6-2P6_SOT-666</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>
@@ -2853,13 +2853,13 @@
     </comp>
     <comp ref="U8">
       <value>SN74LVC2T45DCUR</value>
-      <footprint>nerf_board:VSSOP-8_2.3x2mm_P0.5mm</footprint>
+      <footprint>nerf_board:VSSOP-8_TI_DCU0008A</footprint>
       <fields>
         <field name="MPN">TI SN74LVC2T45DCUR</field>
         <field name="LCSC">C15741</field>
         <field name="Function">U_LS</field>
         <field name="Note">DIR high: A to B</field>
-        <field name="Footprint">nerf_board:VSSOP-8_2.3x2mm_P0.5mm</field>
+        <field name="Footprint">nerf_board:VSSOP-8_TI_DCU0008A</field>
         <field name="Datasheet"/>
         <field name="Description"/>
       </fields>

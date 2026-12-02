@@ -1,0 +1,200 @@
+(footprint "VSSOP-8_TI_DCU0008A"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "VSSOP-8 (TI DCU0008A) with TI's example land pattern (4225266/A 09/2014): pads 0.85 x 0.30 mm, 0.50 mm pitch, 3.1 mm overall")
+	(tags "VSSOP DCU0008A TI")
+	(property "Reference" "REF**"
+		(at 0 -1.95 0)
+		(layer "F.SilkS")
+		(uuid "04280f58-bb24-4ea2-9b1b-c40326556cde")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" "VSSOP-8_TI_DCU0008A"
+		(at 0 1.95 0)
+		(layer "F.Fab")
+		(uuid "dd9e63ad-97a5-4688-86d5-35fccd8d6481")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b8930e01-05c8-4b4d-bcea-47a3943f6d72")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "15b0a092-01dd-4068-8c6f-4e3bd9ed838e")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "KiLib_Generator" "package/gullwing"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "43b17c03-f701-49ac-bdeb-8831e314924d")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -1.105568 -1.185)
+		(end 1.26 -1.185)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "43b34595-2232-4054-b85e-8d27857d48dc")
+	)
+	(fp_line
+		(start 1.26 1.185)
+		(end -1.26 1.185)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(layer "F.SilkS")
+		(uuid "6c36d6ab-5794-444b-bd95-a25b42c0a727")
+	)
+	(fp_poly
+		(pts
+			(xy -1.4 -1.19) (xy -1.54 -1.38) (xy -1.26 -1.38)
+		)
+		(stroke
+			(width 0.12)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "a94cc8e5-32c1-49fd-947b-e33543fe5d8d")
+	)
+	(fp_rect
+		(start -1.8 -1.3)
+		(end 1.8 1.3)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "112142fc-2317-44ea-a63d-3c257ea2954a")
+	)
+	(fp_poly
+		(pts
+			(xy -0.65 -1) (xy 1.15 -1) (xy 1.15 1) (xy -1.15 1) (xy -1.15 -0.5)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "1f0c0e71-5ffa-430b-88ab-43ac3f248ec1")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(uuid "f0fca0c2-8c02-40cf-bab8-d570fb3951fb")
+		(effects
+			(font
+				(size 0.57 0.57)
+				(thickness 0.09)
+			)
+		)
+	)
+	(pad "1" smd roundrect
+		(at -1.125 -0.75)
+		(size 0.85 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "e9141326-737f-44e3-9d54-01ca17f01ca7")
+	)
+	(pad "2" smd roundrect
+		(at -1.125 -0.25)
+		(size 0.85 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "3c1a5a9b-c31d-4510-818e-30ae1d7c524e")
+	)
+	(pad "3" smd roundrect
+		(at -1.125 0.25)
+		(size 0.85 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "fd3696fc-f69c-4825-994e-f752666663f8")
+	)
+	(pad "4" smd roundrect
+		(at -1.125 0.75)
+		(size 0.85 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "16dd50de-1d86-4f1d-bad1-9fb442e05fc8")
+	)
+	(pad "5" smd roundrect
+		(at 1.125 0.75)
+		(size 0.85 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "8f837570-9e84-4021-899c-332c1d6dd17f")
+	)
+	(pad "6" smd roundrect
+		(at 1.125 0.25)
+		(size 0.85 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "24833462-ba83-4f8c-9a62-96fea10927aa")
+	)
+	(pad "7" smd roundrect
+		(at 1.125 -0.25)
+		(size 0.85 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "86b9fe19-d009-4721-88d1-404f716ebec6")
+	)
+	(pad "8" smd roundrect
+		(at 1.125 -0.75)
+		(size 0.85 0.3)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.25)
+		(uuid "5ddbd378-2cee-4e77-966d-0e0eccd760dd")
+	)
+	(embedded_fonts no)
+	(model "${KICAD10_3DMODEL_DIR}/Package_SO.3dshapes/VSSOP-8_2.3x2mm_P0.5mm.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

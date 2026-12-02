@@ -1,6 +1,7 @@
 # Floor plan and routing: revision B
 
-**20 x 30 mm, routed and chosen by the owner on 2026-11-30.** It replaces the first revision B layout, which had Micro-Lock
+**20 x 30 mm, placed and chosen by the owner on 2026-11-30, and re-routed on 2026-12-01 for U1's and U8's new footprints**
+([footprint change](rev-b.md#footprint-change-2026-12-01)). It replaces the first revision B layout, which had Micro-Lock
 connectors ([what changed](rev-b.md#layout-change-2026-11-30)). Revision A's floor plan is in
 [rev-a/floor-plan.md](rev-a/floor-plan.md). Directions are **as seen from the front**, as in `board.yaml`. From the back, left and right swap.
 
@@ -56,20 +57,25 @@ The positions are in `board.yaml`. Everything after "From here on", and nothing 
 - **Sizes:** signal tracks are 0.15 mm wide with 0.15 mm spacing. Vias are 0.45 mm with a 0.2 mm hole. Main power tracks are 0.6 mm with wider pours
   along them, and narrow only to reach small pins. Their vias are 0.6 mm with a 0.3 mm hole. These meet the JLC limits in `board.yaml`. The small
   vias are exactly at its 0.45 mm limit for no extra cost.
-- **USB:** D+ is 15.4 mm and D- is 17.7 mm, counting both sides of the resistors. Both stay on the front, with no vias. The router
-  does this pair first, then locks it. At USB full speed (12 Mbit/s) the difference should not matter. Impedance was not calculated.
+- **USB:** D+ is 13.7 mm and D- is 16.0 mm, counting both sides of the resistors. Both stay on the front, with no vias. The router
+  does this pair first, then locks it. Each line goes into U1 at one pin and out at the opposite one: the part joins them inside (ST's
+  Figure 18), and its footprint marks them as jumper pad groups. At USB full speed (12 Mbit/s) the difference should not matter. Impedance was not calculated.
 - **USB-C's shell:** on the front, only ground copper is under the 9.0 x 6.0 mm checked area. That leaves out a 1 mm strip behind the
   pins, where D-'s short link runs. The first layout had power vias under the shell.
-- **Fixed vias:** eight positions are reserved in `pack_blocks.py` (`ESCAPES`), for pins that the USB pair closes in and for the module's centre
+- **Fixed vias:** six positions are reserved in `pack_blocks.py` (`ESCAPES`), for USB-C pins that the USB pair closes in and for the module's centre
   pad. The one at USB-C pin A4 was not needed, so it is left out. The centre pad ended up with 5 ground vias.
+- **Fixed tracks at U1:** with ST's pads, U1's rows are 0.62 mm apart and no via fits between them. GND and VBUS leave its middle pins into
+  that gap at 45 degrees, GND down and VBUS up (`STUBS` in `pack_blocks.py`), and the router joins each end to its net. `tools/route_kicad.py`
+  shows the router these tracks, and treats U1's jumper pad groups as one pad each.
 - **Return paths:** B.Cu signals run over In2, which has cuts for its tracks. This was not simulated.
 - **Ground pads:** high-current ones join the pours solidly. The others need only one spoke (`min_resolved_spokes: 1`), because the
   router also gives each one a track to a via or to grounded copper.
 
 ## Making the layout again
 
-**The saved routing in `build/route/final/` still has the DF57H connectors.** `route.py --tag final --finish-only` would bring them
-back, so start from a new build instead. The main board in `pcb/` is the routed one with Pico-EZmate.
+**The board in `pcb/` came from `build/fpfix_keep/build/route/s40/`** (2026-12-01), in the copy `build/fpfix_keep/`, which has the current
+footprints. The older saved routings, including `build/route/final/`, have the old U1 and U8 footprints, and `build/route/final/` still has the
+DF57H connectors, so never use their `--finish-only`.
 
 Work on a copy of the project folder, **without its `pcb` and `build` folders,** because `build` replaces the board. If the board in KiCad is open,
 close it first. In PowerShell, from the copy:
@@ -92,7 +98,10 @@ Push-Location C:\Projects\AI_Design\kicad_builder; & $py -m kicad_builder <path 
 - **Placement scores alone do not choose the layout.** Compare how the layouts route, the voltage drops and the pictures.
 - **The router cannot see a 3.3 V plane that has been cut in two.** `route.py` runs DRC on each complete try, best first, and stops at the first
   clean one. Here, 38 of 40 tries were complete. The best-ranked one had 1 open connection, and the next was clean.
-- `route.py --tag final --finish-only` makes the pours and stitching again from the saved tracks and unrouted board in `build/route/final/`.
+- `route.py --tag <tag> --finish-only` makes the pours and stitching again from the saved tracks and unrouted board in `build/route/<tag>/`.
+- **Build the copy after any footprint change.** A copy built with U1's old footprint routed loops round it, which shut in three nets in all 40 tries.
+- **One run of 40 tries is one sample.** On 2026-12-01 two runs (`--seed 0` and `--seed 40`) both finished 27 of 40. The first kept put 33 mm of
+  signal on In2, including 14 mm of I2S clock and data. The second put 18.5 mm there and was chosen.
 - **Changing only printed text:** build the new `board.yaml` in an empty copy, and check that it reports no text problems. Then copy that text's
   position into the routed board, and check that nothing else in the file changed. This is how the - mark was moved on 2026-11-30.
 - **Keeping all signals off In2 did not work:** 0 of 48 tries finished, on an earlier version of this layout.

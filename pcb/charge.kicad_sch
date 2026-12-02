@@ -4073,7 +4073,7 @@
 				)
 			)
 		)
-		(property "Footprint" "nerf_board:SOT-666"
+		(property "Footprint" "nerf_board:ST_USBLC6-2P6_SOT-666"
 			(at 116.84 63.5 0)
 			(hide yes)
 			(effects

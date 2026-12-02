@@ -10,6 +10,7 @@ pour. Nothing here depends on where the parts are, so a new placement needs no c
 """
 import json
 import math
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -17,7 +18,7 @@ from pathlib import Path
 import pcbnew
 
 sys.path.insert(0, str(Path(__file__).parent))
-from pack_blocks import ESCAPES                                         # noqa: E402
+from pack_blocks import ESCAPES, STUBS                                  # noqa: E402
 
 MM, TO = pcbnew.FromMM, pcbnew.ToMM
 F, BK, IN1, IN2 = pcbnew.F_Cu, pcbnew.B_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu
@@ -129,6 +130,36 @@ def escapes(b, spec):
         yield p, (round(x + dx, 3), round(y - dz, 3)), 0.3 if tag == SHELL and WIDE.get(p.GetNetname()) else 0.15
 
 
+def stubs(b, spec):
+    """(pad, points in KiCad mm, track width) for each fixed front track in pack_blocks.STUBS."""
+    for tag, num, pts in STUBS:
+        p = next(p for p in part(b, spec, tag).Pads() if p.GetNumber() == num)
+        x, y = xy(p)
+        yield p, [(round(x + dx, 3), round(y - dz, 3)) for dx, dz in pts], 0.15
+
+
+def jumpers(path):
+    """{reference: [set of pad numbers]} for every footprint with jumper pad groups: pads joined inside the part."""
+    s = path.read_text(encoding="utf-8")
+    out = {}
+    for m in re.finditer(r'\(jumper_pad_groups((?:\s*\((?:\s*"[^"]*")+\s*\))+)\s*\)', s):
+        start = s.rfind('(footprint "', 0, m.start())
+        ref = re.search(r'\(property "Reference" "([^"]+)"', s[start:]).group(1)
+        out[ref] = [set(re.findall(r'"([^"]*)"', g)) for g in re.findall(r'\(((?:\s*"[^"]*")+)\s*\)', m.group(1))]
+    return out
+
+
+def path_rects(pts, w, step=0.05):
+    """Small squares along a path of points, so the router sees a diagonal track as itself, not its bounding box."""
+    out = []
+    for a, c in zip(pts, pts[1:]):
+        n = max(1, math.ceil(math.dist(a, c) / step))
+        for i in range(n + 1):
+            x, y = a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n
+            out.append([x - w / 2, y - w / 2, x + w / 2, y + w / 2])
+    return out
+
+
 # ---- to the router -----------------------------------------------------------------------------------------------------
 def dump(d):
     spec = load_spec(d)
@@ -157,15 +188,23 @@ def dump(d):
         net, ref = p.GetNetname(), p.GetParentFootprint().GetReference()
         items["pads"] += [{"net": net, "layers": [0, 1, 2], "rect": r, "npth": False}, {"net": net, "layers": [0], "rect": track, "npth": False}]
         by_net[net] += [(ref, p.GetNumber(), r, [0, 1, 2], True), (ref, p.GetNumber(), track, [0], False)]
+    for p, pts, w in stubs(b, spec):                                    # the router sees each fixed track as part of its pad
+        net, ref = p.GetNetname(), p.GetParentFootprint().GetReference()
+        for r in path_rects([xy(p), *pts], w):
+            items["pads"].append({"net": net, "layers": [0], "rect": r, "npth": False})
+            by_net[net].append((ref, p.GetNumber(), r, [0], False))
+    joined = jumpers(d / "board.kicad_pcb")
     for net, pads in by_net.items():
         groups = []                                                     # pads of one part that overlap are one piece
         for ref, num, r, on, hole in pads:
-            g = {"refs": {ref}, "name": f"{ref}.{num}", "pads": [[r, on]], "hole": hole}
+            g = {"refs": {ref}, "keys": {(ref, num)}, "name": f"{ref}.{num}", "pads": [[r, on]], "hole": hole}
             for h in list(groups):
-                if ref in h["refs"] and any(set(on) & set(o) and r[0] < q[2] and q[0] < r[2] and r[1] < q[3] and q[1] < r[3]
-                                            for q, o in h["pads"]):
+                inside = any(k[0] == ref and any(num in j and k[1] in j for j in joined.get(ref, ())) for k in h["keys"])
+                if inside or ref in h["refs"] and any(set(on) & set(o) and r[0] < q[2] and q[0] < r[2] and r[1] < q[3] and q[1] < r[3]
+                                                      for q, o in h["pads"]):
                     groups.remove(h)
-                    g = {"refs": g["refs"] | h["refs"], "name": h["name"], "pads": h["pads"] + g["pads"], "hole": g["hole"] or h["hole"]}
+                    g = {"refs": g["refs"] | h["refs"], "keys": g["keys"] | h["keys"], "name": h["name"], "pads": h["pads"] + g["pads"],
+                         "hole": g["hole"] or h["hole"]}
             groups.append(g)
         items["groups"][net] = [{"name": g["name"], "pads": g["pads"], "hole": g["hole"],
                                  "main": not any(r.rstrip("0123456789") in MINOR for r in g["refs"])} for g in groups]
@@ -404,6 +443,17 @@ def finish(d):
         t.SetLayer(F)
         t.SetNet(p.GetNet())
         b.Add(t)
+    for p, pts, w in stubs(b, spec):
+        prev = p.GetPosition()
+        for q in pts:
+            t = pcbnew.PCB_TRACK(b)
+            t.SetStart(prev)
+            t.SetEnd(vec(q))
+            t.SetWidth(MM(w))
+            t.SetLayer(F)
+            t.SetNet(p.GetNet())
+            b.Add(t)
+            prev = vec(q)
     prune(b)                                                            # after the fixed vias, or their tracks look loose
     b.SetLayerType(IN1, pcbnew.LT_POWER)
     b.SetLayerType(IN2, pcbnew.LT_MIXED)

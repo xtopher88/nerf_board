@@ -374,7 +374,7 @@ def anneal(args):
     top = max(q[3] + q[5] / 2 for q in host["pads"] if not q[6])
     for sd, kx0, kx1, kz0, kz1 in P.KEEP:
         obs.append(("FB".index(sd), kx0, kz0, kx1, kz1, 0.0))
-    for tg, num, dx, dz in P.ESCAPES:       # nothing on the back over a fixed via
+    for tg, num, dx, dz in P.ESCAPES:       # nothing on the back over a fixed via (STUBS have none)
         q = next(q for f in data_f["fixed"].values() if f["tag"] == tg for q in f["pads"] if q[0] == num)
         obs.append((1, q[2] + dx - 0.3, q[3] + dz - 0.3, q[2] + dx + 0.3, q[3] + dz + 0.3, 0.0))
     for q in P.LANES:

@@ -48,6 +48,49 @@ looked at too.
 
 The sections below that name the DF57H describe the layout as it was first chosen, with those connectors.
 
+## Footprint change, 2026-12-01
+
+**The owner asked for the footprints that needed attention to be fixed, and the board re-routed. The owner chose this route on 2026-12-01.**
+The placement is the same: no part moved. Only the copper changed.
+
+- **U1 (ST USBLC6-2P6) has ST's land pattern** (datasheet Figure 20, `parts:ST_USBLC6-2P6_SOT-666`). KiCad's pads covered only about half of
+  each lead. With ST's pads the rows are 0.62 mm apart, so the two vias that were between them no longer fit. The part joins pins 1 and 6,
+  and 3 and 4, inside, and ST's Figure 18 routes each data line in at one pin and out at the opposite one. The footprint marks those pairs as
+  jumper pad groups, so KiCad treats them as joined. **The USB pair now passes through U1, with no copper between its rows.** GND and VBUS
+  leave pins 2 and 5 into that gap on fixed tracks (`STUBS` in `tools/pack_blocks.py`). GND then goes about 2 mm to USB-C's shell, and VBUS
+  goes up to its via. There is no room for a via at the ends of the gap on the back (the mode pull-up below, the battery marks above).
+- **U8 (TI SN74LVC2T45) has TI's land pattern** (DCU0008A, `parts:VSSOP-8_TI_DCU0008A`): 0.20 mm between pads instead of 0.15 mm, and 0.6 times
+  the area.
+- **Re-routed from the same placement:** 27 of 40 tries finished in each of two runs. The kept one has the least signal track on In2.
+
+| | Routing of 2026-11-30 | Now |
+|---|---:|---:|
+| DRC errors, open connections | 0, 0 | 0, 0 |
+| Tracks, vias | 747, 150 | 729, 147 |
+| Signal track on In2, the 3.3 V plane | 20 mm | **18.5 mm**, no clocks |
+| USB D+ and D- (both sides of the resistors) | 15.4 and 17.7 mm | **13.7 and 16.0 mm**, still no vias |
+| Most voltage lost on one path | 14.5 mV | 15.3 mV |
+| In Molex's no-copper areas: pour, tracks, vias | 53 mm2, about 75 mm, 21 | 57 mm2, about 70 mm, 20 |
+
+The draft JLC files were made again. The CPL is the same, byte for byte, so the preview check of 2026-11-30 still holds. The BOM differs only
+in the two footprint names, and the Gerbers have the new copper.
+
+### Copper under the connectors: trials, 2026-12-01
+
+Asked for by the owner, in copies under `build/` (not in git). Each kept the placement and was routed 40 times.
+
+| Rule in Molex's areas | Result |
+|---|---|
+| As now (only the DF57H's small area clear) | Routes (above) |
+| No vias, tracks and pour allowed (`build/fpfix_novia/`) | Routes, 6 of 40 tries. No vias under the connectors and 74 mm2 of pour there. But charger to Q1 loses 11.1 mV and peaks at **306 A/mm2**, and Q1 to the regulator 6.0 mV |
+| No copper at all, solder tabs on ground (`build/fpfix_clear/`) | Does not route: the tabs are inside the areas, which touch along each edge, so ground cannot reach them |
+| No copper at all, solder tabs on no net (`build/fpfix_clear2/`) | Does not route: 0 of 80 tries (150 and 400 router passes). EN, GND and I2S_LRCLK lose their way down the left edge |
+
+**Why Molex asks for it:** the body sits only 0.05 mm (+0.07, -0.03) above the board, and the tails and nails must be level within 0.1 mm. A
+track or via under the body is a bump of about that height, which can hold the contacts off the solder or crack the mask when a plug is pushed
+in. Flat pour raises the whole area evenly. Tented vias are the most uneven. **Not decided.** Check for tilted connectors and plug fit on
+the prototype. The no-via version is the fallback.
+
 ## Layout change, 2026-11-30
 
 The owner chose the Hirose DF57H connectors, asked for a clean layout first and a smaller board second, and agreed to USB-C on the
@@ -172,24 +215,25 @@ No simulation with revision B's values failed. The VSYS dip under a sudden load 
 
 ## Supply copper
 
-From `tools/power_check.py` on the board of 2026-11-30. It turns the real copper into a resistor network. Heating is not modelled.
+From `tools/power_check.py` on the board re-routed on 2026-12-01 ([footprint change](#footprint-change-2026-12-01)). It turns the real
+copper into a resistor network. Heating is not modelled.
 
-| Path | Current | Drop | First layout |
-|---|---:|---:|---:|
-| Battery connector to fuse | 1.5 A | 1.4 mV | 6.3 mV |
-| Fuse to charger | 1.5 A | 2.2 mV | 3.4 mV |
-| Charger to Q1 | 1.5 A | 6.3 mV | 13.3 mV |
-| Q1 to the boost converter's inductor | 1.0 A | 14.5 mV | 17.9 mV |
-| Boost converter's inductor to its chip | 1.0 A | 2.7 mV | **0.8 mV** |
-| Boost converter to the LED connector | 0.6 A | 3.0 mV | 9.1 mV |
-| Q1 to the regulator | 0.5 A | 4.0 mV | 6.3 mV |
-| Q1 to the amplifier | 0.5 A | 7.8 mV | 10.8 mV |
-| Amplifier to speaker, + / - | 0.5 A | 2.9 / 1.6 mV | 6.5 / 7.4 mV |
-| Regulator to the module | 0.5 A | 9.2 mV | **4.0 mV** |
-| USB-C to the charger | 0.5 A | 2.2 mV | **1.0 mV** |
+| Path | Current | Drop | Routing of 2026-11-30 | First layout |
+|---|---:|---:|---:|---:|
+| Battery connector to fuse | 1.5 A | 0.7 mV | 1.4 mV | 6.3 mV |
+| Fuse to charger | 1.5 A | 2.1 mV | 2.2 mV | 3.4 mV |
+| Charger to Q1 | 1.5 A | 7.2 mV | 6.3 mV | 13.3 mV |
+| Q1 to the boost converter's inductor | 1.0 A | 15.3 mV | 14.5 mV | 17.9 mV |
+| Boost converter's inductor to its chip | 1.0 A | 2.8 mV | 2.7 mV | **0.8 mV** |
+| Boost converter to the LED connector | 0.6 A | 4.1 mV | 3.0 mV | 9.1 mV |
+| Q1 to the regulator | 0.5 A | 4.1 mV | 4.0 mV | 6.3 mV |
+| Q1 to the amplifier | 0.5 A | 8.3 mV | 7.8 mV | 10.8 mV |
+| Amplifier to speaker, + / - | 0.5 A | 2.9 / 1.6 mV | 2.9 / 1.6 mV | 6.5 / 7.4 mV |
+| Regulator to the module | 0.5 A | 9.7 mV | 9.2 mV | **4.0 mV** |
+| USB-C to the charger | 0.5 A | 2.3 mV | 2.2 mV | **1.0 mV** |
 
-- **The highest current density is 183 A/mm2,** on In2 in the track from Q1 to the boost converter. The first layout's was 285 A/mm2, where
-  the charger's output left its pins. That is now 87 A/mm2.
+- **The highest current density is 193 A/mm2,** on In2 in the track from Q1 to the boost converter (183 A/mm2 before the re-route). The first
+  layout's was 285 A/mm2, where the charger's output left its pins. That is now 115 A/mm2 (87 before the re-route).
 - **The battery, charger and Q1 path has no vias.** From Q1 to the boost converter, one 0.6 mm via still carries 1 A.
 
 ## How small could it go?

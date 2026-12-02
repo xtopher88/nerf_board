@@ -27,8 +27,9 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 ## Parts to check
 
 - [x] Check the Pico-EZmate footprints against Molex's drawing (781710000-SD rev A, 2026-11-30). **Pin 1 and every pad dimension match.**
-- [ ] **Decide about the copper under the connectors** ([rev-b.md](rev-b.md#connector-change-2026-11-30)). Molex does not recommend it there.
-  Molex's pattern is also for a 1.0 mm board and a 0.1 mm stencil. This board is 1.6 mm.
+- [ ] **Decide about the copper under the connectors** ([trials](rev-b.md#copper-under-the-connectors-trials-2026-12-01)). Molex does not recommend it there.
+  Molex's pattern is also for a 1.0 mm board and a 0.1 mm stencil. This board is 1.6 mm. Tried on 2026-12-01: no copper at all does not route
+  with this placement. No vias there does, but costs the charger path (306 A/mm2). On the prototype, look for tilted connectors and check plug fit.
 - [ ] **Try real Pico-EZmate plugs and cables:** fit and remove each one, with its neighbours plugged in. Find out how they are meant to
   come out. Molex's 2-pin header sheet gives only 10 matings.
 - [x] 3-pin header plating (C564183): Molex's drawing gives gold contacts for every size. JLC's listing says tin.
@@ -37,18 +38,15 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 - [ ] **Module temperature:** its centre pad has 5 ground vias. The figure shows 12.
 - [x] Compare land patterns with the makers' drawings (2026-11-30). Distances are from the middle of the part, along the leads. Coverage
   is worked out from nominal sizes.
-  - **U1 (USBLC6-2P6) is the one to improve,** below.
-  - U8 (SN74LVC2T45): covers all of TI's pads, but reaches 0.35 mm further in and has 1.7 times the area. The gap between pads is
-    0.15 mm (TI: 0.20 mm), so solder bridges are more likely. Smaller paste openings would help without changing the copper.
+  - **U1 (USBLC6-2P6) and U8 (SN74LVC2T45) now have the makers' land patterns** (2026-12-01, below).
   - F1: covers the terminals. Its pads reach 0.16 mm further in than Littelfuse's and are 0.14 mm narrower.
   - D1, D2 and Q2: cover the leads. The pads are narrower than onsemi's (0.45 mm, not 0.7 mm) and reach 0.15 mm less past the lead tips than JCET's.
   - U7 (TPS61023): within 0.03 mm of TI's along the leads, and 0.05 mm wider. L1: the same as cjiang's along its length, and 0.4 mm wider in total.
     D4 to D7: the same as Nexperia's, including the paste.
   - The B3U-3000P was compared with Omron's earlier: its pads are 0.1 mm wider in total than the nominal drawing, which is within the tolerance.
-- [ ] **Decide about U1's pads.** They start 0.60 mm from the middle. ST's start at 0.31 mm, and JLC's at 0.30 mm. As read from ST's drawing,
-  each lead touches the board from about 0.41 to 0.80 mm, so the pads cover only about half of it. KiCad suggests this footprint for this part.
-  In a scratch copy with ST's pads, the GND and VBUS vias under U1 were 0.08 mm from the data pads, and the limit is 0.15 mm. ST's pads
-  for pins 2 and 5 would also overlap those vias. So it needs a footprint of its own and small changes to those vias. **Not changed yet.**
+- [x] **U1's and U8's pads** (owner, 2026-12-01). U1 has ST's pads and the USB pair passes through it, as in ST's Figure 18. U8 has TI's pads.
+  The board was re-routed from the same placement ([rev-b.md](rev-b.md#footprint-change-2026-12-01)).
+- [ ] **Check U1 in KiCad:** the GND and VBUS tracks in the gap between its pad rows, and the USB pair passing through it.
 - [x] Inductor: cjiang gives 5.0 A (Max column) and 5.6 A typical saturation, and 4.8 A heating current. An overload could peak at about 5.1 A.
 - [ ] **Output capacitors:** read the 22 uF 25 V curve at 5 V. TI needs at least 4 uF in total after its losses.
 - [ ] **APA102 limits:** the values used came from LED sellers' copies of the datasheet. Check them for the LEDs you buy.

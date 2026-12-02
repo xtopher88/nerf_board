@@ -79,10 +79,17 @@ SHELL_X, SHELL_TOP, SHELL_PAD = 4.7, 5.6, 14.0
 # The second area is D-'s way from its resistor to the module's pin 13
 LANE_HOST, LANES = "J_USB", ((-6.4, 1.2, 0.0, 2.0), (-8.8, -8.3, -0.7, 1.95))
 # Pins that the USB pair closes in, so their vias are fixed: part, pad, and where the via is from the middle of the pad (x, z).
-# U_ESD's two go under its body. USB-C's go above its pins, between them and the pair: never under its shell.
-ESCAPES = (("U_ESD", "2", -0.61, 0.05), ("U_ESD", "5", 0.61, 0.05), ("J_USB", "A4", 0.0, 1.0), ("J_USB", "A5", 0.0, 1.0),
+# USB-C's go above its pins, between them and the pair: never under its shell.
+ESCAPES = (("J_USB", "A4", 0.0, 1.0), ("J_USB", "A5", 0.0, 1.0),
            # ground vias in the module's centre pad, in a line between its paste openings. Others are added where there is room
            *(("U_MCU", "41", 0.7, dz) for dz in (1.6, 0.95, 0.3, -0.35)))
+# Fixed front tracks with no via: part, pad, and the points the track passes through, from the middle of the pad (x, z).
+# U_ESD (ST USBLC6-2P6) joins pins 1 and 6, and 3 and 4, inside, so the USB pair passes through it (ST's Figure 18) and
+# nothing crosses between its rows. GND and VBUS leave their middle pins into that 0.62 mm gap, GND down and VBUS up, at
+# 45 degrees so that each clears the other and the pads. The router joins each end to its net: there is no room for a via
+# there on the back (R_MODE_PU below, the battery marks and J_BAT above).
+STUBS = (("U_ESD", "2", ((-0.505, 0.0), (-0.805, -0.30), (-0.805, -1.00))),
+         ("U_ESD", "5", ((0.505, 0.0), (0.805, 0.30), (0.805, 0.95))))
 # Kept clear of parts: side, x0, x1, z0, z1. The battery polarity text, below the battery connector
 KEEP = (("B", -9.9, -5.1, -8.75, -7.5),)
 EDGE = 0.15                                 # courtyard to board edge: a 0402 pad is then at least 0.3 mm from it

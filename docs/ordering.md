@@ -5,14 +5,15 @@ open, and `checks.release` is off ([TODO.md](TODO.md)).
 
 ## Files
 
-`export jlc` writes three files to `pcb/export/jlc/`. **They are not in git** until the preview has been checked. To make them
-again, run this from `C:\Projects\AI_Design\kicad_builder`, then run `check`:
+`export jlc` writes three files to `pcb/export/jlc/`. The owner committed them on 2026-12-01. They were made again the same day, after U1 and
+U8 got new footprints and the board was re-routed: the CPL is the same byte for byte, the BOM differs only in those two footprint names, and
+the Gerbers have the new copper. To make them again, run this from `C:\Projects\AI_Design\kicad_builder`, then run `check`:
 
 ```powershell
 .venv\Scripts\python.exe -m kicad_builder C:\Projects\AI_Design\nerf_board export erc drc netlist bom jlc
 ```
 
-| File | Upload as | Contents (2026-11-30) |
+| File | Upload as | Contents (2026-12-01) |
 |---|---|---|
 | `nerf_board_gerbers.zip` | Gerber file | 11 layers (4 of them copper), 2 drill files and 2 drill maps. The outline measures 20.0 x 30.0 mm |
 | `nerf_board_bom_jlc.csv` | BOM | 40 different parts, 24 of them extended |
