@@ -1,0 +1,15 @@
+# audio settings. Owned by the audio component(s); see components/audio/README.md.
+
+# Output rate and DMA buffers: 3 x 64 frames at 22050 Hz is 2.9 ms per buffer, about 11.6 ms worst-case added
+# latency with the amplifier already on (components/audio/README.md, "Latency").
+CONFIG_NERF_AUDIO_RATE=22050
+CONFIG_NERF_AUDIO_DMA_DESC_NUM=3
+CONFIG_NERF_AUDIO_DMA_FRAMES=64
+CONFIG_NERF_AUDIO_IDLE_OFF_MS=3000
+CONFIG_NERF_AUDIO_AMP_WAKE_MS=2
+CONFIG_NERF_AUDIO_MAX_CLIP_KB=2048
+CONFIG_NERF_AUDIO_TASK_PRIORITY=20
+
+# The I2S interrupt keeps running while the flash is written (cache off). With auto-clear, a DMA buffer the task
+# could not refill then plays silence instead of repeating the last buffer (a buzz).
+CONFIG_I2S_ISR_IRAM_SAFE=y

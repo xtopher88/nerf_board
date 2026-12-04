@@ -1,0 +1,9 @@
+Bosch Sensortec BMI270 SensorAPI, vendored (BSD-3-Clause, see LICENSE).
+
+Source:  https://github.com/boschsensortec/BMI270_SensorAPI
+Commit:  41129fcfe39c583ee5462d79195741945d51c1fe (2025-06-18, "Merge pull request #32 from boschsensortec/feature/add_bmi70_DSD")
+Files:   bmi2.c bmi2.h bmi2_defs.h bmi270.c bmi270.h LICENSE, copied unchanged.
+
+bmi270.c holds Bosch's 8 KB configuration file (bmi270_config_file), which bmi270_init() writes to the sensor after
+every power-up. To update: clone the repository, copy the same five files over these, and change the commit above.
+Do not edit these files; put fixes in components/imu/imu.cpp or in compile options in components/imu/CMakeLists.txt.

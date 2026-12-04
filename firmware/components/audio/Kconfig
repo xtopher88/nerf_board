@@ -1,0 +1,50 @@
+menu "Nerf sound (audio component)"
+
+    config NERF_AUDIO_RATE
+        int "Output sample rate (Hz)"
+        default 22050
+        help
+            I2S output rate. 22050 is enough for the small speaker and halves the storage per sound;
+            44100 also works. WAV files at other rates are resampled to this rate when loaded.
+
+    config NERF_AUDIO_DMA_DESC_NUM
+        int "I2S DMA buffers"
+        range 2 8
+        default 3
+        help
+            Number of I2S DMA buffers. Worst-case added latency is about (buffers + 1) x buffer time.
+
+    config NERF_AUDIO_DMA_FRAMES
+        int "Frames per I2S DMA buffer"
+        range 32 512
+        default 64
+        help
+            Frames (one left + one right sample) per DMA buffer, which is also the mixer block.
+            64 frames is 2.9 ms at 22050 Hz and 1.45 ms at 44100 Hz.
+
+    config NERF_AUDIO_IDLE_OFF_MS
+        int "Turn the amplifier off after this much silence (ms)"
+        range 200 60000
+        default 3000
+
+    config NERF_AUDIO_AMP_WAKE_MS
+        int "Silence after AMP_SD goes high, before sound (ms)"
+        range 0 50
+        default 2
+        help
+            Time for the MAX98357A to come out of shutdown and settle. To check on hardware.
+
+    config NERF_AUDIO_MAX_CLIP_KB
+        int "Largest WAV clip after conversion (KB of PSRAM)"
+        range 64 6144
+        default 2048
+        help
+            A WAV file is loaded whole into PSRAM as 16-bit mono at the output rate.
+            2048 KB is about 47 s at 22050 Hz.
+
+    config NERF_AUDIO_TASK_PRIORITY
+        int "Audio task priority"
+        range 5 24
+        default 20
+
+endmenu

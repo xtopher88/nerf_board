@@ -1,0 +1,153 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nerf Wi-Fi Setup</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px;
+    display: grid; place-items: center;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #0f1720; color: #e6edf3;
+  }
+  .card { width: 100%; max-width: 380px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { margin: 0 0 24px; color: #8b98a5; font-size: 14px; }
+  label { display: block; font-size: 13px; color: #8b98a5; margin: 0 0 6px; }
+  .field { margin-bottom: 16px; }
+  select, input, button {
+    width: 100%; font: inherit; border-radius: 8px;
+    padding: 11px 12px; border: 1px solid #2b3947;
+    background: #16202b; color: #e6edf3;
+  }
+  select:focus, input:focus { outline: 2px solid #3b82f6; outline-offset: -1px; }
+  .row { display: flex; gap: 8px; }
+  .row select { flex: 1; min-width: 0; }
+  .row button { width: auto; flex: none; padding: 11px 14px; }
+  button {
+    background: #1f2b38; cursor: pointer;
+    border-color: #35485a; font-weight: 500;
+  }
+  button:hover:not(:disabled) { background: #26333f; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; margin-top: 8px; }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+  .status { min-height: 20px; margin-top: 14px; font-size: 13px; color: #8b98a5; }
+  .status.error { color: #f87171; }
+</style>
+
+<div class="card">
+  <h1>Nerf Wi-Fi Setup</h1>
+  <p class="sub">Choose the network this blaster should join. Then open
+    <b>http://nerf.local/</b> (or the address on the serial console) from that network.</p>
+
+  <form id="f">
+    <div class="field">
+      <label for="ssid">Network</label>
+      <div class="row">
+        <select id="ssid" name="ssid" required>
+          <option value="">Scanning&hellip;</option>
+        </select>
+        <button type="button" id="rescan" title="Scan again">&#8635;</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="pass">Password</label>
+      <input type="password" id="pass" name="pass" maxlength="64"
+             autocomplete="off" placeholder="Leave empty if open">
+    </div>
+
+    <button type="submit" class="primary" id="apply">Apply &amp; Connect</button>
+    <div class="status" id="status"></div>
+  </form>
+</div>
+
+<script>
+  const sel = document.getElementById('ssid');
+  const pass = document.getElementById('pass');
+  const status = document.getElementById('status');
+  const rescan = document.getElementById('rescan');
+  const apply = document.getElementById('apply');
+
+  function say(msg, isError) {
+    status.textContent = msg;
+    status.classList.toggle('error', !!isError);
+  }
+
+  // Signal bars from RSSI, so the strongest network is obvious at a glance.
+  function bars(rssi) {
+    if (rssi >= -55) return '████';
+    if (rssi >= -67) return '███░';
+    if (rssi >= -78) return '██░░';
+    return '█░░░';
+  }
+
+  async function scan() {
+    rescan.disabled = true;
+    say('Scanning…');
+    sel.innerHTML = '<option value="">Scanning…</option>';
+    try {
+      const nets = await (await fetch('/scan', { cache: 'no-store' })).json();
+      // Strongest first, and drop duplicate SSIDs from multi-AP networks.
+      nets.sort((a, b) => b.rssi - a.rssi);
+      const seen = new Set();
+      sel.innerHTML = '';
+      for (const n of nets) {
+        if (seen.has(n.ssid)) continue;
+        seen.add(n.ssid);
+        const o = document.createElement('option');
+        o.value = n.ssid;
+        o.textContent = bars(n.rssi) + '  ' + n.ssid + (n.open ? '  (open)' : '');
+        o.dataset.open = n.open ? '1' : '';
+        sel.appendChild(o);
+      }
+      if (!sel.options.length) {
+        sel.innerHTML = '<option value="">No networks found</option>';
+        say('No networks found. Try scanning again.', true);
+      } else {
+        say(seen.size + ' network' + (seen.size === 1 ? '' : 's') + ' found');
+        onPick();
+      }
+    } catch (e) {
+      say('Scan failed. Try again.', true);
+    }
+    rescan.disabled = false;
+  }
+
+  function onPick() {
+    const o = sel.selectedOptions[0];
+    const isOpen = o && o.dataset.open === '1';
+    pass.disabled = !!isOpen;
+    pass.placeholder = isOpen ? 'Not needed — open network' : 'Network password';
+    if (isOpen) pass.value = '';
+  }
+
+  document.getElementById('f').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!sel.value) { say('Pick a network first.', true); return; }
+
+    apply.disabled = rescan.disabled = true;
+    say('Saving…');
+
+    const body = new URLSearchParams({ ssid: sel.value, pass: pass.value });
+    try {
+      await fetch('/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      });
+      say('Saved. The blaster is restarting and joining "' + sel.value +
+          '". This setup network will disappear shortly. Then open http://nerf.local/ on that network.');
+    } catch (e) {
+      // The reboot can cut the connection before the response lands; that is
+      // still a success from the device's point of view.
+      say('Saved. The device is restarting.');
+    }
+  });
+
+  sel.addEventListener('change', onPick);
+  rescan.addEventListener('click', scan);
+  scan();
+</script>

@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nerf board test</title>
+<!-- The hardware test page. Self-contained: no external files, so it works with no internet.
+     A front end for nerf_core/hwtest: /api/status, /api/commands, POST /api/exec (components/net/README.md). -->
+<style>
+  :root { color-scheme: dark; --bg:#0f1720; --card:#16202b; --line:#2b3947; --text:#e6edf3; --dim:#8b98a5;
+          --pass:#4ade80; --fail:#f87171; --skip:#fbbf24; --info:#60a5fa; --accent:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; z-index:2; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+           padding:10px 16px; background:#0b1118; border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; }
+  #conn { font-size:12px; color:var(--dim); }
+  #conn::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px;
+                  background:var(--fail); vertical-align:middle; }
+  #conn.ok::before { background:var(--pass); }
+  #initsum { font-size:12px; padding:2px 8px; border-radius:10px; background:#3a1d1d; color:var(--fail); display:none; }
+  main { display:grid; gap:14px; padding:14px 16px; grid-template-columns:minmax(0,1fr); }
+  @media (min-width: 1000px) { main { grid-template-columns:minmax(0,5fr) minmax(0,6fr); } #statuswrap { grid-column:1 / -1; } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; min-width:0; }
+  h2 { font-size:14px; margin:0 0 8px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  h2 .sp { flex:1; }
+  button { font:inherit; color:var(--text); background:#1f2b38; border:1px solid #35485a; border-radius:7px;
+           padding:5px 10px; cursor:pointer; }
+  button:hover:not(:disabled) { background:#26333f; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.yes { background:#14532d; border-color:#166534; }
+  button.no { background:#7f1d1d; border-color:#991b1b; }
+  input { font:inherit; color:var(--text); background:#0f1720; border:1px solid var(--line); border-radius:7px; padding:5px 8px; min-width:0; }
+  code, pre, .mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12.5px; }
+  .quick { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .cmdline { display:flex; gap:6px; margin-bottom:10px; }
+  .cmdline input { flex:1; }
+  details.group { border-top:1px solid var(--line); padding:4px 0; }
+  details.group > summary { cursor:pointer; font-weight:600; padding:4px 0; }
+  .cmd { display:grid; grid-template-columns:minmax(110px,auto) minmax(0,1fr) auto; gap:4px 8px; align-items:center;
+         padding:6px 0; border-top:1px dashed #223040; }
+  .cmd .name { font-weight:600; }
+  .cmd .help { grid-column:1 / -1; color:var(--dim); font-size:12.5px; }
+  .badge { font-size:10.5px; padding:1px 6px; border-radius:8px; margin-left:4px; font-weight:500; vertical-align:middle; }
+  .b-auto { background:#1e3a5f; color:#93c5fd; } .b-interactive { background:#3f3a12; color:#fde68a; }
+  .b-destructive { background:#4a1d1d; color:#fca5a5; }
+  #out { height:420px; overflow:auto; background:#0b1118; border:1px solid var(--line); border-radius:8px; padding:8px; }
+  .blk { margin-bottom:10px; }
+  .blk .hd { color:var(--info); }
+  .blk pre { margin:2px 0 0; white-space:pre-wrap; word-break:break-word; }
+  .r-PASS { color:var(--pass); } .r-FAIL { color:var(--fail); } .r-SKIP { color:var(--skip); } .r-INFO { color:var(--info); }
+  .askline { color:#fde68a; font-weight:600; }
+  #asks:empty { display:none; }
+  #asks { margin-bottom:10px; }
+  .ask { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#3f3a12; border:1px solid #6b5f17;
+         border-radius:8px; padding:8px 10px; margin-bottom:6px; }
+  .ask .q { flex:1; min-width:200px; }
+  .note { color:var(--skip); }
+  table { border-collapse:collapse; width:100%; }
+  td, th { text-align:left; padding:3px 6px; border-top:1px solid #223040; vertical-align:top; word-break:break-word; }
+  th { color:var(--dim); font-weight:500; }
+  #status { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); }
+  .card { border:1px solid var(--line); border-radius:8px; padding:8px; background:#121b25; min-width:0; }
+  .card h3 { margin:0 0 4px; font-size:13px; }
+  .card td:first-child { color:var(--dim); width:45%; }
+  .card.init { border-color:#4b5563; background:#141f2c; order:-1; }
+  .card.init.bad { border-color:var(--fail); background:#2a1515; }
+  .card.init td.bad { color:var(--fail); font-weight:600; }
+  .card.init td.good { color:var(--pass); }
+  #results td.res { white-space:nowrap; }
+  .muted { color:var(--dim); }
+</style>
+
+<header>
+  <h1>Nerf board test</h1>
+  <span id="conn">connecting…</span>
+  <span id="initsum"></span>
+  <span class="muted" id="fw"></span>
+</header>
+
+<main>
+  <section id="cmdwrap">
+    <h2>Commands <span class="sp"></span>
+      <button class="primary" id="runall" title="Runs every test marked A: no person needed">Run all automatic tests</button>
+      <button id="reloadcmds" title="Read the command list again">&#8635;</button>
+    </h2>
+    <div class="quick" id="quick"></div>
+    <form class="cmdline" id="lineform">
+      <input id="line" class="mono" placeholder="any command line, e.g. led.fill 0 0 255" autocomplete="off" maxlength="256">
+      <button type="submit">Run</button>
+    </form>
+    <div id="cmds"><span class="muted">Loading the command list…</span></div>
+  </section>
+
+  <section id="outwrap">
+    <h2>Output <span class="sp"></span><span id="busy" class="muted"></span>
+      <button id="clearout">Clear</button></h2>
+    <div id="asks"></div>
+    <div id="out"></div>
+    <h2 style="margin-top:12px">Results <span class="muted">(kept in this browser only)</span><span class="sp"></span>
+      <button id="copyres">Copy results</button><button id="clearres">Clear</button></h2>
+    <table id="results"><thead><tr><th>Time</th><th>Command</th><th>Result</th><th>Question / answer</th></tr></thead>
+      <tbody></tbody></table>
+    <textarea id="copybox" class="mono" style="display:none;width:100%;height:120px;margin-top:8px"></textarea>
+  </section>
+
+  <section id="statuswrap">
+    <h2>Status <span class="muted" id="age"></span></h2>
+    <div id="status"></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+
+// Quick buttons: plain command lines. A module that is not in this build answers "unknown command".
+const QUICK = ['sys.info', 'led.fill 255 0 0', 'led.fill 0 255 0', 'led.off', 'snd.tone 440 300 0.3',
+               'imu.read', 'bat.read', 'net.status', 'help'];
+
+// ---------- status: polled, rendered generically ----------
+let lastOk = 0, lastStatus = {};
+const cards = new Map();  // group -> {card, tbody, rows: Map(path -> td)}
+
+function flatten(obj, prefix, out) {
+  for (const [k, v] of Object.entries(obj)) {
+    const path = prefix ? prefix + '.' + k : k;
+    if (v && typeof v === 'object' && !Array.isArray(v) && prefix.split('.').length < 2) flatten(v, path, out);
+    else out.push([path, v]);
+  }
+  return out;
+}
+function show(v) {
+  if (v === null || v === undefined) return '–';
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  if (Array.isArray(v)) return v.every((x) => typeof x !== 'object') ? v.join(', ') : JSON.stringify(v);
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+function card(group) {
+  let c = cards.get(group);
+  if (c) return c;
+  const div = el('div', 'card' + (group === 'init' ? ' init' : ''));
+  div.appendChild(el('h3', '', group === 'init' ? 'init (start-up result of each module)' : group));
+  const t = el('table'), tb = el('tbody');
+  t.appendChild(tb); div.appendChild(t);
+  $('#status').appendChild(div);
+  c = { card: div, tbody: tb, rows: new Map() };
+  cards.set(group, c);
+  return c;
+}
+function renderStatus(j) {
+  lastStatus = j;
+  const seenGroups = new Set();
+  for (const [group, val] of Object.entries(j)) {
+    seenGroups.add(group);
+    const c = card(group);
+    const rows = (val && typeof val === 'object' && !Array.isArray(val)) ? flatten(val, '', []) : [['value', val]];
+    const seen = new Set();
+    let bad = 0;
+    for (const [path, v] of rows) {
+      seen.add(path);
+      let td = c.rows.get(path);
+      if (!td) {
+        const tr = el('tr');
+        tr.appendChild(el('td', '', path));
+        td = el('td', 'mono');
+        tr.appendChild(td);
+        c.tbody.appendChild(tr);
+        c.rows.set(path, td);
+      }
+      const s = show(v);
+      if (td.textContent !== s) td.textContent = s;
+      if (group === 'init') {
+        const ok = v === 'ok';
+        if (!ok) bad++;
+        td.className = 'mono ' + (ok ? 'good' : 'bad');
+      }
+    }
+    for (const [path, td] of c.rows) if (!seen.has(path)) { td.parentNode.remove(); c.rows.delete(path); }
+    if (group === 'init') {
+      c.card.classList.toggle('bad', bad > 0);
+      const sum = $('#initsum');
+      sum.style.display = bad ? 'inline-block' : 'none';
+      sum.textContent = bad + ' module' + (bad === 1 ? '' : 's') + ' failed to start';
+    }
+  }
+  for (const [g, c] of cards) if (!seenGroups.has(g)) { c.card.remove(); cards.delete(g); }
+  if (j.sys) $('#fw').textContent = [j.sys.version, j.sys.hardware].filter(Boolean).join(' · ');
+}
+async function pollStatus() {
+  try {
+    const r = await fetch('/api/status', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    renderStatus(await r.json());
+    lastOk = Date.now();
+  } catch (e) { /* shown by the connection indicator */ }
+  setTimeout(pollStatus, 330);  // ~3 Hz, never more than one request at a time
+}
+setInterval(() => {
+  const age = lastOk ? (Date.now() - lastOk) / 1000 : Infinity;
+  const ok = age < 2;
+  $('#conn').classList.toggle('ok', ok);
+  $('#conn').textContent = ok ? 'connected' : (lastOk ? 'board not answering' : 'connecting…');
+  $('#age').textContent = lastOk ? (ok ? '' : '(last update ' + Math.round(age) + ' s ago)') : '';
+}, 500);
+
+// ---------- commands ----------
+let commands = [];
+function runButtons(disabled) {
+  document.querySelectorAll('button.run').forEach((b) => { b.disabled = disabled; });
+}
+async function loadCommands() {
+  const box = $('#cmds');
+  try {
+    const r = await fetch('/api/commands', { cache: 'no-store' });
+    commands = await r.json();
+  } catch (e) {
+    box.textContent = 'Could not read the command list.';
+    return;
+  }
+  box.textContent = '';
+  const groups = new Map();
+  for (const c of commands) {
+    const g = c.name.includes('.') ? c.name.slice(0, c.name.indexOf('.')) : c.name;
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(c);
+  }
+  for (const [g, list] of [...groups].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const d = el('details', 'group');
+    d.open = true;
+    d.appendChild(el('summary', '', g + ' (' + list.length + ')'));
+    for (const c of list) d.appendChild(commandRow(c));
+    box.appendChild(d);
+  }
+  if (!commands.length) box.textContent = 'No commands registered.';
+}
+function commandRow(c) {
+  const row = el('div', 'cmd');
+  const name = el('span', 'name mono', c.name);
+  for (const f of c.flags || []) name.appendChild(el('span', 'badge b-' + f, f === 'interactive' ? 'needs a person' : f));
+  row.appendChild(name);
+  let input = null;
+  if (c.args) {
+    input = el('input', 'mono');
+    input.placeholder = c.args;
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+    row.appendChild(input);
+  } else {
+    row.appendChild(el('span'));
+  }
+  const btn = el('button', 'run', 'Run');
+  btn.disabled = running;
+  const go = () => runCommand(c, input ? input.value.trim() : '');
+  btn.addEventListener('click', go);
+  row.appendChild(btn);
+  row.appendChild(el('div', 'help', c.help || ''));
+  return row;
+}
+function runCommand(c, args) {
+  const line = args ? c.name + ' ' + args : c.name;
+  const flags = c.flags || [];
+  if (flags.includes('destructive') &&
+      !confirm(c.name + ' changes stored data or turns the board off.\n\n' + (c.help || '') + '\n\nRun "' + line + '"?')) return;
+  exec(line, flags.includes('interactive')
+    ? 'This test needs a person: watch, listen or press as it asks. It waits for you until its time runs out.' : '');
+}
+function findCommand(name) { return commands.find((c) => c.name === name); }
+
+// ---------- exec: streamed output, @result and ask: lines ----------
+let running = false;
+function setBusy(on, line) {
+  running = on;
+  runButtons(on);
+  $('#runall').disabled = on;
+  $('#busy').textContent = on ? 'running ' + line + '…' : '';
+}
+function outBlock(line, note) {
+  const out = $('#out');
+  const b = el('div', 'blk');
+  b.appendChild(el('div', 'hd mono', '> ' + line));
+  if (note) b.appendChild(el('div', 'note', note));
+  const pre = el('pre');
+  b.appendChild(pre);
+  out.appendChild(b);
+  while (out.children.length > 200) out.firstChild.remove();
+  out.scrollTop = out.scrollHeight;
+  return pre;
+}
+function appendLine(pre, text, cls) {
+  const out = $('#out');
+  const stick = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
+  pre.appendChild(cls ? el('span', cls, text + '\n') : document.createTextNode(text + '\n'));
+  if (stick) out.scrollTop = out.scrollHeight;
+}
+
+async function exec(line, note) {
+  line = line.trim();
+  if (!line) return;
+  if (running) { outBlock(line, 'Another command is still running; wait for it.'); return; }
+  const first = line.split(/\s+/)[0];
+  if (!note) {
+    const c = findCommand(first);
+    if (c && (c.flags || []).includes('interactive')) note = 'This test needs a person: follow what it asks.';
+  }
+  setBusy(true, line);
+  const pre = outBlock(line, note);
+  // State while parsing: `current` is the command whose output this is (changes at "== name" during `all`).
+  const st = { current: first, asks: {}, buf: '', gotResult: false };
+  const onLine = (ln) => {
+    let m;
+    if ((m = /^@result (\S+) (PASS|FAIL|SKIP|INFO)\s*$/.exec(ln))) {
+      appendLine(pre, ln, 'r-' + m[2]);
+      st.gotResult = true;
+      const isTop = m[1] === first;
+      addResult({ line: isTop ? line : m[1], result: m[2], ask: st.asks[m[1]] || null });
+      return;
+    }
+    if ((m = /^== (\S+)$/.exec(ln))) st.current = m[1];
+    if ((m = /^ask:\s*(.*)$/.exec(ln))) {
+      appendLine(pre, ln, 'askline');
+      st.asks[st.current] = m[1];
+      return;
+    }
+    appendLine(pre, ln);
+  };
+  const feed = (chunk) => {
+    st.buf += chunk;
+    let i;
+    while ((i = st.buf.indexOf('\n')) >= 0) { onLine(st.buf.slice(0, i).replace(/\r$/, '')); st.buf = st.buf.slice(i + 1); }
+  };
+  try {
+    const r = await fetch('/api/exec', { method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain', 'X-Nerf': '1' }, body: line });
+    if (!r.ok) {
+      feed('HTTP ' + r.status + ': ' + (await r.text()) + '\n');
+    } else if (r.body && r.body.getReader) {
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        feed(dec.decode(value, { stream: true }));
+      }
+      feed(dec.decode());
+    } else {
+      feed(await r.text());
+    }
+  } catch (e) {
+    feed('\n[connection lost: ' + e.message + ']\n');
+  }
+  if (st.buf) onLine(st.buf);
+  if (!st.gotResult) addResult({ line, result: 'FAIL', ask: null, note: 'no result (connection lost?)' });
+  setBusy(false);
+}
+
+// ---------- results: in this browser only ----------
+const KEY = 'nerf-test-results';
+let results = [];
+try { results = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { results = []; }
+function saveResults() { try { localStorage.setItem(KEY, JSON.stringify(results)); } catch (e) { /* private mode */ } }
+function addResult(r) {
+  r.t = new Date().toLocaleTimeString();
+  if (r.ask) r.answer = '';
+  results.push(r);
+  saveResults();
+  renderResults();
+  if (r.ask) showAsk(results.length - 1);
+}
+function answer(i, a) {
+  results[i].answer = a;
+  saveResults();
+  renderResults();
+  renderAsks();
+}
+function answerButtons(i) {
+  const span = el('span');
+  const y = el('button', 'yes', 'Yes'), n = el('button', 'no', 'No');
+  y.addEventListener('click', () => answer(i, 'yes'));
+  n.addEventListener('click', () => answer(i, 'no'));
+  span.append(y, ' ', n);
+  return span;
+}
+function renderResults() {
+  const tb = $('#results tbody');
+  tb.textContent = '';
+  results.forEach((r, i) => {
+    const tr = el('tr');
+    tr.appendChild(el('td', 'muted', r.t));
+    tr.appendChild(el('td', 'mono', r.line));
+    tr.appendChild(el('td', 'res r-' + r.result, r.result));
+    const td = el('td');
+    if (r.ask) {
+      td.appendChild(el('span', '', r.ask + ' '));
+      if (r.answer) td.appendChild(el('b', r.answer === 'yes' ? 'r-PASS' : 'r-FAIL', '→ ' + r.answer));
+      else td.appendChild(answerButtons(i));
+    } else if (r.note) td.textContent = r.note;
+    tr.appendChild(td);
+    tb.appendChild(tr);
+  });
+}
+// Questions waiting for an answer, shown above the output where they are hard to miss.
+function showAsk() { renderAsks(); }
+function renderAsks() {
+  const box = $('#asks');
+  box.textContent = '';
+  results.forEach((r, i) => {
+    if (!r.ask || r.answer) return;
+    const d = el('div', 'ask');
+    d.appendChild(el('span', 'mono', r.line));
+    d.appendChild(el('span', 'q', r.ask));
+    d.appendChild(answerButtons(i));
+    box.appendChild(d);
+  });
+}
+function summary() {
+  const s = lastStatus.sys || {};
+  const lines = ['Nerf board test results, ' + new Date().toLocaleString() +
+                 (s.version ? ', firmware ' + s.version : '') + (s.hardware ? ', ' + s.hardware : '') +
+                 (lastStatus.net && lastStatus.net.ble ? ', ' + lastStatus.net.ble : '')];
+  let pass = 0, fail = 0;
+  for (const r of results) {
+    let verdict = r.result;
+    if (r.ask) verdict += '  ' + r.ask + ' -> ' + (r.answer || 'not answered');
+    if (r.note) verdict += '  ' + r.note;
+    lines.push(r.t + '  ' + r.line.padEnd(26) + ' ' + verdict);
+    if (r.result === 'FAIL' || r.answer === 'no') fail++; else if (r.result === 'PASS' || r.answer === 'yes') pass++;
+  }
+  lines.push(pass + ' passed or confirmed, ' + fail + ' failed or denied, ' + results.length + ' in all');
+  return lines.join('\n') + '\n';
+}
+async function copyResults() {
+  const text = summary();
+  const box = $('#copybox');
+  try {
+    // navigator.clipboard needs https; the board serves plain http, so this usually falls through.
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); flash('Copied'); return; }
+  } catch (e) { /* fall through */ }
+  box.style.display = '';
+  box.value = text;
+  box.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  flash(ok ? 'Copied' : 'Select the text below and copy it');
+}
+function flash(msg) {
+  const b = $('#copyres'), old = 'Copy results';
+  b.textContent = msg;
+  setTimeout(() => { b.textContent = old; }, 1800);
+}
+
+// ---------- wiring ----------
+for (const q of QUICK) {
+  const b = el('button', 'run mono', q);
+  b.addEventListener('click', () => exec(q));
+  $('#quick').appendChild(b);
+}
+$('#runall').addEventListener('click', () => exec('all', 'Runs every automatic test (marked auto). Interactive and destructive tests are left out.'));
+$('#reloadcmds').addEventListener('click', loadCommands);
+$('#lineform').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const line = $('#line').value.trim();
+  if (!line) return;
+  const c = findCommand(line.split(/\s+/)[0]);
+  if (c) runCommand(c, line.slice(c.name.length).trim()); else exec(line);
+});
+$('#clearout').addEventListener('click', () => { $('#out').textContent = ''; });
+$('#copyres').addEventListener('click', copyResults);
+$('#clearres').addEventListener('click', () => {
+  if (results.length && !confirm('Clear all ' + results.length + ' results?')) return;
+  results = []; saveResults(); renderResults(); renderAsks(); $('#copybox').style.display = 'none';
+});
+renderResults();
+renderAsks();
+loadCommands();
+pollStatus();
+</script>
+</html>

@@ -1,0 +1,20 @@
+menu "Nerf: Wi-Fi setup and test page"
+
+    config NERF_NET_SETUP_PORTAL
+        bool "Open the setup Wi-Fi (captive portal) together with Bluetooth setup"
+        default y
+        help
+            In setup mode the board always advertises Bluetooth provisioning (NERF-XXXX). With this on it also
+            opens the open Wi-Fi network NERF-Setup-XXXX with a sign-in page, so a phone without the app can set
+            it up. Turn it off if Bluetooth and the access point together turn out unreliable on hardware.
+
+    config NERF_NET_SETUP_TIMEOUT_MIN
+        int "Minutes setup mode stays on while nobody uses it (0 = for ever)"
+        default 15
+        range 0 240
+        help
+            Setup mode costs battery. After this long with no phone on the setup Wi-Fi and no credentials
+            received over Bluetooth, the board tries the saved network again, or turns the radio off if none is
+            saved. The net.setup command opens setup mode again.
+
+endmenu

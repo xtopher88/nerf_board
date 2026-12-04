@@ -1,0 +1,28 @@
+# USB drive (MSC), USB serial console (CDC), FAT on wear levelling. Owned by storage, usbdev and fwupdate
+# (components/usbdev/README.md).
+
+# TinyUSB (esp_tinyusb): one serial port and one drive. Unique serial number from the chip's MAC (empty string),
+# so Windows keeps a stable COM port per board.
+CONFIG_TINYUSB_CDC_ENABLED=y
+CONFIG_TINYUSB_CDC_COUNT=1
+CONFIG_TINYUSB_CDC_RX_BUFSIZE=512
+CONFIG_TINYUSB_CDC_TX_BUFSIZE=2048
+CONFIG_TINYUSB_MSC_ENABLED=y
+# Drive transfers in 4 KB pieces: one flash sector, so an aligned cluster write is one erase
+CONFIG_TINYUSB_MSC_BUFSIZE=4096
+CONFIG_TINYUSB_DESC_MANUFACTURER_STRING="Nerf board project"
+CONFIG_TINYUSB_DESC_PRODUCT_STRING="Nerf board"
+CONFIG_TINYUSB_DESC_SERIAL_STRING=""
+CONFIG_TINYUSB_DESC_CDC_STRING="Nerf board console"
+CONFIG_TINYUSB_DESC_MSC_STRING="Nerf board drive"
+
+# Wear levelling with 512-byte sectors, which every PC accepts for a USB drive. Safe mode keeps the rest of a
+# 4 KB flash sector if power fails mid-write (whole-sector writes from the PC take the fast path either way).
+CONFIG_WL_SECTOR_SIZE_512=y
+CONFIG_WL_SECTOR_MODE_SAFE=y
+
+# Volume label "NERF"
+CONFIG_FATFS_USE_LABEL=y
+
+# Keep the USB-Serial/JTAG alive: the ROM bootloader uses it after usb.bootloader or a 1200-baud touch
+CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=y

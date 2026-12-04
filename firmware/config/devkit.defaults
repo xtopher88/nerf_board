@@ -1,0 +1,4 @@
+# Overlay for the ESP32-S3-DevKitC-1 (N16R8) test rig. Use with usb_jtag.defaults for idf.py flash/monitor over the
+# dev kit's USB port:
+#   idf.py -B build_devkit -D SDKCONFIG=build_devkit/sdkconfig -D "NERF_EXTRA_DEFAULTS=config/devkit.defaults;config/usb_jtag.defaults" build
+CONFIG_NERF_HW_DEVKIT=y

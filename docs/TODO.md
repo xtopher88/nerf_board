@@ -78,6 +78,12 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 
 ## Firmware
 
+The proposed feature set, structure and order of work are in [firmware-plan.md](firmware-plan.md). Its decisions are open.
+
+The first drivers and the hardware test commands are in [firmware/](../firmware/README.md) (started 2026-12-03). They build
+but have not run on hardware. Each component's README lists what to check on a board. Two latch choices are open
+(D13, D14 in the plan).
+
 - [ ] **Limit the LED current.** Start at 0.4 A in total ([rev-b.md](rev-b.md#how-much-led-current)).
 - [ ] Use SPI for the LEDs: `LED_CLK` on GPIO7 and `LED_DATA` on GPIO15. Set `LED_EN` (GPIO11) high to turn on the 5 V, and
   **hold clock and data low before turning it off.**

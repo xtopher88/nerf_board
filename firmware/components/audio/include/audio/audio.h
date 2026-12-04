@@ -1,0 +1,66 @@
+// Sound: I2S to the MAX98357A, AMP_SD order, tones and WAV playback (firmware-plan.md section 7).
+//
+// A task on core 1 mixes up to kVoices voices (tones and loaded WAV clips) into the left I2S slot. The amplifier is
+// turned on when a sound starts and off after CONFIG_NERF_AUDIO_IDLE_OFF_MS of silence, always in the no-pop order:
+//   on:  I2S clocks running with silence -> AMP_SD high -> wake time -> sound
+//   off: fade out -> AMP_SD low -> silence -> I2S stopped
+// While the flash is written (nerf_core/flash_pause.h) every sound is faded out and dropped, the amplifier is turned
+// off, and new sounds are refused until the write ends.
+//
+// All functions are thread-safe. Sound requests return at once; the sound starts within the latency in README.md.
+#pragma once
+
+#include <cstdint>
+
+#include "esp_err.h"
+
+namespace audio {
+
+// Firmware volume ceiling: full scale is multiplied by this before anything else. It stays fixed until the
+// amplifier's current with the real speaker is measured (firmware-plan.md section 7), because the 1.5 A battery
+// limit covers sound and LEDs together. config.json may lower the volume, never raise this.
+constexpr float kVolumeCeiling = 0.5f;
+
+// Voices mixed at once. A new sound when all are busy replaces the oldest.
+constexpr int kVoices = 4;
+
+// Bring the module up and register its hardware test commands and status. Returns an error if the hardware is
+// missing or broken; the rest of the firmware still starts.
+esp_err_t init();
+
+// A sine tone with a short fade at both ends. volume 0..1 is relative to the master volume.
+// ESP_ERR_INVALID_STATE before init() or while the flash is written; ESP_ERR_INVALID_ARG for hz outside 20 Hz to
+// just under half the output rate, or ms outside 1..60000.
+esp_err_t tone(uint32_t hz, uint32_t ms, float volume = 1.0f);
+
+// A sine that glides exponentially from hz_from to hz_to. Same limits as tone().
+esp_err_t sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, float volume = 1.0f);
+
+// Load a WAV file (PCM 8 or 16-bit, mono or stereo, 4..96 kHz) into PSRAM, convert it to the output rate and play
+// it. Blocks the caller while the file loads. On failure, *reason (if given) points to a constant string that says
+// why, e.g. "only 8-bit and 16-bit PCM are supported".
+// ESP_ERR_NOT_FOUND: cannot open; ESP_ERR_NOT_SUPPORTED: format; ESP_ERR_INVALID_SIZE: longer than
+// CONFIG_NERF_AUDIO_MAX_CLIP_KB after conversion; ESP_ERR_NO_MEM; ESP_ERR_INVALID_STATE as for tone().
+esp_err_t play_file(const char* path, float volume = 1.0f, const char** reason = nullptr);
+
+// Fade out every voice (a few ms). The amplifier then turns off after the idle time.
+void stop();
+
+// Master volume 0..1, multiplied by kVolumeCeiling. Takes effect on the next buffer (about 3 ms).
+void set_volume(float volume);
+float volume();
+
+// True while any voice is sounding (including its fade-out).
+bool playing();
+
+// A short confirmation beep for other modules (2 kHz, 60 ms, half volume). Does nothing while the flash is written.
+void beep();
+
+// Turn the amplifier off now, in the no-pop order, and stop I2S. Blocks up to about 100 ms. For the power
+// manager's shutdown hook. A later sound request turns it back on.
+void off();
+
+// Output sample rate in Hz (CONFIG_NERF_AUDIO_RATE).
+uint32_t sample_rate();
+
+}  // namespace audio

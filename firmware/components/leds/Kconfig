@@ -1,0 +1,39 @@
+menu "Nerf LEDs"
+
+    config NERF_LEDS_SPI_HZ
+        int "SPI clock for clocked LEDs (Hz)"
+        range 100000 20000000
+        default 4000000
+        help
+            APA102, SK9822 and HD107S clock. 4 MHz is a safe start; measure what works at the far end of the real
+            cable (firmware-plan.md section 14) before raising it. Changed at run time by led.clock or config.json.
+
+    config NERF_LEDS_EN_SETTLE_MS
+        int "Wait after LED_EN before the first frame (ms)"
+        range 1 500
+        default 20
+        help
+            Time for the TPS61023 boost to bring the LEDs' 5 V up. Conservative until measured: scope the 5 V at the
+            LED connector from LED_EN rising, with the LEDs connected.
+
+    config NERF_LEDS_AUTO_OFF_MS
+        int "Turn the LED 5 V off after this long black (ms)"
+        range 100 600000
+        default 3000
+
+    config NERF_LEDS_MA_PER_CHANNEL
+        int "Current estimate: mA for one channel at full (255, brightness field 31)"
+        range 1 200
+        default 20
+
+    config NERF_LEDS_IDLE_UA_PER_LED
+        int "Current estimate: idle current of one dark LED (uA)"
+        range 0 10000
+        default 1000
+
+    config NERF_LEDS_TASK_PRIORITY
+        int "Render task priority"
+        range 1 20
+        default 5
+
+endmenu

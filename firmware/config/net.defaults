@@ -1,0 +1,36 @@
+# net settings. Owned by the net component(s); see components/net/README.md.
+
+# Bluetooth: NimBLE host, peripheral only (provisioning), one connection, host on core 0.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_PINNED_TO_CORE_0=y
+# NimBLE host memory in PSRAM
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+
+# Wi-Fi and Bluetooth share the antenna: software coexistence (BLE setup and the setup AP run together)
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+# Wi-Fi and lwIP buffers in PSRAM where they can be
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# Wi-Fi and lwIP tasks on core 0; core 1 is for sound and LEDs
+CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0=y
+CONFIG_LWIP_TCPIP_TASK_AFFINITY_CPU0=y
+
+# BLE provisioning (espressif/network_provisioning): Wi-Fi, security 1 (proof of possession).
+CONFIG_NETWORK_PROV_NETWORK_TYPE_WIFI=y
+CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_1=y
+# Seconds the manager waits after a successful join (for the app to read the result) before it stops; the board
+# restarts 2 s later.
+CONFIG_NETWORK_PROV_AUTOSTOP_TIMEOUT=10
+
+# HTTP: phone browsers send long headers; the exec body is limited to 256 bytes in web.cpp.
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
+CONFIG_HTTPD_MAX_URI_LEN=512
+# Sockets: test page server (8) + its control socket and listener, captive DNS, mDNS, with room to spare.
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# mDNS task on core 0, memory in PSRAM
+CONFIG_MDNS_TASK_AFFINITY_CPU0=y
+CONFIG_MDNS_MEMORY_ALLOC_SPIRAM=y

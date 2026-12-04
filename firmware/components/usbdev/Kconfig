@@ -1,0 +1,61 @@
+menu "Nerf board USB"
+
+    choice NERF_USB_MODE
+        prompt "What the USB port is used for"
+        default NERF_USB_MODE_TINYUSB
+        help
+            The ESP32-S3 has one USB port. Either the firmware uses it (TinyUSB: drive and serial console) or the
+            chip's built-in USB-Serial/JTAG keeps it (development: idf.py flash and monitor, JTAG debugging).
+            config/usb_jtag.defaults selects the second. See components/usbdev/README.md.
+
+        config NERF_USB_MODE_TINYUSB
+            bool "USB drive and USB serial console (TinyUSB)"
+
+        config NERF_USB_MODE_JTAG
+            bool "Development: built-in USB-Serial/JTAG, no drive"
+    endchoice
+
+    config NERF_USB_VBUS_SENSE
+        bool "Sense USB power on USB_PGOOD (GPIO14)"
+        depends on NERF_USB_MODE_TINYUSB
+        default y if NERF_HW_REV_B
+        default n
+        help
+            USB_PGOOD is low while USB power is present. With this on, the USB controller sees the cable being
+            unplugged (needed when the battery keeps the board running) and the drive comes back to the firmware.
+            The dev kit has nothing on GPIO14: leave this off there, or tie GPIO14 to GND to mean "USB present"
+            (the firmware turns on the internal pull-up on the dev kit).
+
+    config NERF_USB_IDLE_MS
+        int "Take the drive back this long after the PC's last write (ms)"
+        depends on NERF_USB_MODE_TINYUSB
+        range 500 60000
+        default 1500
+        help
+            Windows rarely ejects a USB drive, so the firmware takes the drive back once the PC has stopped
+            writing for this long, reloads its files, and (see below) gives the drive back.
+
+    config NERF_USB_GIVE_BACK
+        bool "Give the drive back to the PC after reloading"
+        depends on NERF_USB_MODE_TINYUSB
+        default y
+        help
+            After the firmware has taken the drive back (idle after writes) and reloaded, show it to the PC
+            again. The drive disappears from the PC for a moment. Off: the drive stays with the firmware until
+            the cable is plugged in again or `usb.drive pc` is run.
+
+    config NERF_USB_1200_TOUCH
+        bool "1200-baud touch on the USB serial port restarts into the ROM bootloader"
+        depends on NERF_USB_MODE_TINYUSB
+        default y
+
+    config NERF_USB_ESPTOOL_RESET
+        bool "esptool's DTR/RTS reset on the USB serial port restarts into the ROM bootloader"
+        depends on NERF_USB_MODE_TINYUSB
+        default y
+        help
+            Detects the line sequence esptool uses to reset a chip into download mode (DTR off and RTS on, then
+            DTR on and RTS off, within one second). The board then restarts into the ROM bootloader, which appears
+            as a different serial port (the USB-Serial/JTAG), so esptool must be run again on that port.
+
+endmenu

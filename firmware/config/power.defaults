@@ -1,0 +1,12 @@
+# power settings. Owned by the power component(s); see README.md and components/power/README.md.
+
+# The "shutting down" flag and the bootloader hook's record (bootloader_components/power_latch/include/power_latch/
+# latch_shared.h): 32 bytes of ESP-IDF's bootloader-reserved RTC FAST memory, at a fixed address shared by the
+# bootloader and the app. The app writes the flag without updating IDF's CRC, so the custom area must stay out of it.
+CONFIG_BOOTLOADER_CUSTOM_RESERVE_RTC=y
+CONFIG_BOOTLOADER_CUSTOM_RESERVE_RTC_SIZE=0x20
+# CONFIG_BOOTLOADER_CUSTOM_RESERVE_RTC_IN_CRC is not set
+
+# Brownout reset (hardware reset on the S3: reason SYS_BROWN_OUT, which the hook treats as "hold only if USB").
+CONFIG_ESP_BROWNOUT_DET=y
+CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7=y

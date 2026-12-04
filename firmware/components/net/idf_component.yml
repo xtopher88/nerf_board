@@ -1,0 +1,7 @@
+## Managed components for the net module (Wi-Fi setup and the test web page). See README.md.
+dependencies:
+  idf: ">=6.0"
+  # BLE Wi-Fi provisioning (replaces wifi_provisioning, which IDF 6.0 no longer ships).
+  espressif/network_provisioning: "^1.2.0"
+  # nerf.local on the home network.
+  espressif/mdns: "^1.8.0"

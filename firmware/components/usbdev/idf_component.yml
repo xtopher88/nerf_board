@@ -1,0 +1,4 @@
+## Managed dependencies of the usbdev component (IDF Component Manager).
+dependencies:
+  espressif/esp_tinyusb:
+    version: "^2.0.1"

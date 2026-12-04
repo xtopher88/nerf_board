@@ -1,0 +1,5 @@
+# Development mode: the USB port stays with the chip's USB-Serial/JTAG (idf.py flash and monitor, JTAG debugging).
+# No USB drive. Apply on top of the other defaults; see components/usbdev/README.md, "Building each mode".
+CONFIG_NERF_USB_MODE_JTAG=y
+# The log also goes to the USB-Serial/JTAG, so idf.py monitor shows it (it still goes to UART0 too)
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
