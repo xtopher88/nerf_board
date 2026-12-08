@@ -217,6 +217,9 @@ FAT cannot have two writers. These are the rules:
 
 ## 5. Behaviour: profiles and scripts
 
+> **2026-12-07: a concrete proposal is in [modes.md](modes.md)**, with a working profile builder and PC simulator in
+> [`web/index.html`](../web/index.html). It replaces most of the built-in behaviours below with rules, and keeps Lua for later.
+
 **Recommendation: two layers on one engine.**
 
 - **Profiles** are data, edited in a form on the web page or by hand. They turn on built-in behaviours and give them sounds, lights and

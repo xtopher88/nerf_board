@@ -80,6 +80,9 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 
 The proposed feature set, structure and order of work are in [firmware-plan.md](firmware-plan.md). Its decisions are open.
 
+How the lights and sounds react to the buttons and motion is proposed in [modes.md](modes.md) (2026-12-07), with a profile builder and
+simulator in [web/index.html](../web/index.html) that runs on a PC with no hardware. Its decisions (M1 to M7) are open.
+
 The first drivers and the hardware test commands are in [firmware/](../firmware/README.md) (started 2026-12-03). They build
 but have not run on hardware. Each component's README lists what to check on a board. Two latch choices are open
 (D13, D14 in the plan).

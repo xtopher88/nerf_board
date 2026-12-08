@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blaster FX: mode builder and simulator</title>
+<style>
+:root{--bg:#101318;--panel:#181d24;--panel2:#1f252e;--line:#2b333e;--text:#d9dfe7;--muted:#8a96a4;--accent:#4fa3ff;--ok:#4cc38a;--warn:#e3a43a;--err:#ff6262;--x:#ff6b6b;--y:#5fd47f;--z:#62a8ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover{border-color:#44505f}
+button.on{background:#24364d;border-color:var(--accent)}
+input[type=text],input[type=number],select,textarea{background:#0e1115;border:1px solid var(--line);border-radius:5px;padding:3px 6px}
+input[type=color]{width:34px;height:24px;padding:0 2px;background:#0e1115;border:1px solid var(--line);border-radius:5px}
+input[type=range]{vertical-align:middle}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:15px;margin:0 12px 0 0;font-weight:600}
+header h1 small{color:var(--muted);font-weight:400}
+header .grow{flex:1}
+main{display:grid;grid-template-columns:minmax(440px,1.1fr) minmax(420px,1fr);height:calc(100vh - 46px)}
+@media (max-width:980px){main{grid-template-columns:1fr;height:auto}#editor,#sim{height:auto!important}}
+#editor{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid var(--line)}
+#tabs button{border-radius:6px 6px 0 0;border-bottom:none}
+#problems{padding:6px 12px;border-bottom:1px solid var(--line);max-height:110px;overflow:auto;font-size:12px}
+#problems .err{color:var(--err)}#problems .warn{color:var(--warn)}#problems .okm{color:var(--ok)}
+#edBody{flex:1;overflow:auto;padding:10px 12px 40px}
+#sim{overflow:auto;padding:10px 14px 30px;height:100%}
+.hint{color:var(--muted);font-size:12px;margin:4px 0 8px}
+.subtabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.subtabs button.active-mode::after{content:" ●";color:var(--ok)}
+.rule,.mcard,.seq{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 8px;margin:0 0 8px;transition:border-color .15s,box-shadow .15s}
+.hit{border-color:var(--ok)!important;box-shadow:0 0 0 2px rgba(76,195,138,.25)}
+.rhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lbl{color:var(--muted);font-size:12px}
+.cond{width:190px}
+.grow{flex:1}
+.tools{margin-left:auto;display:flex;gap:2px}
+.tools button{padding:1px 6px;font-size:12px;background:transparent;border-color:transparent;color:var(--muted)}
+.tools button:hover{color:var(--text);border-color:var(--line)}
+.rep{display:flex;gap:8px;align-items:center;margin:5px 0 2px;flex-wrap:wrap}
+.minibtn{font-size:11px;padding:1px 7px;color:var(--muted);background:transparent}
+.actions{margin:6px 0 0 14px;border-left:2px solid var(--line);padding-left:8px}
+.act{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 0}
+.act>select:first-child{font-weight:600;min-width:72px}
+label.f{display:inline-flex;align-items:center;gap:4px}
+label.f>span{color:var(--muted);font-size:12px}
+label.chk{cursor:pointer}
+.addrow{display:flex;gap:6px;align-items:center;margin-top:4px}
+.addrow button,.addrow select{font-size:12px;padding:2px 8px}
+.params{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.mname{width:120px;font-weight:600}
+.modehead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:6px 8px;background:var(--panel2);border-radius:8px}
+textarea.json{width:100%;height:calc(100vh - 230px);min-height:300px;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre}
+table.snd{border-collapse:collapse;width:100%}
+table.snd td,table.snd th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;font-size:12px}
+.tag{display:inline-block;border-radius:10px;padding:0 7px;font-size:11px}
+.tag.ok{background:#173a2a;color:var(--ok)}.tag.ph{background:#3a2f17;color:var(--warn)}.tag.un{background:#232a33;color:var(--muted)}
+.form{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;align-items:center;max-width:640px}
+.form>span{color:var(--muted)}
+/* simulator */
+.simtop{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.stat{display:flex;flex-direction:column}.stat .k{font-size:11px;color:var(--muted)}.stat b{font-weight:600}
+.pwr{min-width:92px}.pwr.live{background:#173a2a;border-color:var(--ok)}
+canvas{display:block;width:100%;background:#07090b;border:1px solid var(--line);border-radius:8px}
+#ledc{height:74px}
+#plot{height:210px;margin-top:6px}
+.ledinfo{font-size:12px;color:var(--muted);margin:4px 0 10px}
+.ledinfo.lim{color:var(--warn)}
+.controls{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin-bottom:10px}
+button.big{width:120px;height:64px;font-size:15px;font-weight:700;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none;touch-action:none}
+button.big small{font-size:11px;font-weight:400;color:var(--muted)}
+button.big.down{background:#24364d;border-color:var(--accent);transform:translateY(1px)}
+.col{display:flex;flex-direction:column;gap:4px;justify-content:center}
+details{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.row button{padding:3px 9px}
+h3{font-size:13px;margin:12px 0 6px;display:flex;gap:10px;align-items:center}
+h3 label{font-weight:400;color:var(--muted);font-size:12px}
+#log{font:12px/1.5 ui-monospace,Consolas,monospace;background:#0b0e12;border:1px solid var(--line);border-radius:8px;padding:6px 8px;height:220px;overflow:auto}
+#log .t{color:#5d6976}#log .ev{color:#9fd0ff}#log .none{color:#5d6976}#log .sys{color:var(--warn)}#log .fired{color:var(--ok)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24364d;border:1px solid var(--accent);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
+#drop{position:fixed;inset:0;background:rgba(79,163,255,.12);border:3px dashed var(--accent);display:none;align-items:center;justify-content:center;font-size:20px;z-index:8;pointer-events:none}
+#drop.show{display:flex}
+code{background:#0e1115;border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Blaster FX <small>mode builder and simulator: prototype</small></h1>
+  <select id="exampleSel" title="Load an example profile">
+    <option value="">Load example…</option>
+    <option value="rifle">Rifle (three fire modes, rack to reload)</option>
+    <option value="pistol">Charge pistol (hold to charge, flick to reload)</option>
+    <option value="blank">Blank profile</option>
+  </select>
+  <button id="openBtn" title="Open a profile (.json), a pack (.zip) or sound files">Open…</button>
+  <input id="openIn" type="file" multiple hidden accept=".json,.zip,.wav,.mp3,.ogg,audio/*">
+  <button id="saveJson">Save profile.json</button>
+  <button id="savePack" title="profile.json and its sounds in one .zip, to share or copy to the board">Export pack (.zip)</button>
+  <button id="shareBtn" title="A link with the profile in it. Sounds are not included">Copy share link</button>
+  <span class="grow"></span>
+  <span class="hint" id="profName"></span>
+</header>
+<main>
+  <section id="editor">
+    <div id="tabs"></div>
+    <div id="problems"></div>
+    <div id="edBody"></div>
+  </section>
+  <section id="sim">
+    <div class="simtop">
+      <button id="pwr" class="pwr">Power on</button>
+      <div class="stat"><span class="k">Mode</span><b id="stMode">–</b></div>
+      <div class="stat"><span class="k">Ammo</span><b id="stAmmo">–</b></div>
+      <div class="stat"><span class="k">State</span><b id="stState">off</b></div>
+      <div class="stat"><span class="k">Sounds playing</span><b id="stVoices">0 / 4</b></div>
+      <div class="stat"><span class="k">Pitch, roll</span><b id="stAtt">0°, 0°</b></div>
+    </div>
+    <canvas id="ledc"></canvas>
+    <div class="ledinfo" id="ledInfo"></div>
+    <div class="controls">
+      <button id="btnTrig" class="big">TRIGGER<small>Space</small></button>
+      <button id="btnMode" class="big">MODE<small>M</small></button>
+      <div class="col">
+        <label class="f"><span>Battery</span><input id="bat" type="range" min="3.0" max="4.2" step="0.01" value="3.90"><output id="batv">3.90 V</output></label>
+        <label class="f chk"><input id="usb" type="checkbox"><span>USB connected (lower LED limit)</span></label>
+        <label class="f chk"><input id="autoRecoil" type="checkbox"><span>Each trigger press also kicks (recoil)</span></label>
+      </div>
+    </div>
+    <details open>
+      <summary>Motion</summary>
+      <div class="row">
+        <label class="f"><span>Source</span>
+          <select id="msrc"><option value="synth">Simulated</option><option value="phone">This phone's sensors</option><option value="csv">Recording (CSV)</option></select></label>
+        <button id="csvBtn" title="Replay imu.stream output, or a recording made here">Load recording…</button>
+        <input id="csvIn" type="file" hidden accept=".csv,.txt">
+        <button id="recBtn" title="Save the motion stream as CSV, in imu.stream's column order">● Record</button>
+        <label class="f chk" id="invWrap" style="display:none"><input id="phoneInv" type="checkbox"><span>Invert phone axes</span></label>
+      </div>
+      <div class="row" id="gestRow">
+        <span class="lbl">Gestures</span>
+        <button data-g="recoil">Recoil</button><button data-g="rack">Rack</button><button data-g="flick">Flick</button>
+        <button data-g="spin">Spin</button><button data-g="shake">Shake</button>
+        <label class="f"><span>Strength</span><input id="gstr" type="range" min="0.3" max="2" step="0.05" value="1"><output id="gstrv">1.00×</output></label>
+      </div>
+      <div class="row">
+        <label class="f"><span>Pitch</span><input id="pitch" type="range" min="-90" max="90" value="0"></label>
+        <label class="f"><span>Roll</span><input id="roll" type="range" min="-180" max="180" value="0"></label>
+        <button data-tilt="60">Aim up</button><button data-tilt="0">Level</button><button data-tilt="-80">Point down</button>
+      </div>
+      <canvas id="plot"></canvas>
+      <div class="hint">Top: acceleration with gravity removed (g). Bottom: rotation (°/s). <span style="color:var(--x)">x</span> down the barrel,
+        <span style="color:var(--y)">y</span> left, <span style="color:var(--z)">z</span> up. Dashed lines are the motions' thresholds. A marker shows each motion detected.</div>
+    </details>
+    <details>
+      <summary>Simulator settings</summary>
+      <div class="row">
+        <label class="f"><span>LEDs</span><input id="ledN" type="number" min="1" max="60" value="10" style="width:4em"></label>
+        <label class="f"><span>Brightness</span><input id="bright" type="range" min="0.05" max="1" step="0.05" value="1"></label>
+        <label class="f"><span>Volume</span><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
+        <label class="f chk"><input id="spk" type="checkbox" checked><span>Sound like a small speaker</span></label>
+      </div>
+      <div class="hint">The LED current is estimated as the firmware will: 20 mA per colour channel at full value, plus 1 mA per LED. Over the limit
+        (0.4 A, or 0.15 A on USB) the whole frame is scaled down. Up to 4 sounds play at once; a fifth replaces the oldest.</div>
+    </details>
+    <h3>Events <label><input type="checkbox" id="logAll"> show events no rule uses</label><button id="logClear">Clear</button></h3>
+    <div id="log"></div>
+  </section>
+</main>
+<div id="toast"></div>
+<div id="drop">Drop a profile (.json), a pack (.zip) or sound files</div>
+
+<script>
+'use strict';
+/* =====================================================================================================================
+   Blaster FX profile prototype. One file, no build step, no network.
+   Sections: helpers, format tables, examples, condition parser, sound, LEDs, motion, inputs, behaviour engine,
+   editor, files and sharing, start-up.
+   ===================================================================================================================== */
+
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+const now = () => performance.now();
+const T0 = now();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const wrap180 = a => ((a + 180) % 360 + 360) % 360 - 180;
+const dpr = () => window.devicePixelRatio || 1;
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  let val;
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'value') { val = v; continue; }
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else if (typeof v === 'boolean') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(Infinity)) { if (c == null || c === false) continue; e.append(c instanceof Node ? c : String(c)); }
+  if (val !== undefined) e.value = val;
+  return e;
+}
+function sel(options, value, onchange, attrs = {}) {
+  const s = h('select', { ...attrs, onchange: e => onchange(e.target.value) });
+  const addOpt = (parent, o) => { const [v, l, t] = Array.isArray(o) ? o : [o, o]; parent.append(h('option', { value: v, title: t }, l)); };
+  for (const o of options) {
+    if (o && o.group) { if (!o.items.length) continue; const g = h('optgroup', { label: o.group }); o.items.forEach(x => addOpt(g, x)); s.append(g); }
+    else addOpt(s, o);
+  }
+  const v = value == null ? '' : String(value);
+  if (![...s.options].some(op => op.value === v)) addOpt(s, [v, v === '' ? '—' : `${v} (?)`]);
+  s.value = v;
+  return s;
+}
+function hexToRgb(x) {
+  let s = String(x || '').trim().replace('#', '');
+  if (s.length === 3) s = s.split('').map(c => c + c).join('');
+  if (!/^[0-9a-f]{6}$/i.test(s)) return [255, 255, 255];
+  return [0, 2, 4].map(i => parseInt(s.slice(i, i + 2), 16));
+}
+const hexOk = x => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(x || '').trim());
+const hexNorm = x => '#' + hexToRgb(x).map(v => v.toString(16).padStart(2, '0')).join('');
+function strHash(s) { let x = 2166136261; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619); } return x >>> 0; }
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const hash01 = n => { const x = Math.sin(n) * 43758.5453; return x - Math.floor(x); };
+function hsv(hh) { const i = Math.floor(hh * 6), f = hh * 6 - i, q = 1 - f; const m = [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][((i % 6) + 6) % 6]; return m.map(v => v * 255); }
+const lerp3 = (a, b, f) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * f);
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
+function download(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+
+// ---------- format tables ----------
+const FORMAT = 'blaster-fx-profile/1';
+const BTN_EV = ['press', 'release', 'click', 'double', 'hold', 'repeat'];
+const EVENT_HELP = {
+  press: 'the moment it is pressed. Use this for firing', release: 'when let go. held_ms says how long it was held',
+  click: 'pressed and released once, after the double-click window has passed', double: 'two quick presses',
+  hold: 'held down for hold_ms', repeat: 'every repeat_ms while still held, after hold',
+  boot: 'turned on (the first mode is active)', shutdown: 'about to turn off. Sounds and lights have 1.5 s',
+  'mode.enter': 'a new mode became active', idle: 'nothing pressed and no motion for the mode\'s idle time',
+  wake: 'the first button or motion after idle', 'battery.low': 'the battery fell below 3.5 V',
+  'usb.in': 'USB plugged in', 'usb.out': 'USB unplugged',
+  'ammo.empty': 'ammo reached 0', 'ammo.low': 'ammo reached the low level', 'ammo.full': 'ammo refilled to capacity',
+};
+function eventGroups() {
+  const mot = Object.entries(P.motions || {}).flatMap(([n, d]) =>
+    d.type === 'tilt' ? [[`motion.${n}`, `motion.${n}`, 'entered the tilt'], [`motion.${n}.end`, `motion.${n}.end`, 'left the tilt']] : [[`motion.${n}`, `motion.${n}`]]);
+  const btn = b => BTN_EV.map(e => [`${b}.${e}`, `${b}.${e}`, EVENT_HELP[e]]);
+  return [
+    { group: 'Trigger', items: btn('trigger') }, { group: 'Mode button', items: btn('mode') }, { group: 'Motion', items: mot },
+    { group: 'Power and time', items: ['boot', 'shutdown', 'mode.enter', 'idle', 'wake', 'battery.low', 'usb.in', 'usb.out'].map(e => [e, e, EVENT_HELP[e]]) },
+    { group: 'Ammo', items: ['ammo.empty', 'ammo.low', 'ammo.full'].map(e => [e, e, EVENT_HELP[e]]) },
+  ];
+}
+// layer: base effects stay until replaced; top effects play over the base for ms, then end
+const EFFECTS = {
+  solid:   { layer: 'base', p: ['color', 'leds'], help: 'steady colour' },
+  pulse:   { layer: 'base', p: ['color', 'leds', 'period_ms'], period: 2000, help: 'breathes in and out' },
+  chase:   { layer: 'base', p: ['color', 'leds', 'period_ms'], period: 600, help: 'a dot runs along the LEDs' },
+  sparkle: { layer: 'base', p: ['color', 'leds'], help: 'random twinkles' },
+  flicker: { layer: 'base', p: ['color', 'leds'], help: 'fire-like flicker' },
+  rainbow: { layer: 'base', p: ['leds', 'period_ms'], period: 3000, help: 'colour wheel' },
+  bar:     { layer: 'base', p: ['color', 'color2', 'leds', 'value'], help: 'shows ammo or battery as a bar' },
+  ramp:    { layer: 'base', p: ['color', 'leds', 'ms'], ms: 800, help: 'brightens over ms, then holds' },
+  flash:   { layer: 'top', p: ['color', 'leds', 'ms'], ms: 60, help: 'full on for ms' },
+  fade:    { layer: 'top', p: ['color', 'leds', 'ms'], ms: 400, help: 'full on, then fades out over ms' },
+  muzzle:  { layer: 'top', p: ['color', 'leds', 'ms'], ms: 150, color: '#ff6000', help: 'white-hot, then fades through the colour' },
+  sweep:   { layer: 'top', p: ['color', 'leds', 'ms'], ms: 400, help: 'fills along the LEDs over ms' },
+  off:     { layer: 'base', p: ['leds'], help: 'clears this layer on these LEDs' },
+};
+const ACTIONS = ['sound', 'stop', 'light', 'ammo', 'mode', 'wait', 'run', 'power'];
+const ACTION_DEFAULTS = {
+  sound: () => ({ sound: 'fire.wav' }), stop: () => ({ stop: 'all' }), light: () => ({ light: 'flash', color: '#ffffff', ms: 60 }),
+  ammo: () => ({ ammo: -1 }), mode: () => ({ mode: 'next' }), wait: () => ({ wait: 200 }),
+  run: () => ({ run: Object.keys(P.sequences || {})[0] || '' }), power: () => ({ power: 'off' }),
+};
+const actionType = a => a && typeof a === 'object' ? ACTIONS.find(k => k in a) : undefined;
+const AXIS_S = [['-x', '-x: back (recoil)'], ['+x', '+x: forward'], ['+y', '+y: left'], ['-y', '-y: right'], ['+z', '+z: up'], ['-z', '-z: down']];
+const AXIS_R = [['x', 'x: back, then forward'], ['y', 'y: right, then left'], ['z', 'z: down, then up']];
+const AXIS_T = [['x', 'x: roll, either way'], ['+x', '+x: roll right'], ['-x', '-x: roll left'], ['y', 'y: pitch, either way'], ['-y', '-y: nose up'],
+  ['+y', '+y: nose down'], ['z', 'z: turn, either way'], ['+z', '+z: turn left'], ['-z', '-z: turn right']];
+const MOTION_TYPES = {
+  spike: { help: 'A sharp push along one axis: recoil, a bump, a thrust.', def: { axis: '-x', g: 2.5, cooldown_ms: 150 },
+    params: [['axis', AXIS_S, 'axis'], ['g', 'num', 'peak g', 'Acceleration with gravity removed'], ['cooldown_ms', 'num', 'cooldown ms']] },
+  rack: { help: 'A pull one way, then a push back, within a time: racking a slide or pump.', def: { axis: 'x', g: 1.2, within_ms: 500, cooldown_ms: 600 },
+    params: [['axis', AXIS_R, 'axis'], ['g', 'num', 'peak g'], ['within_ms', 'num', 'within ms'], ['cooldown_ms', 'num', 'cooldown ms']] },
+  turn: { help: 'Turning faster than a rate for a time: a flick, a spin, a swing.', def: { axis: 'x', dps: 500, min_ms: 150, cooldown_ms: 1000 },
+    params: [['axis', AXIS_T, 'about'], ['dps', 'num', '°/s'], ['min_ms', 'num', 'for at least ms'], ['cooldown_ms', 'num', 'cooldown ms']] },
+  tilt: { help: 'Held at an angle: aiming up, pointing at the floor, on its side. Also gives <name>.end when it leaves.', def: { angle: 'pitch', op: 'above', deg: 50, hold_ms: 300 },
+    params: [['angle', [['pitch', 'pitch (nose up +)'], ['roll', 'roll (right +)']], 'angle'], ['op', [['above', 'above'], ['below', 'below']], ''], ['deg', 'num', '°'], ['hold_ms', 'num', 'held ms']] },
+  shake: { help: 'Several sharp moves in any direction in a short time.', def: { g: 1.5, count: 3, within_ms: 800, cooldown_ms: 1000 },
+    params: [['g', 'num', 'peak g'], ['count', 'num', 'moves'], ['within_ms', 'num', 'within ms'], ['cooldown_ms', 'num', 'cooldown ms']] },
+};
+const COND_VARS = ['ammo', 'capacity', 'held_ms', 'repeat', 'pitch', 'roll', 'battery'];
+
+// ---------- examples ----------
+const FIRE = [{ sound: ['fire1.wav', 'fire2.wav'] }, { light: 'muzzle', color: '#ff6000', leds: '0-2', ms: 150 }, { ammo: -1 }];
+const EXAMPLES = {
+  rifle: {
+    format: FORMAT, name: 'Rifle', author: 'example',
+    description: 'Three fire modes on the mode button: single, burst and auto. Rack the blaster, or hold mode, to reload. Aim up to scan. Point it at the floor to go quiet. Spin it for a rainbow.',
+    ammo: { capacity: 30, low: 6 },
+    timing: { hold_ms: 800, double_ms: 300, repeat_ms: 250 },
+    motions: {
+      recoil: { type: 'spike', axis: '-x', g: 2.5, cooldown_ms: 80 },
+      rack: { type: 'rack', axis: 'x', g: 1.2, within_ms: 500, cooldown_ms: 600 },
+      aim_up: { type: 'tilt', angle: 'pitch', op: 'above', deg: 50, hold_ms: 300 },
+      holster: { type: 'tilt', angle: 'pitch', op: 'below', deg: -60, hold_ms: 800 },
+      spin: { type: 'turn', axis: 'x', dps: 500, min_ms: 150, cooldown_ms: 1000 },
+    },
+    sequences: {
+      ready: [{ light: 'pulse', color: '#0040ff', leds: '0-2', period_ms: 2500 }, { light: 'bar', color: '#00ff40', color2: '#001004', leds: '3-9' },
+        { sound: 'hum.wav', loop: true, gain: 0.25, channel: 'hum' }],
+      reload: [{ sound: 'reload.wav' }, { wait: 350 }, { ammo: 'refill' }, { light: 'sweep', color: '#00ff40', leds: '3-9', ms: 300 }, { run: 'ready' }],
+    },
+    rules: [
+      { when: 'boot', do: [{ sound: 'boot.wav' }, { light: 'sweep', color: '#00a0ff', ms: 500 }, { wait: 500 }, { run: 'ready' }] },
+      { when: 'shutdown', do: [{ stop: 'all' }, { sound: 'shutdown.wav' }, { light: 'off' }, { light: 'fade', color: '#00a0ff', ms: 900 }] },
+      { when: 'mode.click', do: [{ mode: 'next' }] },
+      { when: 'mode.enter', do: [{ sound: 'mode.wav' }, { run: 'ready' }] },
+      { when: 'mode.hold', do: [{ run: 'reload' }] },
+      { when: 'motion.rack', do: [{ run: 'reload' }] },
+      { when: 'trigger.press', if: 'ammo == 0', do: [{ sound: 'empty.wav' }, { light: 'flash', color: '#ff0000', leds: '3-9', ms: 120 }] },
+      { when: 'ammo.low', do: [{ sound: 'low_ammo.wav', gain: 0.6 }] },
+      { when: 'ammo.empty', do: [{ light: 'pulse', color: '#ff0000', leds: '3-9', period_ms: 700 }] },
+      { when: 'motion.recoil', do: [{ light: 'flash', color: '#ffffff', leds: '0-2', ms: 40 }] },
+      { when: 'motion.aim_up', do: [{ sound: 'scan.wav' }, { light: 'chase', color: '#ff8000', leds: '0-2', period_ms: 400 }] },
+      { when: 'motion.aim_up.end', do: [{ run: 'ready' }] },
+      { when: 'motion.holster', do: [{ stop: 'hum' }, { light: 'off' }, { light: 'pulse', color: '#001030', period_ms: 4000 }] },
+      { when: 'motion.holster.end', do: [{ run: 'ready' }] },
+      { when: 'motion.spin', do: [{ sound: 'spin.wav' }, { light: 'rainbow', period_ms: 700, ms: 1200, layer: 'top' }] },
+      { when: 'idle', do: [{ stop: 'hum' }, { light: 'off' }, { light: 'pulse', color: '#001030', period_ms: 4000 }] },
+      { when: 'wake', do: [{ run: 'ready' }] },
+      { when: 'battery.low', do: [{ sound: 'low_battery.wav' }, { light: 'flash', color: '#ff0000', ms: 300 }] },
+    ],
+    modes: [
+      { name: 'Single', idle_after_s: 30, rules: [{ when: 'trigger.press', if: 'ammo > 0', do: FIRE }] },
+      { name: 'Burst', idle_after_s: 30, rules: [{ when: 'trigger.press', if: 'ammo > 0', repeat: { times: 3, every_ms: 90 }, do: FIRE }] },
+      { name: 'Auto', idle_after_s: 30, rules: [{ when: 'trigger.press', if: 'ammo > 0', repeat: { every_ms: 100, while_held: true }, do: FIRE }] },
+    ],
+  },
+  pistol: {
+    format: FORMAT, name: 'Charge pistol', author: 'example',
+    description: 'Tap the trigger for a shot. Hold it to charge, and release for a big shot that uses 3. Flick the blaster sideways to reload. Shake it for sparkles. Mode switches between Blast and Stun; hold mode to turn off.',
+    ammo: { capacity: 12, low: 3 },
+    motions: {
+      recoil: { type: 'spike', axis: '-x', g: 2.5, cooldown_ms: 150 },
+      flick: { type: 'turn', axis: 'z', dps: 350, min_ms: 40, cooldown_ms: 600 },
+      shake: { type: 'shake', g: 1.5, count: 3, within_ms: 800, cooldown_ms: 1000 },
+      point_down: { type: 'tilt', angle: 'pitch', op: 'below', deg: -60, hold_ms: 600 },
+    },
+    sequences: {
+      ready: [{ light: 'off', leds: '0-2' }, { light: 'bar', color: '#ffa000', color2: '#100400', leds: '3-9' }, { sound: 'hum.wav', loop: true, channel: 'hum', gain: 0.2 }],
+    },
+    rules: [
+      { when: 'boot', do: [{ sound: 'boot.wav' }, { light: 'sweep', color: '#ffa000', ms: 600 }, { wait: 600 }, { run: 'ready' }] },
+      { when: 'shutdown', do: [{ stop: 'all' }, { sound: 'shutdown.wav' }, { light: 'off' }, { light: 'fade', color: '#ffa000', ms: 900 }] },
+      { when: 'mode.click', do: [{ mode: 'next' }] },
+      { when: 'mode.hold', do: [{ power: 'off' }] },
+      { when: 'mode.enter', do: [{ sound: 'mode.wav' }, { run: 'ready' }] },
+      { when: 'trigger.press', if: 'ammo == 0', do: [{ sound: 'empty.wav' }, { light: 'flash', color: '#ff0000', leds: '3-9', ms: 150 }] },
+      { when: 'motion.flick', do: [{ sound: 'reload.wav' }, { ammo: 'refill' }, { light: 'sweep', color: '#ffffff', leds: '3-9', ms: 300 }] },
+      { when: 'motion.recoil', do: [{ light: 'flash', color: '#ffffff', ms: 30 }] },
+      { when: 'motion.shake', do: [{ sound: 'sparkle.wav' }, { light: 'sparkle', color: '#ffe0a0', ms: 1500, layer: 'top' }] },
+      { when: 'motion.point_down', do: [{ stop: 'hum' }, { light: 'off' }, { light: 'pulse', color: '#301000', period_ms: 3000 }] },
+      { when: 'motion.point_down.end', do: [{ run: 'ready' }] },
+      { when: 'idle', do: [{ stop: 'hum' }, { light: 'off' }, { light: 'pulse', color: '#200800', leds: '0', period_ms: 4000 }] },
+      { when: 'wake', do: [{ run: 'ready' }] },
+      { when: 'battery.low', do: [{ sound: 'low_battery.wav' }, { light: 'flash', color: '#ff0000', ms: 300 }] },
+    ],
+    modes: [
+      { name: 'Blast', idle_after_s: 20, rules: [
+        { when: 'trigger.release', if: 'held_ms < 800 and ammo > 0', do: [{ sound: ['fire1.wav', 'fire2.wav', 'fire3.wav'] }, { light: 'muzzle', color: '#ff5000', leds: '0-2', ms: 180 }, { ammo: -1 }] },
+        { when: 'trigger.hold', if: 'ammo >= 3', do: [{ sound: 'charge.wav', channel: 'charge' }, { light: 'ramp', color: '#ff3000', leds: '0-2', ms: 800 }] },
+        { when: 'trigger.release', if: 'held_ms >= 800 and ammo >= 3', do: [{ stop: 'charge' }, { sound: 'big_shot.wav' }, { light: 'flash', color: '#ffffff', ms: 120 },
+          { light: 'muzzle', color: '#ff2000', leds: '0-2', ms: 500 }, { light: 'off', leds: '0-2' }, { ammo: -3 }] },
+      ] },
+      { name: 'Stun', idle_after_s: 20, rules: [
+        { when: 'trigger.press', if: 'ammo > 0', do: [{ sound: 'stun.wav' }, { light: 'muzzle', color: '#2080ff', leds: '0-2', ms: 250 }, { ammo: -1 }] },
+      ] },
+    ],
+  },
+  blank: {
+    format: FORMAT, name: 'New profile', author: '', description: '', ammo: { capacity: 20, low: 5 }, motions: {}, sequences: {},
+    rules: [{ when: 'mode.click', do: [{ mode: 'next' }] }],
+    modes: [{ name: 'Mode 1', idle_after_s: 30, rules: [{ when: 'trigger.press', do: [{ sound: 'fire.wav' }, { light: 'flash', color: '#ffffff', ms: 60 }] }] }],
+  },
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let P = clone(EXAMPLES.rifle);
+
+// ---------- conditions: "ammo > 0", "held_ms >= 800 and ammo >= 3" ----------
+function parseCond(src) {
+  if (src == null || String(src).trim() === '') return { ok: true, fn: () => true };
+  try {
+    const groups = String(src).trim().split(/\s+or\s+/i).map(part => part.split(/\s+and\s+/i).map(term => {
+      const m = term.trim().match(/^([a-z_]+)\s*(==|!=|>=|<=|>|<)\s*(-?\d+(?:\.\d+)?)$/i);
+      if (!m) throw new Error(`can't read "${term.trim()}": write it like ammo > 0`);
+      if (!COND_VARS.includes(m[1])) throw new Error(`"${m[1]}" is not a value (use ${COND_VARS.join(', ')})`);
+      return [m[1], m[2], parseFloat(m[3])];
+    }));
+    const cmp = { '==': (a, b) => a === b, '!=': (a, b) => a !== b, '>': (a, b) => a > b, '<': (a, b) => a < b, '>=': (a, b) => a >= b, '<=': (a, b) => a <= b };
+    return { ok: true, fn: v => groups.some(g => g.every(([k, op, n]) => cmp[op](v[k] ?? 0, n))) };
+  } catch (e) { return { ok: false, err: e.message }; }
+}
+const condCache = new WeakMap();
+function condOf(r) { const c = condCache.get(r); if (c && c.src === r.if) return c.c; const cc = parseCond(r.if); condCache.set(r, { src: r.if, c: cc }); return cc; }
+
+// LED lists: "all", "3", "0-2", "0-2,7"
+const ledsOk = s => s == null || /^(all|\d+(-\d+)?(,\d+(-\d+)?)*)$/i.test(String(s).replace(/\s/g, ''));
+function parseLeds(spec, n) {
+  const s = spec == null ? 'all' : String(spec).replace(/\s/g, '').toLowerCase();
+  if (s === 'all' || s === '' || !ledsOk(s)) return [...Array(n).keys()];
+  const out = new Set();
+  for (const p of s.split(',')) { const [a, b] = p.split('-').map(Number); for (let i = a; i <= (b ?? a); i++) if (i >= 0 && i < n) out.add(i); }
+  return [...out].sort((a, b) => a - b);
+}
+
+// ---------- sound ----------
+const Snd = {
+  ctx: null, master: null, voices: [], lib: new Map(), files: new Map(), synth: new Map(), MAX: 4,
+  ensure() {
+    try {
+      if (!this.ctx) {
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        this.master = this.ctx.createGain();
+        this.hp = this.ctx.createBiquadFilter(); this.hp.type = 'highpass'; this.hp.frequency.value = 280;
+        this.lp = this.ctx.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 8000;
+        this.route();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      return true;
+    } catch (e) { return false; }
+  },
+  route() {
+    if (!this.ctx) return;
+    this.master.disconnect(); this.hp.disconnect(); this.lp.disconnect();
+    if (SET.speaker) { this.master.connect(this.hp); this.hp.connect(this.lp); this.lp.connect(this.ctx.destination); }
+    else this.master.connect(this.ctx.destination);
+    this.master.gain.value = SET.volume;
+  },
+  buffer(name) {
+    const k = name.toLowerCase();
+    if (this.lib.has(k)) return { buf: this.lib.get(k), real: true };
+    if (!this.synth.has(k)) this.synth.set(k, makeSynth(this.ctx, k));
+    return { buf: this.synth.get(k), real: false };
+  },
+  play(a) {
+    if (!this.ensure()) return;
+    const list = [].concat(a.sound).filter(Boolean); if (!list.length) return;
+    const name = list[Math.floor(Math.random() * list.length)];
+    if (a.channel) this.stop(a.channel);
+    while (this.voices.length >= this.MAX) this.kill(this.voices[0]);
+    const { buf } = this.buffer(name);
+    const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = !!a.loop;
+    const g = this.ctx.createGain(); g.gain.value = clamp(a.gain ?? 1, 0, 1);
+    src.connect(g); g.connect(this.master); src.start();
+    const v = { src, g, name, channel: a.channel || null };
+    src.onended = () => { const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); };
+    this.voices.push(v);
+  },
+  kill(v) {
+    const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1);
+    try { v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.002); v.src.stop(this.ctx.currentTime + 0.02); } catch (e) { /* already stopped */ }
+  },
+  stop(ch) { for (const v of [...this.voices]) if (ch === 'all' || v.channel === ch || v.name.toLowerCase() === String(ch).toLowerCase()) this.kill(v); },
+};
+
+// Placeholder sounds, made up from the file name, so a profile can be tried before it has sounds. 22050 Hz like the board.
+function makeSynth(ctx, key) {
+  const s = key.replace(/\.[a-z0-9]+$/, '');
+  const rnd = mulberry32(strHash(s)); const noise = () => rnd() * 2 - 1;
+  const v = 0.85 + rnd() * 0.3, SR = 22050;
+  let ph = 0, lp = 0; const osc = f => { ph += 2 * Math.PI * f / SR; return Math.sin(ph); };
+  const kind = /shut|power_?down|off/.test(s) ? 'down' : /boot|power|start/.test(s) ? 'up' : /big|boom|heavy/.test(s) ? 'boom'
+    : /charge/.test(s) ? 'charge' : /empty|click|dry/.test(s) ? 'click' : /reload|rack|cock|load/.test(s) ? 'reload'
+    : /hum|idle|loop|ambient/.test(s) ? 'hum' : /stun|electric/.test(s) ? 'stun' : /fire|shot|shoot|pew|blast|laser|zap/.test(s) ? 'zap'
+    : /mode|switch|select|beep/.test(s) ? 'mode' : /low|batt|warn|alarm/.test(s) ? 'warn' : /scan|aim|target|lock/.test(s) ? 'scan'
+    : /spin|whoosh|swing|flick|shake|sparkle/.test(s) ? 'whoosh' : 'beep';
+  const R = {
+    zap: [0.22, t => (Math.tanh(osc(1700 * v * Math.exp(-t * 13) + 160) * 3) * 0.55 + noise() * 0.15 * Math.exp(-t * 40)) * Math.exp(-t * 9)],
+    stun: [0.35, t => { const o = osc(900 * v + 300 * Math.sin(t * 90)); return (Math.sign(o) * 0.3 + noise() * 0.25) * Math.exp(-t * 7); }],
+    boom: [0.8, t => { lp += (noise() - lp) * (0.25 * Math.exp(-t * 3) + 0.02); return (lp * 1.6 + osc(110 * Math.exp(-t * 2.5) + 35) * 0.6) * Math.exp(-t * 4.5); }],
+    charge: [1.2, t => osc(180 * Math.pow(7, t / 1.2) * v + 8 * Math.sin(t * 40)) * 0.35 * Math.min(1, t * 4)],
+    click: [0.05, t => noise() * 0.7 * Math.exp(-t * 250) + osc(2400) * 0.5 * Math.exp(-t * 150)],
+    reload: [0.5, t => { let y = 0; for (const c of [0, 0.09, 0.32]) { const d = t - c; if (d >= 0 && d < 0.04) y += noise() * Math.exp(-d * 220) * 0.8; }
+      if (t > 0.12 && t < 0.28) y += noise() * 0.25 * (Math.sin(t * 2 * Math.PI * 45) > 0.6 ? 1 : 0.1); return y; }],
+    hum: [2.0, t => (Math.sin(2 * Math.PI * 110 * t) + 0.5 * Math.sin(2 * Math.PI * 220 * t) + 0.25 * Math.sin(2 * Math.PI * 330 * t)) * 0.22 * (1 + 0.15 * Math.sin(2 * Math.PI * 2 * t))],
+    up: [0.8, t => osc(150 * Math.pow(6, Math.min(t, 0.6) / 0.6)) * 0.4 * Math.min(1, t * 20) * (t > 0.6 ? Math.exp(-(t - 0.6) * 12) : 1)
+      + (t > 0.55 ? Math.sin(2 * Math.PI * 1320 * t) * 0.25 * Math.exp(-(t - 0.55) * 6) : 0)],
+    down: [0.8, t => osc(900 * Math.pow(0.1, t / 0.8)) * 0.4 * (1 - t / 0.8)],
+    mode: [0.18, t => (t < 0.06 ? Math.sin(2 * Math.PI * 880 * t) : t > 0.09 && t < 0.15 ? Math.sin(2 * Math.PI * 1320 * t) : 0) * 0.35],
+    warn: [0.5, t => ((t % 0.17) < 0.1 ? Math.sin(2 * Math.PI * 440 * t) : 0) * 0.4],
+    scan: [0.5, t => osc(600 + 600 * Math.abs(Math.sin(Math.PI * t / 0.25))) * 0.25 * Math.sin(Math.PI * t / 0.5)],
+    whoosh: [0.6, t => { lp += (noise() - lp) * (0.05 + 0.4 * Math.sin(Math.PI * t / 0.6)); return lp * 0.9 * Math.sin(Math.PI * t / 0.6); }],
+    beep: [0.12, t => Math.sin(2 * Math.PI * 660 * v * t) * 0.35],
+  };
+  const [dur, f] = R[kind]; const n = Math.round(dur * SR);
+  const buf = ctx.createBuffer(1, n, SR); const ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = clamp(f(i / SR), -1, 1);
+  if (kind !== 'hum') { const e = Math.round(SR * 0.003); for (let i = 0; i < e && i < n; i++) { ch[i] *= i / e; ch[n - 1 - i] *= i / e; } }
+  return buf;
+}
+function wavInfo(u8) {
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); const tag = o => String.fromCharCode(...u8.subarray(o, o + 4));
+  if (u8.length < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+  for (let p = 12; p + 8 <= u8.length;) {
+    const id = tag(p), size = dv.getUint32(p + 4, true);
+    if (id === 'fmt ') return { fmt: dv.getUint16(p + 8, true), ch: dv.getUint16(p + 10, true), rate: dv.getUint32(p + 12, true), bits: dv.getUint16(p + 22, true) };
+    p += 8 + size + (size & 1);
+  }
+  return null;
+}
+
+// ---------- LEDs ----------
+const Led = {
+  base: [], top: [], px: [], info: { ma: 0, ceil: 400, scale: 1 },
+  clear() { this.base = []; this.top = []; },
+  apply(a) {
+    const def = EFFECTS[a.light]; if (!def) return;
+    const layer = a.layer || def.layer; const arr = layer === 'top' ? this.top : this.base;
+    const idx = parseLeds(a.leds, SET.leds);
+    if (layer === 'base' || a.light === 'off') // a base effect replaces older base effects on the same LEDs; top effects stack
+      for (let i = arr.length - 1; i >= 0; i--) { arr[i].idx = arr[i].idx.filter(k => !idx.includes(k)); if (!arr[i].idx.length) arr.splice(i, 1); }
+    if (a.light === 'off') return;
+    arr.push({ fx: a.light, layer, idx, t0: now(), c: hexToRgb(a.color || def.color || '#ffffff'), c2: a.color2 ? hexToRgb(a.color2) : null,
+      ms: +(a.ms ?? def.ms ?? 0), period: Math.max(50, +(a.period_ms ?? def.period ?? 1000)), value: a.value || 'ammo', seed: Math.random() * 1000 });
+  },
+  life(o) { const ms = o.ms || 1000; return o.fx === 'sweep' ? ms * 1.5 : ms; },
+  pixel(o, k, m, e) {
+    const c = o.c; let f = 1;
+    switch (o.fx) {
+      case 'pulse': f = 0.12 + 0.88 * (0.5 - 0.5 * Math.cos(2 * Math.PI * e / o.period)); break;
+      case 'chase': { const pos = (e / o.period * m) % m; const d = (pos - k + m) % m; f = Math.max(0, 1 - d / 3); break; }
+      case 'sparkle': { const r = hash01(k * 7919 + Math.floor(e / 70) * 104729 + o.seed); f = r < 0.18 ? 0.4 + r / 0.18 * 0.6 : 0.05; break; }
+      case 'flicker': f = clamp(0.55 + 0.25 * Math.sin(e * 0.013 + k * 1.7) + 0.2 * Math.sin(e * 0.031 + k * 4.1) * Math.sin(e * 0.007 + k), 0, 1); break;
+      case 'rainbow': return hsv(((k / m) + e / o.period) % 1);
+      case 'bar': { const fr = clamp(barValue(o.value) * m - k, 0, 1); return lerp3(o.c2 || c.map(x => x * 0.05), c, fr); }
+      case 'ramp': f = Math.min(1, e / (o.ms || 800)); break;
+      case 'fade': f = Math.max(0, 1 - e / (o.ms || 400)); break;
+      case 'muzzle': { const ms = o.ms || 150, a = ms * 0.25; if (e < a) return lerp3([255, 255, 255], c, e / a); f = Math.max(0, 1 - (e - a) / (ms - a)); break; }
+      case 'sweep': { const ms = o.ms || 400; f = clamp(e / ms * m - k, 0, 1); if (o.layer === 'top' && e > ms) f *= Math.max(0, 1 - (e - ms) / (ms * 0.5)); break; }
+    }
+    return [c[0] * f, c[1] * f, c[2] * f];
+  },
+  render(t) {
+    const n = SET.leds; const out = Array.from({ length: n }, () => [0, 0, 0]);
+    if (S.on) {
+      this.top = this.top.filter(o => t - o.t0 < this.life(o));
+      for (const o of this.base) o.idx.forEach((k, j) => { if (k < n) out[k] = this.pixel(o, j, o.idx.length, t - o.t0); });
+      for (const o of this.top) o.idx.forEach((k, j) => { if (k < n) { const p = this.pixel(o, j, o.idx.length, t - o.t0); out[k] = out[k].map((x, i) => Math.max(x, p[i])); } });
+    }
+    // Current estimate and ceiling, as planned for the firmware (firmware-plan.md section 6)
+    let sum = 0; for (const p of out) sum += (p[0] + p[1] + p[2]) * SET.bright;
+    const idle = S.on ? n * 1 : 0, ma = idle + sum / 255 * 20, ceil = S.usb ? 150 : 400;
+    const scale = ma > ceil ? Math.max(0, (ceil - idle) / (ma - idle)) : 1;
+    this.info = { ma, ceil, scale };
+    this.px = out.map(p => p.map(x => x * SET.bright * scale));
+    return this.px;
+  },
+};
+function barValue(which) {
+  if (which === 'battery') return clamp((S.battery - 3.3) / 0.9, 0, 1);
+  const cap = capacity(); return cap ? S.ammo / cap : 1;
+}
+
+// ---------- motion ----------
+const hs = (e, a, b) => (e >= a && e <= b) ? Math.sin(Math.PI * (e - a) / (b - a)) : 0;   // half-sine bump
+const GESTURES = {
+  recoil: { dur: () => 0.09, f: (e, s, o) => { o.lin[0] += -3.5 * s * hs(e, 0, 0.03) + 1.0 * s * hs(e, 0.03, 0.08); o.gyr[1] += -150 * s * hs(e, 0, 0.06); } },
+  rack: { dur: () => 0.32, f: (e, s, o) => { o.lin[0] += -1.8 * s * hs(e, 0, 0.09) + 1.8 * s * hs(e, 0.2, 0.29); } },
+  flick: { dur: () => 0.12, f: (e, s, o) => { o.gyr[2] += 500 * s * hs(e, 0, 0.12); o.lin[1] += 0.8 * s * hs(e, 0, 0.12); } },
+  spin: { dur: s => 0.5 / s, f: (e, s, o) => { o.spin += 720 * s; } },          // one full turn about the barrel, whatever the strength
+  shake: { dur: () => 0.6, f: (e, s, o) => { o.lin[1] += 2.4 * s * Math.sin(2 * Math.PI * 6 * e) * Math.sin(Math.PI * e / 0.6); } },
+};
+const M = { src: 'synth', p: 0, r: 0, tp: 0, tr: 0, spinR: 0, gests: [], est: { pitch: 0, roll: 0 }, hist: [], markers: [], det: [], lastFire: {},
+  phone: null, phoneSeen: 0, csv: null, rec: null, simT: 0 };
+function gesture(k) { const s = SET.strength; M.gests.push({ k, s, t0: M.simT || now(), dur: GESTURES[k].dur(s) }); }
+function synthSample(t) {
+  const dt = 0.005, p0 = M.p, r0 = M.r;
+  M.p += (M.tp - M.p) * 0.025; M.r += (M.tr - M.r) * 0.025;
+  const o = { lin: [0, 0, 0], gyr: [(M.r - r0) / dt, -(M.p - p0) / dt, 0], spin: 0 };
+  M.gests = M.gests.filter(G => { const e = (t - G.t0) / 1000; if (e > G.dur) return false; if (e >= 0) GESTURES[G.k].f(e, G.s, o); return true; });
+  o.gyr[0] += o.spin; M.spinR = wrap180(M.spinR + o.spin * dt);
+  const P_ = M.p * D2R, R_ = (M.r + M.spinR) * D2R;
+  // Accelerometer at rest reads +1 g upward. Blaster axes: x down the barrel, y left, z up. Pitch + = nose up, roll + = right.
+  const a = [Math.sin(P_) + o.lin[0], Math.cos(P_) * Math.sin(R_) + o.lin[1], Math.cos(P_) * Math.cos(R_) + o.lin[2]];
+  for (let i = 0; i < 3; i++) { a[i] += (Math.random() - 0.5) * 0.02; o.gyr[i] += (Math.random() - 0.5) * 1.0; }
+  return { t, a, g: o.gyr };
+}
+function sampleAt(t) {
+  if (M.src === 'phone') return M.phone ? { t, a: M.phone.a.slice(), g: M.phone.g.slice() } : null;
+  if (M.src === 'csv' && M.csv) {
+    const C = M.csv; if (C.start == null) C.start = t;
+    const el = C.rows[0].t + (t - C.start);
+    while (C.i + 1 < C.rows.length && C.rows[C.i + 1].t <= el) C.i++;
+    if (el > C.rows[C.rows.length - 1].t + 50) { M.csv = null; M.src = 'synth'; $('#msrc').value = 'synth'; toast('The recording has finished'); return synthSample(t); }
+    const r = C.rows[C.i]; return { t, a: r.a.slice(), g: r.g.slice() };
+  }
+  return synthSample(t);
+}
+function processSample(s, dt) {
+  const { a, g } = s, E = M.est;
+  // Complementary filter, like the firmware's (imu.cpp), but with nose up = positive pitch.
+  E.roll += g[0] * dt; E.pitch += -g[1] * dt;
+  const mag = Math.hypot(a[0], a[1], a[2]);
+  if (mag > 0.7 && mag < 1.3) {
+    E.pitch += 0.02 * (Math.atan2(a[0], Math.hypot(a[1], a[2])) * R2D - E.pitch);
+    E.roll += 0.02 * wrap180(Math.atan2(a[1], a[2]) * R2D - E.roll);
+  }
+  E.roll = wrap180(E.roll); E.pitch = clamp(E.pitch, -90, 90);
+  const P_ = E.pitch * D2R, R_ = E.roll * D2R;
+  const lin = [a[0] - Math.sin(P_), a[1] - Math.cos(P_) * Math.sin(R_), a[2] - Math.cos(P_) * Math.cos(R_)];
+  M.hist.push({ t: s.t, lin, gyr: g }); if (M.hist.length > 720) M.hist.splice(0, M.hist.length - 720);
+  if (M.rec) M.rec.rows.push([Math.round(s.t - M.rec.t0), ...a.map(x => x.toFixed(3)), ...g.map(x => x.toFixed(1)), E.pitch.toFixed(1), E.roll.toFixed(1)].join(','));
+  if (S.on && !S.stopping && (Math.hypot(...lin) > 0.3 || Math.hypot(...g) > 40)) activity();
+  detect(s.t, lin, g);
+}
+function stepMotion() {
+  const t = now(); if (!M.simT) M.simT = t; if (t - M.simT > 500) M.simT = t - 500;
+  while (M.simT + 5 <= t) { M.simT += 5; const s = sampleAt(M.simT); if (s) processSample(s, 0.005); }
+}
+const AXI = { x: 0, y: 1, z: 2 };
+function axisOf(s) { s = String(s || 'x').trim().toLowerCase(); let sign = 0; if (s[0] === '-') { sign = -1; s = s.slice(1); } else if (s[0] === '+') { sign = 1; s = s.slice(1); } return { i: AXI[s] ?? 0, sign }; }
+function compileMotions() { M.det = Object.entries(P.motions || {}).map(([name, d]) => ({ name, d, st: { armed: true, last: -1e9, phase: 0, t1: 0, above: null, inside: false, cand: null, hits: [] } })); }
+function fireMotion(name, t) {
+  M.markers.push({ t, name }); if (M.markers.length > 40) M.markers.shift();
+  M.lastFire[name.replace(/\.end$/, '')] = now();
+  if (S.on && !S.stopping) emit('motion.' + name);
+}
+function detect(t, lin, gyr) {
+  for (const D of M.det) {
+    const d = D.d, st = D.st, cd = +(d.cooldown_ms ?? 300);
+    switch (d.type) {
+      case 'spike': { const { i, sign } = axisOf(d.axis); const v = lin[i] * (sign || 1), g = +d.g || 2;
+        if (st.armed && v >= g && t - st.last >= cd) { fireMotion(D.name, t); st.last = t; st.armed = false; } else if (!st.armed && v < g * 0.5) st.armed = true; break; }
+      case 'rack': { const { i } = axisOf(d.axis); const v = lin[i], g = +d.g || 1.2, w = +(d.within_ms ?? 500);
+        if (st.phase === 0) { if (-v >= g && t - st.last >= cd) { st.phase = 1; st.t1 = t; } }
+        else if (t - st.t1 > w) st.phase = 0;
+        else if (st.phase === 1) { if (-v < g * 0.5) st.phase = 2; }
+        else if (v >= g) { fireMotion(D.name, t); st.last = t; st.phase = 0; }
+        break; }
+      case 'turn': { const { i, sign } = axisOf(d.axis); const v = sign ? gyr[i] * sign : Math.abs(gyr[i]), dps = +d.dps || 300;
+        if (v >= dps) { if (st.above == null) st.above = t; if (st.armed && t - st.above >= +(d.min_ms ?? 50) && t - st.last >= cd) { fireMotion(D.name, t); st.last = t; st.armed = false; } }
+        else if (v < dps * 0.7) { st.above = null; st.armed = true; } break; }
+      case 'tilt': { const ang = d.angle === 'roll' ? M.est.roll : M.est.pitch, deg = +(d.deg ?? 45), above = (d.op || 'above') === 'above';
+        const inNow = above ? ang > deg : ang < deg, outNow = above ? ang < deg - 5 : ang > deg + 5;
+        if (!st.inside) { if (inNow) { if (st.cand == null) st.cand = t; if (t - st.cand >= +(d.hold_ms ?? 300)) { st.inside = true; fireMotion(D.name, t); } } else st.cand = null; }
+        else if (outNow) { st.inside = false; st.cand = null; fireMotion(D.name + '.end', t); } break; }
+      case 'shake': { const mag = Math.hypot(...lin), g = +d.g || 1.5, w = +(d.within_ms ?? 800);
+        st.hits = st.hits.filter(x => t - x <= w);
+        if (st.armed && mag >= g) { st.armed = false; st.hits.push(t); if (st.hits.length >= +(d.count ?? 3) && t - st.last >= cd) { fireMotion(D.name, t); st.last = t; st.hits = []; } }
+        else if (!st.armed && mag < g * 0.5) st.armed = true; break; }
+    }
+  }
+}
+function onDeviceMotion(e) {
+  const ag = e.accelerationIncludingGravity, rr = e.rotationRate || {}; if (!ag || ag.x == null) return;
+  // Phone flat, screen up, its top pointing down the barrel: blaster x = phone y, blaster y (left) = -phone x, z = z.
+  const k = $('#phoneInv').checked ? -1 : 1;
+  M.phone = { a: [k * ag.y / 9.81, -k * ag.x / 9.81, k * ag.z / 9.81], g: [rr.gamma || 0, -(rr.beta || 0), rr.alpha || 0] };
+  M.phoneSeen = now();
+}
+
+// ---------- buttons, with the firmware's event order (inputs.h) ----------
+const T_DEF = { hold_ms: 800, double_ms: 300, repeat_ms: 250 };
+const timing = () => ({ ...T_DEF, ...(P.timing || {}) });
+class Button {
+  constructor(n) { this.n = n; this.down = false; this.clickT = null; }
+  press() {
+    if (this.down) return; this.down = true; this.t0 = now(); this.held = false; uiBtn(this.n, true);
+    if (!S.on) { this.consumed = this.n === 'trigger'; if (this.consumed) powerOn(); return; }   // the pull that turns it on is not a shot
+    this.consumed = false;
+    this.second = !!this.clickT; if (this.clickT) { clearTimeout(this.clickT); this.clickT = null; }
+    emit(`${this.n}.press`);
+    if (this.n === 'trigger' && $('#autoRecoil').checked) gesture('recoil');
+    const T = timing();
+    this.holdT = setTimeout(() => {
+      if (!this.down) return; this.held = true; emit(`${this.n}.hold`, { held_ms: Math.round(now() - this.t0) });
+      let r = 0; this.repT = setInterval(() => { if (this.down) emit(`${this.n}.repeat`, { held_ms: Math.round(now() - this.t0), repeat: ++r }); }, Math.max(30, T.repeat_ms));
+    }, T.hold_ms);
+  }
+  release() {
+    if (!this.down) return; this.down = false; clearTimeout(this.holdT); clearInterval(this.repT); uiBtn(this.n, false);
+    const held = Math.round(now() - this.t0);
+    if (this.consumed) { this.consumed = false; return; }
+    if (!S.on) return;
+    emit(`${this.n}.release`, { held_ms: held });
+    if (this.held) { this.second = false; return; }
+    if (this.second) { this.second = false; emit(`${this.n}.double`, { held_ms: held }); return; }
+    this.clickT = setTimeout(() => { this.clickT = null; emit(`${this.n}.click`, { held_ms: held }); }, timing().double_ms);
+  }
+}
+const BTN = { trigger: new Button('trigger'), mode: new Button('mode') };
+
+// ---------- behaviour engine ----------
+const S = { on: false, stopping: false, gen: 0, modeGen: 0, mode: 0, ammo: 0, idle: false, lastAct: 0, battery: 3.9, usb: false };
+const capacity = () => Math.max(0, Math.round(+(P.ammo?.capacity ?? 0)));
+const curMode = () => (P.modes || [])[S.mode];
+const ruleHits = new WeakMap();
+const ACT_RE = /^(trigger|mode)\.(press|release|click|double|hold|repeat)$|^motion\./;
+function vars(data) { const cap = capacity(); return { ammo: cap ? S.ammo : 1e9, capacity: cap, held_ms: data.held_ms ?? 0, repeat: data.repeat ?? 0, pitch: M.est.pitch, roll: M.est.roll, battery: S.battery }; }
+function activity() { S.lastAct = now(); if (S.idle) { S.idle = false; emit('wake'); } }
+function emit(name, data = {}) {
+  if (!S.on || (S.stopping && name !== 'shutdown')) return;
+  if (ACT_RE.test(name)) activity();
+  const m = curMode();
+  const scopes = [['Every mode', P.rules || []]]; if (m) scopes.push([m.name || `Mode ${S.mode + 1}`, m.rules || []]);
+  const line = logLine(name, data); const fired = [];
+  for (const [sn, rules] of scopes) rules.forEach((r, i) => {
+    if (r.when !== name) return;
+    if (runRule(r, data)) { fired.push(`${sn} #${i + 1}`); ruleHits.set(r, now()); }
+  });
+  finishLine(line, fired);
+}
+function runRule(r, data) {
+  const cond = condOf(r); if (!cond.ok) return false;
+  const rep = r.repeat || null;
+  const times = rep ? (+rep.times > 0 ? +rep.times : (rep.while_held ? Infinity : 1)) : 1;
+  const every = Math.max(20, +(rep?.every_ms ?? 100));
+  const btn = rep?.while_held ? BTN[String(r.when).split('.')[0]] : null;
+  const gen = S.gen, mg = S.modeGen; let i = 0;
+  const iter = () => {
+    if (gen !== S.gen || mg !== S.modeGen || S.stopping) return false;
+    if (i > 0 && btn && !btn.down) return false;
+    if (!cond.fn(vars(data))) return false;
+    runActions(r.do || [], data, gen, 0, 0); i++;
+    if (i < times) setTimeout(iter, every);
+    return true;
+  };
+  return iter();
+}
+// Actions run in order. "wait" pauses the rest of the list. "run" starts a sequence, which runs alongside.
+function runActions(list, data, gen, i, depth) {
+  for (; i < list.length; i++) {
+    if (gen !== S.gen) return;
+    const a = list[i];
+    if (actionType(a) === 'wait') { setTimeout(() => runActions(list, data, gen, i + 1, depth), Math.max(0, +a.wait || 0)); return; }
+    doAction(a, data, gen, depth);
+  }
+}
+function doAction(a, data, gen, depth) {
+  switch (actionType(a)) {
+    case 'sound': Snd.play(a); break;
+    case 'stop': Snd.stop(a.stop || 'all'); break;
+    case 'light': Led.apply(a); break;
+    case 'ammo': changeAmmo(a.ammo); break;
+    case 'mode': { const n = (P.modes || []).length; if (!n) break; const v = String(a.mode);
+      const i = v === 'next' ? (S.mode + 1) % n : v === 'prev' ? (S.mode - 1 + n) % n : P.modes.findIndex(m => m.name === v);
+      if (i >= 0) setMode(i); break; }
+    case 'run': { const seq = (P.sequences || {})[a.run]; if (seq && depth < 8) runActions(seq, data, gen, 0, depth + 1); break; }
+    case 'power': if (a.power === 'off') shutdown(); break;
+  }
+}
+function changeAmmo(v) {
+  const cap = capacity(); if (!cap) return;
+  const old = S.ammo; const n = clamp(Math.round(v === 'refill' ? cap : old + (+v || 0)), 0, cap); S.ammo = n;
+  const low = +(P.ammo?.low ?? 0);
+  if (old > 0 && n === 0) queueMicrotask(() => emit('ammo.empty'));
+  else if (low > 0 && old > low && n <= low) queueMicrotask(() => emit('ammo.low'));
+  if (old < cap && n === cap) queueMicrotask(() => emit('ammo.full'));
+}
+function setMode(i) { if (i === S.mode) return; S.mode = i; S.modeGen++; Led.clear(); emit('mode.enter'); renderTabsOnly(); }
+function powerOn() {
+  if (S.on) return; Snd.ensure();
+  Object.assign(S, { on: true, stopping: false, mode: 0, ammo: capacity(), idle: false, lastAct: now() }); S.gen++; S.modeGen++;
+  Led.clear(); compileMotions(); logSys('power on'); emit('boot'); uiPower(); renderTabsOnly();
+}
+function shutdown() {
+  if (!S.on || S.stopping) return;
+  emit('shutdown'); S.stopping = true; const g = S.gen;
+  setTimeout(() => { if (S.gen !== g) return; S.on = false; S.stopping = false; S.gen++; Snd.stop('all'); Led.clear(); logSys('off'); uiPower(); renderTabsOnly(); }, 1500);
+  uiPower();
+}
+function checkIdle() {
+  if (!S.on || S.stopping || S.idle) return;
+  const s = +(curMode()?.idle_after_s ?? 30);
+  if (s > 0 && now() - S.lastAct > s * 1000) { S.idle = true; emit('idle'); }
+}
+
+// ---------- event log ----------
+// The line goes in at once, so events caused by this one's rules (mode.enter, ammo.empty) appear after it.
+function logLine(name, data) {
+  const extra = data.held_ms != null ? ` held_ms=${data.held_ms}` : '';
+  const line = h('div', {}, h('span', { class: 't' }, ((now() - T0) / 1000).toFixed(2).padStart(7) + ' '), h('span', { class: 'ev' }, name), extra);
+  pushLog(line); return line;
+}
+function finishLine(line, fired) {
+  if (!fired.length && !$('#logAll').checked) { line.remove(); return; }
+  line.append(fired.length ? h('span', { class: 'fired' }, ' → ' + fired.join(', ')) : h('span', { class: 'none' }, ' (no rule)'));
+}
+function logSys(msg) { pushLog(h('div', { class: 'sys' }, `${((now() - T0) / 1000).toFixed(2).padStart(7)} — ${msg} —`)); }
+function pushLog(el) { const L = $('#log'); L.prepend(el); while (L.childElementCount > 200) L.lastElementChild.remove(); }
+
+// ---------- editor ----------
+const ED = { tab: 'rules', scope: 'all' };
+const hitEls = [];   // [rule, element] pairs, to light up a rule's card when it fires
+let saveT;
+function changed(what) {
+  if (what === 'motions') compileMotions();
+  refreshProblems(); $('#profName').textContent = P.name || '';
+  clearTimeout(saveT); saveT = setTimeout(saveLocal, 300);
+}
+function fld(label, input, title) { return h('label', { class: 'f', title }, label ? h('span', {}, label) : null, input); }
+function fText(obj, key, label, o = {}) {
+  const fmt = o.fmt || (v => v), parse = o.parse || (v => v);
+  return fld(label, h('input', { type: 'text', value: obj[key] == null ? '' : fmt(obj[key]), placeholder: o.ph || '', style: o.w ? `width:${o.w}` : null,
+    oninput: e => { const v = e.target.value.trim(); if (v === '') delete obj[key]; else obj[key] = parse(v); changed(o.what); } }), o.title);
+}
+function fNum(obj, key, label, o = {}) {
+  return fld(label, h('input', { type: 'number', value: obj[key] ?? '', placeholder: o.ph || '', step: o.step || 'any', style: `width:${o.w || '5.5em'}`,
+    oninput: e => { const v = e.target.value; if (v === '') delete obj[key]; else obj[key] = +v; changed(o.what); } }), o.title);
+}
+function fBool(obj, key, label) {
+  return h('label', { class: 'f chk' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: e => { if (e.target.checked) obj[key] = true; else delete obj[key]; changed(); } }), h('span', {}, label));
+}
+function fColor(obj, key, label, def) {
+  return fld(label, h('input', { type: 'color', value: hexNorm(obj[key] || def || '#ffffff'), oninput: e => { obj[key] = e.target.value; changed(); } }));
+}
+function fSel(obj, key, label, options, o = {}) {
+  return fld(label, sel(options, obj[key] ?? o.def ?? '', v => { if (v === '') delete obj[key]; else obj[key] = v; changed(o.what); if (o.rerender) renderEditor(); }));
+}
+function listTools(arr, i, what) {
+  const re = () => { changed(what); renderEditor(); };
+  return h('span', { class: 'tools' },
+    h('button', { title: 'Move up', onclick: () => { if (i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; re(); } } }, '↑'),
+    h('button', { title: 'Move down', onclick: () => { if (i < arr.length - 1) { [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; re(); } } }, '↓'),
+    h('button', { title: 'Duplicate', onclick: () => { arr.splice(i + 1, 0, clone(arr[i])); re(); } }, '⧉'),
+    h('button', { title: 'Delete', onclick: () => { arr.splice(i, 1); re(); } }, '✕'));
+}
+function renameKey(obj, old, nu) { const e = Object.entries(obj); for (const k of Object.keys(obj)) delete obj[k]; for (const [k, v] of e) obj[k === old ? nu : k] = v; }
+function allRuleLists() { return [P.rules || [], ...(P.modes || []).map(m => m.rules || [])]; }
+function allActionLists() {
+  const lists = []; for (const rl of allRuleLists()) for (const r of rl) lists.push(r.do || []);
+  for (const l of Object.values(P.sequences || {})) lists.push(l); return lists;
+}
+
+const TABS = [['rules', 'Modes and rules'], ['motions', 'Motions'], ['sounds', 'Sounds'], ['profile', 'Profile'], ['json', 'JSON']];
+function renderTabsOnly() {
+  const t = $('#tabs'); t.replaceChildren(...TABS.map(([k, l]) => h('button', { class: ED.tab === k ? 'on' : '', onclick: () => { ED.tab = k; renderEditor(); } }, l)));
+  document.querySelectorAll('.subtabs button[data-mode]').forEach(b => b.classList.toggle('active-mode', S.on && +b.dataset.mode === S.mode));
+}
+function renderEditor() {
+  renderTabsOnly(); hitEls.length = 0;
+  const root = $('#edBody'); root.replaceChildren();
+  ({ rules: renderRules, motions: renderMotions, sounds: renderSounds, profile: renderProfile, json: renderJson })[ED.tab](root);
+  refreshProblems(); renderTabsOnly(); $('#profName').textContent = P.name || '';
+}
+
+function renderRules(root) {
+  P.modes ||= []; P.rules ||= [];
+  if (typeof ED.scope === 'number' && !P.modes[ED.scope]) ED.scope = 'all';
+  const bar = h('div', { class: 'subtabs' });
+  const tab = (label, key, extra = {}) => bar.append(h('button', { class: key === ED.scope ? 'on' : '', onclick: () => { ED.scope = key; renderEditor(); }, ...extra }, label));
+  tab('Every mode', 'all');
+  P.modes.forEach((m, i) => tab(m.name || `Mode ${i + 1}`, i, { 'data-mode': String(i), title: 'Mode ' + (i + 1) }));
+  bar.append(h('button', { title: 'Add a mode', onclick: () => { P.modes.push({ name: `Mode ${P.modes.length + 1}`, idle_after_s: 30, rules: [] }); ED.scope = P.modes.length - 1; changed(); renderEditor(); } }, '+ Mode'));
+  tab('Sequences', 'seq');
+  root.append(bar);
+  if (ED.scope === 'all') {
+    root.append(h('p', { class: 'hint' }, 'A mode is a set of rules: when an event happens, and a condition holds, do these actions. Rules here apply in every mode; rules in a mode\'s tab apply only while that mode is active. Every matching rule runs. The MODE button moves between modes if a rule says so (mode.click → mode next).'));
+    root.append(rulesList(P.rules));
+  } else if (ED.scope === 'seq') {
+    renderSequences(root);
+  } else {
+    const i = ED.scope, m = P.modes[i]; m.rules ||= [];
+    let oldName = m.name;
+    root.append(h('div', { class: 'modehead' },
+      fld('Name', h('input', { type: 'text', value: m.name || '', style: 'width:10em', onfocus: () => { oldName = m.name; },
+        oninput: e => { m.name = e.target.value; changed(); },
+        onchange: () => { renameModeRefs(oldName, m.name); renderEditor(); } })),
+      fNum(m, 'idle_after_s', 'Idle after s', { ph: '30', title: 'Seconds with no button and no motion before the idle event. 0: never' }),
+      h('span', { class: 'grow' }),
+      h('button', { title: 'Make this the active mode in the simulator', onclick: () => { if (!S.on) powerOn(); setMode(i); } }, 'Try it'),
+      h('button', { title: 'Move left', onclick: () => { if (i > 0) { [P.modes[i - 1], P.modes[i]] = [P.modes[i], P.modes[i - 1]]; ED.scope = i - 1; changed(); renderEditor(); } } }, '◀'),
+      h('button', { title: 'Move right', onclick: () => { if (i < P.modes.length - 1) { [P.modes[i + 1], P.modes[i]] = [P.modes[i], P.modes[i + 1]]; ED.scope = i + 1; changed(); renderEditor(); } } }, '▶'),
+      h('button', { onclick: () => { const c = clone(m); c.name = (m.name || 'Mode') + ' copy'; P.modes.splice(i + 1, 0, c); ED.scope = i + 1; changed(); renderEditor(); } }, 'Duplicate'),
+      h('button', { onclick: () => { if (P.modes.length < 2) return toast('A profile needs at least one mode'); if (!confirm(`Delete mode "${m.name}"?`)) return; P.modes.splice(i, 1); ED.scope = 'all'; S.mode = Math.min(S.mode, P.modes.length - 1); changed(); renderEditor(); } }, 'Delete')));
+    root.append(rulesList(m.rules));
+  }
+  root.append(h('p', { class: 'hint' }, 'In "if", compare ', ...COND_VARS.flatMap((v, j) => [j ? ', ' : '', h('code', {}, v)]),
+    ' with a number, joined by and/or. For example ', h('code', {}, 'ammo > 0'), ' or ', h('code', {}, 'held_ms >= 800 and ammo >= 3'), '. LEDs: ', h('code', {}, 'all'), ', ', h('code', {}, '3'), ' or ', h('code', {}, '0-2,7'),
+    '. Base lights stay until something replaces them; top lights play over them for ms.'));
+}
+function rulesList(arr) {
+  const box = h('div');
+  arr.forEach((r, i) => box.append(ruleCard(arr, i)));
+  box.append(h('div', { class: 'addrow' }, h('button', { onclick: () => { arr.push({ when: 'trigger.press', do: [{ sound: 'fire.wav' }] }); changed(); renderEditor(); } }, '+ Rule')));
+  return box;
+}
+function ruleCard(arr, i) {
+  const r = arr[i]; r.do ||= [];
+  const rep = r.repeat || {};
+  const setRep = (k, v) => { const R = r.repeat || {}; if (v === '' || v === false || v == null) delete R[k]; else R[k] = v; if (Object.keys(R).length) r.repeat = R; else delete r.repeat; changed(); };
+  const card = h('div', { class: 'rule' },
+    h('div', { class: 'rhead' },
+      h('span', { class: 'lbl' }, 'When'), sel(eventGroups(), r.when, v => { r.when = v; changed(); }),
+      h('span', { class: 'lbl' }, 'if'), h('input', { type: 'text', class: 'cond', value: r.if || '', placeholder: 'always',
+        oninput: e => { const v = e.target.value.trim(); if (v) r.if = v; else delete r.if; changed(); } }),
+      r.repeat ? null : h('button', { class: 'minibtn', title: 'Run the actions several times: bursts, auto fire', onclick: () => { r.repeat = { times: 3, every_ms: 100 }; changed(); renderEditor(); } }, '+ Repeat'),
+      listTools(arr, i)),
+    !r.repeat ? null : h('div', { class: 'rep' },
+      h('span', { class: 'lbl' }, 'Repeat'),
+      fld('', h('input', { type: 'number', min: 1, value: rep.times ?? '', placeholder: rep.while_held ? '∞' : '1', title: 'Empty with "while held": until released', style: 'width:4.5em', oninput: e => setRep('times', e.target.value === '' ? '' : +e.target.value) })), h('span', { class: 'lbl' }, 'times, every'),
+      fld('', h('input', { type: 'number', min: 20, value: rep.every_ms ?? '', placeholder: '100', style: 'width:5em', oninput: e => setRep('every_ms', e.target.value === '' ? '' : +e.target.value) })), h('span', { class: 'lbl' }, 'ms'),
+      h('label', { class: 'f chk', title: 'Keep repeating while the button that started it is held (auto fire). The if is checked before each repeat' },
+        h('input', { type: 'checkbox', checked: !!rep.while_held, onchange: e => setRep('while_held', e.target.checked) }), h('span', {}, 'while held')),
+      h('span', { class: 'tools' }, h('button', { title: 'Stop repeating', onclick: () => { delete r.repeat; changed(); renderEditor(); } }, '✕'))),
+    actionList(r.do));
+  hitEls.push([r, card]);
+  return card;
+}
+function actionList(list) {
+  const box = h('div', { class: 'actions' });
+  list.forEach((a, i) => box.append(actionRow(list, i)));
+  const add = t => { list.push(ACTION_DEFAULTS[t]()); changed(); renderEditor(); };
+  box.append(h('div', { class: 'addrow' }, h('button', { onclick: () => add('sound') }, '+ Sound'), h('button', { onclick: () => add('light') }, '+ Light'),
+    sel([['', '+ Other…'], ...ACTIONS.filter(t => t !== 'sound' && t !== 'light')], '', v => v && add(v))));
+  return box;
+}
+function actionRow(list, i) {
+  const a = list[i], type = actionType(a);
+  const row = h('div', { class: 'act' }, sel(ACTIONS, type || '', v => { list[i] = ACTION_DEFAULTS[v](); changed(); renderEditor(); }));
+  switch (type) {
+    case 'sound':
+      row.append(fText(a, 'sound', '', { ph: 'fire.wav, or several: a.wav, b.wav', w: '15em', title: 'Several files separated by commas: one is picked at random',
+        parse: v => v.includes(',') ? v.split(',').map(s => s.trim()).filter(Boolean) : v, fmt: v => [].concat(v).join(', ') }),
+      fNum(a, 'gain', 'gain', { ph: '1', w: '4.5em', step: 0.05 }), fBool(a, 'loop', 'loop'),
+      fText(a, 'channel', 'channel', { w: '6em', title: 'A name, so a later sound on the same channel replaces it and "stop" can end it' }));
+      break;
+    case 'stop': row.append(fText(a, 'stop', '', { ph: 'all, or a channel', w: '10em' })); break;
+    case 'light': {
+      const def = EFFECTS[a.light] || { p: [] };
+      row.append(fld('', sel(Object.keys(EFFECTS).map(k => [k, k, EFFECTS[k].help]), a.light, v => { a.light = v; changed(); renderEditor(); }), def.help));
+      for (const p of def.p) {
+        if (p === 'color') row.append(fColor(a, 'color', '', def.color));
+        else if (p === 'color2') row.append(fld('empty', h('input', { type: 'color', value: hexNorm(a.color2 || '#000000'), oninput: e => { a.color2 = e.target.value; changed(); } })));
+        else if (p === 'leds') row.append(fText(a, 'leds', 'LEDs', { ph: 'all', w: '5em' }));
+        else if (p === 'ms') row.append(fNum(a, 'ms', 'ms', { ph: String(def.ms ?? '') }));
+        else if (p === 'period_ms') row.append(fNum(a, 'period_ms', 'period ms', { ph: String(def.period ?? '') }));
+        else if (p === 'value') row.append(fSel(a, 'value', 'shows', [['ammo', 'ammo'], ['battery', 'battery']], { def: 'ammo' }));
+      }
+      row.append(fSel(a, 'layer', 'layer', [['', `default (${def.layer || 'base'})`], ['base', 'base'], ['top', 'top']]));
+      if ((a.layer || def.layer) === 'top' && !def.p.includes('ms')) row.append(fNum(a, 'ms', 'ms', { ph: '1000' }));
+      break; }
+    case 'ammo': row.append(fText(a, 'ammo', '', { ph: '-1, 5 or refill', w: '7em', parse: v => (v === 'refill' ? v : (Number.isFinite(+v) ? +v : v)) })); break;
+    case 'mode': row.append(fld('', sel([['next', 'next'], ['prev', 'previous'], ...(P.modes || []).map(m => [m.name, m.name])], a.mode, v => { a.mode = v; changed(); }))); break;
+    case 'wait': row.append(fNum(a, 'wait', 'ms', {})); break;
+    case 'run': row.append(fld('', sel(Object.keys(P.sequences || {}), a.run, v => { a.run = v; changed(); }))); break;
+    case 'power': row.append(fld('', sel([['off', 'turn off']], a.power, v => { a.power = v; changed(); }))); break;
+    default: row.append(h('span', { class: 'hint' }, JSON.stringify(a)));
+  }
+  row.append(listTools(list, i));
+  return row;
+}
+function renderSequences(root) {
+  const seqs = P.sequences ||= {};
+  root.append(h('p', { class: 'hint' }, 'A sequence is a named list of actions that rules share: "run" starts it. Use one for anything several rules do, such as putting the lights back after a reload.'));
+  for (const [name, list] of Object.entries(seqs)) {
+    root.append(h('div', { class: 'seq' }, h('div', { class: 'rhead' }, h('span', { class: 'lbl' }, 'Sequence'),
+      h('input', { type: 'text', value: name, class: 'mname', onchange: e => {
+        const nu = e.target.value.trim(); if (!nu || nu === name || seqs[nu]) { e.target.value = name; return; }
+        renameKey(seqs, name, nu); for (const l of allActionLists()) for (const a of l) if (a.run === name) a.run = nu; changed(); renderEditor(); } }),
+      h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { delete seqs[name]; changed(); renderEditor(); } }, '✕'))),
+    actionList(list)));
+  }
+  root.append(h('div', { class: 'addrow' }, h('button', { onclick: () => { let n = 1; while (seqs['sequence' + n]) n++; seqs['sequence' + n] = []; changed(); renderEditor(); } }, '+ Sequence')));
+}
+function renameModeRefs(old, nu) { if (!old || old === nu) return; for (const l of allActionLists()) for (const a of l) if (a.mode === old) a.mode = nu; changed(); }
+
+function renderMotions(root) {
+  const mo = P.motions ||= {};
+  root.append(h('p', { class: 'hint' }, 'A motion turns the motion sensor\'s readings into an event, ', h('code', {}, 'motion.<name>'), ', for rules to use. Axes are the blaster\'s: x down the barrel, y to the left, z up. Recoil pushes the blaster back, along -x. Try each one with the gesture buttons and the pitch and roll sliders: its card lights up when it is detected, and the graph shows its threshold.'));
+  for (const [name, d] of Object.entries(mo)) {
+    const T = MOTION_TYPES[d.type];
+    const card = h('div', { class: 'mcard', 'data-motion': name },
+      h('div', { class: 'rhead' },
+        h('input', { type: 'text', value: name, class: 'mname', onchange: e => {
+          const nu = e.target.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+          if (!nu || nu === name || mo[nu]) { e.target.value = name; return; }
+          renameKey(mo, name, nu);
+          for (const rl of allRuleLists()) for (const r of rl) { if (r.when === `motion.${name}`) r.when = `motion.${nu}`; if (r.when === `motion.${name}.end`) r.when = `motion.${nu}.end`; }
+          changed('motions'); renderEditor(); } }),
+        sel(Object.keys(MOTION_TYPES), d.type, v => { mo[name] = { type: v, ...MOTION_TYPES[v].def }; changed('motions'); renderEditor(); }),
+        h('span', { class: 'hint grow', style: 'margin:0' }, T ? T.help : 'Unknown type'),
+        h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { delete mo[name]; changed('motions'); renderEditor(); } }, '✕'))),
+      h('div', { class: 'params' }, ...(T ? T.params.map(([k, kind, label, title]) =>
+        Array.isArray(kind) ? fSel(d, k, label, kind, { what: 'motions', def: T.def[k] }) : fNum(d, k, label, { what: 'motions', ph: String(T.def[k] ?? ''), title })) : [])));
+    root.append(card);
+  }
+  root.append(h('div', { class: 'addrow' }, h('span', { class: 'lbl' }, 'Add'), ...Object.keys(MOTION_TYPES).map(t => h('button', { onclick: () => {
+    let n = 1; while (mo[t + (n > 1 ? n : '')]) n++; mo[t + (n > 1 ? n : '')] = { type: t, ...MOTION_TYPES[t].def }; changed('motions'); renderEditor(); } }, t))));
+}
+
+function soundRefs() {
+  const m = new Map();
+  for (const l of allActionLists()) for (const a of l) if (actionType(a) === 'sound') for (const s of [].concat(a.sound)) if (s) m.set(s, (m.get(s) || 0) + 1);
+  return m;
+}
+function renderSounds(root) {
+  const refs = soundRefs();
+  root.append(h('p', { class: 'hint' }, 'The sounds this profile names. Drop sound files anywhere on the page, or use Open. A sound with no file plays a made-up placeholder, so a profile can be tried before it has sounds. The board plays 16-bit PCM WAV; 22050 Hz mono is best. Files are kept only until the page is reloaded: export a pack to keep them with the profile.'));
+  const rows = [];
+  const names = new Set([...refs.keys()].map(s => s.toLowerCase()));
+  let bytes = 0;
+  for (const [name, n] of refs) {
+    const f = Snd.files.get(name.toLowerCase());
+    if (f) bytes += f.boardBytes;
+    rows.push(h('tr', {}, h('td', {}, name), h('td', {}, f ? h('span', { class: 'tag ok' }, 'file') : h('span', { class: 'tag ph' }, 'placeholder')),
+      h('td', {}, f ? f.desc : ''), h('td', { class: 'hint' }, f?.warn || ''), h('td', {}, `${n} use${n > 1 ? 's' : ''}`),
+      h('td', {}, h('button', { onclick: () => Snd.play({ sound: name }) }, '▶'))));
+  }
+  for (const [k, f] of Snd.files) if (!names.has(k)) rows.push(h('tr', {}, h('td', {}, f.name), h('td', {}, h('span', { class: 'tag un' }, 'not used')), h('td', {}, f.desc), h('td', { class: 'hint' }, f.warn || ''), h('td', {}, ''),
+    h('td', {}, h('button', { onclick: () => Snd.play({ sound: f.name }) }, '▶'), h('button', { title: 'Remove', onclick: () => { Snd.files.delete(k); Snd.lib.delete(k); renderEditor(); } }, '✕'))));
+  root.append(h('table', { class: 'snd' }, h('tr', {}, h('th', {}, 'Sound'), h('th', {}, ''), h('th', {}, 'File'), h('th', {}, 'Note'), h('th', {}, 'Used'), h('th', {}, '')), rows));
+  root.append(h('p', { class: 'hint' }, `On the board, the loaded sounds would take about ${(bytes / 1048576).toFixed(2)} MB as 22050 Hz 16-bit mono, of about 10 MB of storage.`));
+  root.append(h('div', { class: 'addrow' }, h('button', { onclick: () => $('#openIn').click() }, 'Load sounds…')));
+}
+function renderProfile(root) {
+  P.ammo ||= {}; P.timing ||= {};
+  const row = (label, el) => [h('span', {}, label), el];
+  root.append(h('div', { class: 'form' },
+    row('Name', h('input', { type: 'text', value: P.name || '', oninput: e => { P.name = e.target.value; changed(); } })),
+    row('Author', h('input', { type: 'text', value: P.author || '', oninput: e => { P.author = e.target.value; changed(); } })),
+    row('Description', h('textarea', { rows: 3, value: P.description || '', oninput: e => { P.description = e.target.value; changed(); } })),
+    row('Ammo', h('div', { class: 'row', style: 'margin:0' }, fNum(P.ammo, 'capacity', 'capacity', { ph: '0', title: '0: no ammo counting' }), fNum(P.ammo, 'low', 'low at', { title: 'ammo.low happens when ammo falls to this' }))),
+    row('Button timing', h('div', { class: 'row', style: 'margin:0' }, fNum(P.timing, 'hold_ms', 'hold ms', { ph: '800' }), fNum(P.timing, 'double_ms', 'double ms', { ph: '300' }), fNum(P.timing, 'repeat_ms', 'repeat ms', { ph: '250' })))));
+  root.append(h('p', { class: 'hint' }, 'The LED type, count and colour order belong to the board (config.json), not the profile, so a shared profile works on any build. The simulator\'s LED count is under Simulator settings.'));
+}
+function renderJson(root) {
+  const ta = h('textarea', { class: 'json', spellcheck: false, value: JSON.stringify(P, null, 2) });
+  const msg = h('span', { class: 'hint' });
+  root.append(h('div', { class: 'row' },
+    h('button', { onclick: () => { try { setProfile(JSON.parse(stripComments(ta.value))); ED.tab = 'json'; renderEditor(); toast('Applied'); } catch (e) { msg.textContent = 'Error: ' + e.message; msg.style.color = 'var(--err)'; } } }, 'Apply'),
+    h('button', { onclick: () => { ta.value = JSON.stringify(P, null, 2); } }, 'Revert'), msg), ta);
+}
+
+// ---------- checking ----------
+function validate() {
+  const out = []; const add = (lvl, where, msg) => out.push({ lvl, where, msg });
+  if (!P.name) add('warn', 'Profile', 'has no name');
+  if (!Array.isArray(P.modes) || !P.modes.length) add('err', 'Profile', 'needs at least one mode');
+  const known = new Set(eventGroups().flatMap(g => g.items.map(x => x[0])));
+  const modeNames = new Set();
+  (P.modes || []).forEach((m, i) => { if (modeNames.has(m.name)) add('warn', `Mode ${i + 1}`, `the name "${m.name}" is used twice`); modeNames.add(m.name); });
+  const checkActions = (list, where) => (list || []).forEach((a, j) => {
+    const w = `${where}, action ${j + 1}`, t = actionType(a);
+    if (!t) return add('err', w, 'unknown action');
+    if (t === 'light') {
+      if (!EFFECTS[a.light]) add('err', w, `unknown light effect "${a.light}"`);
+      if (a.color && !hexOk(a.color)) add('err', w, `colour "${a.color}" should be #rrggbb`);
+      if (!ledsOk(a.leds)) add('err', w, `LEDs "${a.leds}" should look like all, 3 or 0-2,7`);
+      if (a.layer && !['base', 'top'].includes(a.layer)) add('err', w, `layer "${a.layer}" should be base or top`);
+    }
+    if (t === 'sound') { const l = [].concat(a.sound).filter(Boolean); if (!l.length) add('err', w, 'names no sound file'); for (const s of l) if (!/\.wav$/i.test(s)) add('warn', w, `"${s}": the board plays .wav files`); }
+    if (t === 'mode' && !['next', 'prev'].includes(String(a.mode)) && !modeNames.has(a.mode)) add('err', w, `there is no mode called "${a.mode}"`);
+    if (t === 'run' && !(P.sequences || {})[a.run]) add('err', w, `there is no sequence called "${a.run}"`);
+    if (t === 'ammo' && !(a.ammo === 'refill' || Number.isFinite(+a.ammo))) add('err', w, 'ammo should be a number such as -1, or refill');
+    if (t === 'wait' && !(+a.wait >= 0)) add('err', w, 'wait needs a time in ms');
+  });
+  const checkRules = (rules, scope) => (rules || []).forEach((r, i) => {
+    const w = `${scope}, rule ${i + 1}`;
+    if (!known.has(r.when)) add('err', w, `unknown event "${r.when}"`);
+    const c = parseCond(r.if); if (!c.ok) add('err', w, c.err);
+    if (r.repeat?.while_held && !/^(trigger|mode)\./.test(r.when || '')) add('warn', w, '"while held" only works with trigger and mode events');
+    if (!(r.do || []).length) add('warn', w, 'does nothing');
+    checkActions(r.do, w);
+  });
+  checkRules(P.rules, 'Every mode');
+  (P.modes || []).forEach((m, i) => checkRules(m.rules, m.name || `Mode ${i + 1}`));
+  for (const [n, l] of Object.entries(P.sequences || {})) checkActions(l, `Sequence ${n}`);
+  for (const [n, d] of Object.entries(P.motions || {})) {
+    if (!MOTION_TYPES[d.type]) add('err', `Motion ${n}`, `unknown type "${d.type}"`);
+    if (!/^[a-z0-9_]+$/.test(n)) add('warn', `Motion ${n}`, 'use lower-case letters, digits and _ in the name');
+  }
+  return out;
+}
+function refreshProblems() {
+  const list = validate(); const box = $('#problems');
+  box.replaceChildren(list.length ? h('div', {}, ...list.slice(0, 30).map(p => h('div', { class: p.lvl }, `${p.lvl === 'err' ? '✕' : '!'} ${p.where}: ${p.msg}`)))
+    : h('div', { class: 'okm' }, '✓ No problems found'));
+}
+
+// ---------- files, packs and sharing ----------
+function stripComments(s) {
+  let out = '', i = 0, inS = false;
+  while (i < s.length) {
+    const c = s[i];
+    if (inS) { out += c; if (c === '\\') { out += s[i + 1] || ''; i += 2; continue; } if (c === '"') inS = false; i++; continue; }
+    if (c === '"') { inS = true; out += c; i++; continue; }
+    if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; continue; }
+    if (c === '/' && s[i + 1] === '*') { const j = s.indexOf('*/', i + 2); i = j < 0 ? s.length : j + 2; continue; }
+    out += c; i++;
+  }
+  return out;
+}
+function setProfile(obj) {
+  if (!obj || typeof obj !== 'object') throw new Error('not a profile');
+  if (!Array.isArray(obj.modes)) throw new Error('a profile needs a "modes" list');
+  obj.format ||= FORMAT; obj.rules ||= []; obj.motions ||= {}; obj.sequences ||= {};
+  for (const m of obj.modes) m.rules ||= [];
+  P = obj; ED.scope = 'all'; S.mode = Math.min(S.mode, P.modes.length - 1);
+  if (S.on) { S.ammo = Math.min(S.ammo, capacity()); }
+  compileMotions(); renderEditor(); saveLocal();
+}
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {   // stored (uncompressed): WAV barely compresses, and every unzip tool reads it
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), crc = crc32(f.data), L = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 0x21, 2], [14, crc, 4], [18, L, 4], [22, L, 4], [26, nm.length, 2], [28, 0, 2]]
+      .forEach(([o, v, s]) => s === 4 ? lh.setUint32(o, v, true) : lh.setUint16(o, v, true));
+    parts.push(new Uint8Array(lh.buffer), nm, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 0x21, 2], [16, crc, 4], [20, L, 4], [24, L, 4], [28, nm.length, 2],
+      [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]].forEach(([o, v, s]) => s === 4 ? ch.setUint32(o, v, true) : ch.setUint16(o, v, true));
+    central.push(new Uint8Array(ch.buffer), nm);
+    off += 30 + nm.length + L;
+  }
+  const cd = central.reduce((s, p) => s + p.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cd, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let e = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('not a zip file');
+  const count = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = [];
+  for (let k = 0; k < count; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('damaged zip file');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (name.endsWith('/')) continue;
+    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true), raw = u8.subarray(start, start + csize);
+    let data;
+    if (method === 0) data = raw.slice();
+    else if (method === 8) data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else throw new Error(`${name}: compression method ${method} is not supported`);
+    out.push({ name, data });
+  }
+  return out;
+}
+const base = n => n.split(/[\\/]/).pop();
+async function addSound(name, u8) {
+  if (!Snd.ensure()) return;
+  const buf = await Snd.ctx.decodeAudioData(u8.slice().buffer);
+  const info = wavInfo(u8);
+  let desc = `${buf.duration.toFixed(2)} s`, warn = '';
+  if (info) {
+    desc += `, ${info.ch === 1 ? 'mono' : info.ch === 2 ? 'stereo' : info.ch + ' channels'}, ${info.rate} Hz, ${info.bits}-bit`;
+    if (info.fmt !== 1) warn = info.fmt === 0x11 ? 'IMA ADPCM: the board does not play this yet' : 'not PCM: save as 16-bit PCM WAV';
+    else if (info.bits !== 16 && info.bits !== 8) warn = 'the board plays 8 and 16-bit PCM';
+    else if (info.ch > 2) warn = 'the board plays mono and stereo';
+    else if (info.rate !== 22050) warn = 'will be resampled; 22050 Hz sounds best';
+  } else warn = 'not a WAV file: the board cannot play it';
+  const k = base(name).toLowerCase();
+  Snd.lib.set(k, buf); Snd.files.set(k, { name: base(name), data: u8, desc, warn, boardBytes: Math.round(buf.duration * 22050 * 2) });
+}
+async function importFiles(fileList) {
+  let sounds = 0, prof = null;
+  for (const f of fileList) {
+    const n = f.name.toLowerCase(); const data = new Uint8Array(await f.arrayBuffer());
+    try {
+      if (n.endsWith('.zip')) {
+        const entries = await unzip(data.buffer);
+        const pj = entries.find(e => base(e.name).toLowerCase() === 'profile.json') || entries.find(e => e.name.toLowerCase().endsWith('.json'));
+        if (pj) prof = JSON.parse(stripComments(new TextDecoder().decode(pj.data)));
+        for (const e of entries) if (/\.(wav|mp3|ogg)$/i.test(e.name)) { await addSound(e.name, e.data); sounds++; }
+      } else if (n.endsWith('.json')) prof = JSON.parse(stripComments(new TextDecoder().decode(data)));
+      else if (/\.(wav|mp3|ogg|m4a|flac)$/i.test(n) || f.type.startsWith('audio/')) { await addSound(f.name, data); sounds++; }
+    } catch (e) { toast(`${f.name}: ${e.message}`); }
+  }
+  if (prof) { try { setProfile(prof); } catch (e) { toast('Profile: ' + e.message); } }
+  else renderEditor();
+  toast([prof ? `Loaded "${P.name}"` : '', sounds ? `${sounds} sound${sounds > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') || 'Nothing to load');
+}
+function exportPack() {
+  const enc = new TextEncoder(); const folder = (P.name || 'profile').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'profile';
+  const files = [{ name: `${folder}/profile.json`, data: enc.encode(JSON.stringify(P, null, 2) + '\n') }];
+  let missing = 0;
+  for (const name of soundRefs().keys()) { const f = Snd.files.get(name.toLowerCase()); if (f) files.push({ name: `${folder}/${f.name}`, data: f.data }); else missing++; }
+  download(`${folder}.zip`, zipStore(files));
+  toast(missing ? `Exported. ${missing} sound${missing > 1 ? 's have' : ' has'} no file yet and ${missing > 1 ? 'are' : 'is'} not in the pack` : 'Exported with every sound');
+}
+const b64u = { enc: u8 => { let s = ''; for (const x of u8) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+  dec: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) };
+async function shareLink() {
+  const z = new Uint8Array(await new Response(new Blob([JSON.stringify(P)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const url = location.href.split('#')[0] + '#p=' + b64u.enc(z);
+  try { await navigator.clipboard.writeText(url); toast(`Link copied (${url.length} characters). Sounds are not in it`); } catch (e) { prompt('Copy this link', url); }
+}
+async function loadFromHash() {
+  const m = location.hash.match(/^#p=([A-Za-z0-9_-]+)/); if (!m) return false;
+  try {
+    const txt = await new Response(new Blob([b64u.dec(m[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    setProfile(JSON.parse(txt)); history.replaceState(null, '', location.pathname + location.search); toast(`Opened shared profile "${P.name}"`); return true;
+  } catch (e) { toast('The shared link could not be read'); return false; }
+}
+function saveLocal() { try { localStorage.setItem('bfx.profile', JSON.stringify(P)); localStorage.setItem('bfx.settings', JSON.stringify(SET)); } catch (e) { /* private mode */ } }
+
+// ---------- simulator view ----------
+const SET = { leds: 10, bright: 1, volume: 0.7, speaker: true, strength: 1 };
+function uiBtn(n, down) { $(n === 'trigger' ? '#btnTrig' : '#btnMode').classList.toggle('down', down); }
+function uiPower() { const b = $('#pwr'); b.textContent = S.stopping ? 'Turning off…' : S.on ? 'Turn off' : 'Power on'; b.classList.toggle('live', S.on); }
+function sizeCanvas(c) { const r = c.getBoundingClientRect(); const w = Math.round(r.width * dpr()), hh = Math.round(r.height * dpr()); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; } }
+function drawLeds(px) {
+  const c = $('#ledc'); sizeCanvas(c); const g = c.getContext('2d'), W = c.width, H = c.height, n = px.length, step = W / n, r = Math.min(step * 0.3, H * 0.28), d = dpr();
+  g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) {
+    const [R, G, B] = px[i], x = step * (i + 0.5), y = H * 0.44, lum = Math.max(R, G, B) / 255;
+    if (lum > 0.02) { const gr = g.createRadialGradient(x, y, r * 0.3, x, y, r * 2.8); gr.addColorStop(0, `rgba(${R | 0},${G | 0},${B | 0},${0.6 * lum})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r * 2.8, 0, 7); g.fill(); }
+    const gm = v => 255 * Math.pow(v / 255, 0.6);   // the eye sees dim LEDs brighter than linear
+    g.fillStyle = `rgb(${gm(R) | 0},${gm(G) | 0},${gm(B) | 0})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = '#2b333e'; g.lineWidth = d; g.stroke();
+    g.fillStyle = '#55606c'; g.font = `${10 * d}px system-ui`; g.textAlign = 'center'; g.fillText(String(i), x, H - 4 * d);
+  }
+}
+function drawPlot() {
+  const c = $('#plot'); sizeCanvas(c); const g = c.getContext('2d'), W = c.width, H = c.height, d = dpr();
+  g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H);
+  const hist = M.hist; if (!hist.length) return;
+  const tEnd = hist[hist.length - 1].t, span = 3000, X = t => W - (tEnd - t) / span * W, cols = ['#ff6b6b', '#5fd47f', '#62a8ff'];
+  const panels = [{ y0: 0, h: H / 2, key: 'lin', range: 4, label: 'g' }, { y0: H / 2, h: H / 2, key: 'gyr', range: 1000, label: '°/s' }];
+  const thr = { lin: [], gyr: [] };
+  for (const [n, m] of Object.entries(P.motions || {})) {
+    const { i, sign } = axisOf(m.axis);
+    if (m.type === 'spike') thr.lin.push([(sign || 1) * (+m.g || 0), cols[i], n]);
+    if (m.type === 'rack') { thr.lin.push([-(+m.g || 0), cols[i], n]); thr.lin.push([+m.g || 0, cols[i], '']); }
+    if (m.type === 'shake') { thr.lin.push([+m.g || 0, '#999999', n + ' (any axis)']); }
+    if (m.type === 'turn') { if (sign) thr.gyr.push([sign * (+m.dps || 0), cols[i], n]); else { thr.gyr.push([+m.dps || 0, cols[i], n]); thr.gyr.push([-(+m.dps || 0), cols[i], '']); } }
+  }
+  for (const p of panels) {
+    const Y = v => p.y0 + p.h / 2 - clamp(v / p.range, -1.05, 1.05) * (p.h / 2 - 6 * d);
+    g.strokeStyle = '#1f2630'; g.lineWidth = d; g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(W, Y(0)); g.stroke();
+    g.setLineDash([5 * d, 4 * d]);
+    for (const [v, col, name] of thr[p.key]) { g.strokeStyle = col + '99'; g.beginPath(); g.moveTo(0, Y(v)); g.lineTo(W, Y(v)); g.stroke(); if (name) { g.fillStyle = col; g.font = `${10 * d}px system-ui`; g.textAlign = 'left'; g.fillText(name, 4 * d, Y(v) - 3 * d); } }
+    g.setLineDash([]);
+    for (let a = 0; a < 3; a++) { g.strokeStyle = cols[a]; g.lineWidth = 1.3 * d; g.beginPath(); hist.forEach((s, j) => { const x = X(s.t), y = Y(s[p.key][a]); j ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+    g.fillStyle = '#5d6976'; g.font = `${10 * d}px system-ui`; g.textAlign = 'right'; g.fillText(`±${p.range} ${p.label}`, W - 4 * d, p.y0 + 12 * d);
+  }
+  g.strokeStyle = '#2b333e'; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  for (const m of M.markers) { if (tEnd - m.t > span) continue; const x = X(m.t); g.strokeStyle = '#e3a43a'; g.lineWidth = d; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.fillStyle = '#e3a43a'; g.textAlign = 'right'; g.fillText(m.name, x - 3 * d, H - 6 * d); }
+}
+function frame() {
+  stepMotion(); checkIdle();
+  const t = now(); drawLeds(Led.render(t)); drawPlot();
+  const cap = capacity(), m = curMode();
+  $('#stMode').textContent = S.on && m ? `${m.name} (${S.mode + 1}/${P.modes.length})` : '–';
+  $('#stAmmo').textContent = S.on ? (cap ? `${S.ammo} / ${cap}` : 'not counted') : '–';
+  $('#stState').textContent = S.stopping ? 'turning off' : !S.on ? 'off' : S.idle ? 'idle' : 'on';
+  $('#stVoices').textContent = `${Snd.voices.length} / ${Snd.MAX}`;
+  $('#stAtt').textContent = `${M.est.pitch.toFixed(0)}°, ${M.est.roll.toFixed(0)}°`;
+  const I = Led.info, li = $('#ledInfo');
+  li.textContent = `LED current ≈ ${Math.round(I.ma)} mA, limit ${I.ceil} mA${S.usb ? ' (USB)' : ''}` + (I.scale < 1 ? `. Over the limit: this frame is scaled to ${Math.round(I.scale * 100)} %` : '');
+  li.classList.toggle('lim', I.scale < 1);
+  for (const [r, el] of hitEls) el.classList.toggle('hit', t - (ruleHits.get(r) || -1e9) < 350);
+  document.querySelectorAll('.mcard').forEach(el => el.classList.toggle('hit', t - (M.lastFire[el.dataset.motion] || -1e9) < 500));
+  if (M.src === 'phone' && M.phoneWait && t - M.phoneWait > 2000 && !M.phoneSeen) { M.phoneWait = 0; toast('No motion data. This needs a phone or tablet, and the page served over https'); }
+  requestAnimationFrame(frame);
+}
+
+// ---------- start-up ----------
+function wire() {
+  const keyTarget = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+  document.addEventListener('pointerdown', () => Snd.ensure(), { once: true });
+  for (const [id, b] of [['#btnTrig', BTN.trigger], ['#btnMode', BTN.mode]]) {
+    const el = $(id);
+    el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); Snd.ensure(); b.press(); });
+    el.addEventListener('pointerup', () => b.release()); el.addEventListener('pointercancel', () => b.release());
+    el.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
+  }
+  document.addEventListener('keydown', e => {
+    if (keyTarget(e) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Space') { e.preventDefault(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); Snd.ensure(); BTN.trigger.press(); }
+    else if (e.key === 'm' || e.key === 'M') { Snd.ensure(); BTN.mode.press(); }
+  });
+  document.addEventListener('keyup', e => { if (e.code === 'Space') { e.preventDefault(); BTN.trigger.release(); } else if (e.key === 'm' || e.key === 'M') BTN.mode.release(); });
+  window.addEventListener('blur', () => { BTN.trigger.release(); BTN.mode.release(); });
+  $('#pwr').onclick = () => { Snd.ensure(); S.on ? shutdown() : powerOn(); };
+  $('#bat').oninput = e => { const old = S.battery; S.battery = +e.target.value; $('#batv').textContent = S.battery.toFixed(2) + ' V'; if (old >= 3.5 && S.battery < 3.5) emit('battery.low'); };
+  $('#usb').onchange = e => { S.usb = e.target.checked; emit(S.usb ? 'usb.in' : 'usb.out'); };
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => gesture(b.dataset.g));
+  document.querySelectorAll('[data-tilt]').forEach(b => b.onclick = () => { M.tp = +b.dataset.tilt; $('#pitch').value = M.tp; if (+b.dataset.tilt === 0) { M.tr = 0; $('#roll').value = 0; } });
+  $('#pitch').oninput = e => { M.tp = +e.target.value; }; $('#roll').oninput = e => { M.tr = +e.target.value; };
+  $('#gstr').oninput = e => { SET.strength = +e.target.value; $('#gstrv').textContent = SET.strength.toFixed(2) + '×'; };
+  $('#msrc').onchange = async e => {
+    const v = e.target.value; $('#invWrap').style.display = v === 'phone' ? '' : 'none';
+    if (v === 'csv' && !M.csv) { e.target.value = M.src; $('#csvIn').click(); return; }
+    if (v === 'phone') {
+      try { if (window.DeviceMotionEvent?.requestPermission) await DeviceMotionEvent.requestPermission(); } catch (err) { /* refused */ }
+      window.addEventListener('devicemotion', onDeviceMotion); M.phoneSeen = 0; M.phoneWait = now();
+      toast('Hold the phone flat, screen up, with its top pointing down the barrel');
+    }
+    M.src = v;
+  };
+  $('#csvBtn').onclick = () => $('#csvIn').click();
+  $('#csvIn').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const rows = (await f.text()).split(/\r?\n/).map(l => l.split(/[,;\t ]+/).map(Number)).filter(c => c.length >= 7 && c.slice(0, 7).every(Number.isFinite)).map(c => ({ t: c[0], a: c.slice(1, 4), g: c.slice(4, 7) }));
+    if (rows.length < 2) return toast('No samples found. Expected t_ms,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps per line');
+    M.csv = { rows, i: 0, start: null }; M.src = 'csv'; $('#msrc').value = 'csv'; toast(`Replaying ${rows.length} samples (${((rows[rows.length - 1].t - rows[0].t) / 1000).toFixed(1)} s)`);
+  };
+  $('#recBtn').onclick = () => {
+    if (!M.rec) { M.rec = { t0: M.simT || now(), rows: ['t_ms,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps,pitch,roll'] }; $('#recBtn').textContent = '■ Stop and save'; $('#recBtn').classList.add('on'); return; }
+    const r = M.rec; M.rec = null; $('#recBtn').textContent = '● Record'; $('#recBtn').classList.remove('on');
+    download(`motion-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`, new Blob([r.rows.join('\n') + '\n'], { type: 'text/csv' }));
+  };
+  $('#ledN').oninput = e => { SET.leds = clamp(Math.round(+e.target.value || 1), 1, 60); saveLocal(); };
+  $('#bright').oninput = e => { SET.bright = +e.target.value; saveLocal(); };
+  $('#vol').oninput = e => { SET.volume = +e.target.value; Snd.route(); saveLocal(); };
+  $('#spk').onchange = e => { SET.speaker = e.target.checked; Snd.route(); saveLocal(); };
+  $('#logClear').onclick = () => $('#log').replaceChildren();
+  $('#exampleSel').onchange = e => { const k = e.target.value; e.target.value = ''; if (!k) return; if (!confirm('Replace the current profile? Save it first if you want to keep it.')) return; setProfile(clone(EXAMPLES[k])); };
+  $('#openBtn').onclick = () => $('#openIn').click();
+  $('#openIn').onchange = e => { const fl = [...e.target.files]; e.target.value = ''; Snd.ensure(); importFiles(fl); };
+  $('#saveJson').onclick = () => download(`${(P.name || 'profile').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'profile'}.profile.json`, new Blob([JSON.stringify(P, null, 2) + '\n'], { type: 'application/json' }));
+  $('#savePack').onclick = exportPack;
+  $('#shareBtn').onclick = shareLink;
+  let dragN = 0;
+  document.addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { dragN++; $('#drop').classList.add('show'); } });
+  document.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; $('#drop').classList.remove('show'); } });
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', e => { e.preventDefault(); dragN = 0; $('#drop').classList.remove('show'); if (e.dataTransfer?.files?.length) { Snd.ensure(); importFiles([...e.dataTransfer.files]); } });
+}
+(async function start() {
+  try { Object.assign(SET, JSON.parse(localStorage.getItem('bfx.settings') || '{}')); } catch (e) { /* ignore */ }
+  $('#ledN').value = SET.leds; $('#bright').value = SET.bright; $('#vol').value = SET.volume; $('#spk').checked = SET.speaker; SET.strength = 1;
+  wire();
+  let loaded = false;
+  try { const s = localStorage.getItem('bfx.profile'); if (s) { setProfile(JSON.parse(s)); loaded = true; } } catch (e) { /* fall back to the example */ }
+  if (!(await loadFromHash()) && !loaded) setProfile(clone(EXAMPLES.rifle));
+  uiPower(); logSys('pull the trigger (Space) to turn on');
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
