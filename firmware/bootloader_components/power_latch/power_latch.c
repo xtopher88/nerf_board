@@ -95,10 +95,15 @@ void bootloader_before_init(void) {
     // IDF's CRC over its own part of the area says whether RTC memory survived. If not (power was lost), the
     // area is random: start it afresh and make its CRC valid now, so the bootloader keeps our record later
     // (bootloader_utility.c clears the whole area, ours included, when the CRC is wrong).
+    //
+    // The reboot counter must be counted (true), as IDF does itself: IDF's CRC starts from UINT32_MAX, so over
+    // 12 zero bytes it comes out as exactly 0xFFFFFFFF, which IDF treats as "not valid". With false, the area was
+    // never valid after a power-on, and the bootloader wiped the record (found on the rev B board, 2026-12-10).
+    // The counter then reads one more than the number of boots since power-on; nothing here uses it.
     const bool rtc_ok = bootloader_common_get_rtc_retain_mem_partition() != NULL;
     if (!rtc_ok) {
         bootloader_common_reset_rtc_retain_mem();
-        bootloader_common_update_rtc_retain_mem(NULL, false);
+        bootloader_common_update_rtc_retain_mem(NULL, true);
         seen |= NERF_LATCH_SEEN_RTC_LOST;
     }
 
