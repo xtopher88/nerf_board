@@ -1,10 +1,9 @@
-// Wi-Fi setup (Bluetooth provisioning, captive portal fallback) and the hardware test web page.
+// Wi-Fi setup (captive portal) and the hardware test web page. Bluetooth is left to the config protocol link.
 //
 // What it does (components/net/README.md has the details):
 //   - With a saved network it joins it and serves the test page on the station IP and http://nerf.local/.
-//   - With none, or when joining fails, it opens setup mode: BLE provisioning as NERF-XXXX (Espressif's
-//     "ESP BLE Provisioning" app, security 1, the proof of possession is printed on the console) and the open
-//     Wi-Fi NERF-Setup-XXXX with a sign-in page. Saving from either restarts the board, which then joins.
+//   - With none, or when joining fails, it opens setup mode: the open Wi-Fi NERF-Setup-XXXX with a sign-in
+//     page. Saving restarts the board, which then joins.
 //   - Test commands net.status, net.scan, net.setup, net.off, net.on, net.forget, and the status key "net".
 #pragma once
 

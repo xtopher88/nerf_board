@@ -1,0 +1,15 @@
+# Bluetooth settings, for the config protocol link (web page over Web Bluetooth, firmware-plan.md section 10).
+# Bluetooth is used only for that link. Wi-Fi setup is through the setup Wi-Fi and its sign-in page (net).
+
+# NimBLE host, peripheral only, one connection, host on core 0.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_PINNED_TO_CORE_0=y
+# NimBLE host memory in PSRAM
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+
+# Wi-Fi and Bluetooth share the antenna: software coexistence (the test page over Wi-Fi and the link together)
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y

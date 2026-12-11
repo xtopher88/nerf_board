@@ -22,7 +22,7 @@ registry). `main/main.cpp` starts the components in order and connects them to e
 | `leds` | LED 5 V order, APA102-type over SPI, WS2812-type over RMT, current estimate and limit | [leds](components/leds/README.md) |
 | `audio` | I2S to the MAX98357A, amplifier order, tones and WAV files | [audio](components/audio/README.md) |
 | `imu` | BMI270 through Bosch's SensorAPI (vendored, BSD-3) | [imu](components/imu/README.md) |
-| `net` | Wi-Fi setup over Bluetooth or a sign-in page, and the hardware test web page | [net](components/net/README.md) |
+| `net` | Wi-Fi setup through a sign-in page, and the hardware test web page | [net](components/net/README.md) |
 | `engine` | Profiles, rules, LED effects, button timing, mounting and motion detection. Plain C++, also built for host tests and the web page. Not yet connected to the drivers | [engine](components/engine/README.md) |
 | `board` | Pins generated from `design.py`, design limits, the hardware choice (board or dev kit) | |
 | `nerf_core` | The test registry, the console, a JSON writer, the flash-write pause | |
@@ -54,7 +54,7 @@ idf.py build
   ```
 
   Leave out `config/usb_jtag.defaults` to test the USB drive and the USB console on the dev kit's USB port.
-- The first build downloads the managed components (`esp_tinyusb`, `network_provisioning`, `mdns`).
+- The first build downloads the managed components (`esp_tinyusb`, `mdns`).
 
 ## Tests with no hardware
 

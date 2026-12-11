@@ -6,6 +6,7 @@ set(SDKCONFIG_DEFAULTS
     "sdkconfig.defaults"
     "config/usb.defaults"
     "config/net.defaults"
+    "config/ble.defaults"
     "config/audio.defaults"
     "config/power.defaults")
 

@@ -149,7 +149,7 @@ esp_err_t wifi_manager_init(void)
         IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi_event, NULL, NULL), TAG, "ip events");
 
     /* Credentials live in our own NVS namespace, not in the Wi-Fi driver copy.
-     * (The BLE provisioning manager also writes the driver copy; we ignore it.) */
+     * (Earlier firmware's BLE provisioning also wrote the driver copy; we ignore it.) */
     return esp_wifi_set_storage(WIFI_STORAGE_RAM);
 }
 
