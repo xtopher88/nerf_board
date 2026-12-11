@@ -1,0 +1,253 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/xtopher88/nerf_board/schema/profile.schema.json",
+  "title": "Blaster FX profile",
+  "description": "What the board does: sounds, lights and ammo, by button, motion and other events. Checked in full by the engine (firmware/components/engine/profile.cpp); this schema helps editors complete and flag the shape. Keys starting with _ or $ are ignored, for notes.",
+  "type": "object",
+  "required": ["modes"],
+  "properties": {
+    "format": { "const": "blaster-fx-profile/1" },
+    "name": { "type": "string" },
+    "author": { "type": "string" },
+    "description": { "type": "string" },
+    "version": { "type": ["string", "number"] },
+    "ammo": {
+      "type": "object",
+      "description": "Leave out, or capacity 0, for a prop that does not count.",
+      "properties": {
+        "capacity": { "type": "integer", "minimum": 0, "maximum": 9999 },
+        "low": { "type": "integer", "minimum": 0, "maximum": 9999, "description": "ammo.low fires when ammo drops to this." }
+      },
+      "patternProperties": { "^[_$]": {} },
+      "additionalProperties": false
+    },
+    "timing": {
+      "type": "object",
+      "description": "Button timing, for both buttons.",
+      "properties": {
+        "hold_ms": { "type": "number", "minimum": 100, "maximum": 10000, "default": 800 },
+        "double_ms": { "type": "number", "minimum": 50, "maximum": 2000, "default": 300 },
+        "repeat_ms": { "type": "number", "minimum": 30, "maximum": 10000, "default": 250 }
+      },
+      "patternProperties": { "^[_$]": {} },
+      "additionalProperties": false
+    },
+    "motions": {
+      "type": "object",
+      "description": "Named motions. Each fires motion.<name>; a tilt also fires motion.<name>.end. Axes are the prop's: x down the barrel, y left, z up.",
+      "propertyNames": { "pattern": "^([a-z0-9_]+|[_$].*)$" },
+      "additionalProperties": { "$ref": "#/definitions/motion" }
+    },
+    "sequences": {
+      "type": "object",
+      "description": "Named lists of actions, started with { \"run\": \"name\" }.",
+      "additionalProperties": { "$ref": "#/definitions/actions" }
+    },
+    "rules": { "description": "Rules for every mode. They run before the active mode's.", "$ref": "#/definitions/rules" },
+    "modes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "idle_after_s": { "type": "number", "minimum": 0, "maximum": 86400, "description": "Seconds without use before idle; 0 never." },
+          "rules": { "$ref": "#/definitions/rules" }
+        },
+        "patternProperties": { "^[_$]": {} },
+        "additionalProperties": false
+      }
+    }
+  },
+  "patternProperties": { "^[_$]": {} },
+  "additionalProperties": false,
+
+  "definitions": {
+    "rules": { "type": "array", "items": { "$ref": "#/definitions/rule" } },
+    "rule": {
+      "type": "object",
+      "required": ["when", "do"],
+      "properties": {
+        "when": {
+          "type": "string",
+          "description": "The event. motion.<name> needs a motion of that name.",
+          "anyOf": [
+            {
+              "enum": [
+                "trigger.press", "trigger.release", "trigger.click", "trigger.double", "trigger.hold", "trigger.repeat",
+                "mode.press", "mode.release", "mode.click", "mode.double", "mode.hold", "mode.repeat",
+                "boot", "shutdown", "mode.enter", "idle", "wake", "battery.low", "usb.in", "usb.out",
+                "ammo.empty", "ammo.low", "ammo.full"
+              ]
+            },
+            { "pattern": "^motion\\.[a-z0-9_]+(\\.end)?$" }
+          ]
+        },
+        "if": {
+          "type": "string",
+          "description": "A condition such as \"ammo > 0\" or \"held_ms >= 1000 and pitch > 30\". Compare ammo, capacity, held_ms, repeat, pitch, roll or battery with < <= > >= == !=, joined with and / or."
+        },
+        "repeat": {
+          "type": "object",
+          "properties": {
+            "times": { "type": "integer", "minimum": 0, "maximum": 1000 },
+            "every_ms": { "type": "number", "minimum": 20, "maximum": 600000 },
+            "while_held": { "type": "boolean", "description": "Keep repeating while the button is held (trigger and mode events). With times 0, no limit." }
+          },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        "do": { "$ref": "#/definitions/actions" }
+      },
+      "patternProperties": { "^[_$]": {} },
+      "additionalProperties": false
+    },
+    "actions": { "type": "array", "items": { "$ref": "#/definitions/action" } },
+    "action": {
+      "type": "object",
+      "description": "One of: sound, stop, light, ammo, mode, wait, run, power.",
+      "oneOf": [
+        {
+          "required": ["sound"],
+          "properties": {
+            "sound": {
+              "description": "A .wav file, or a list to pick one from at random.",
+              "oneOf": [{ "type": "string", "minLength": 1 }, { "type": "array", "minItems": 1, "items": { "type": "string" } }]
+            },
+            "gain": { "type": "number", "minimum": 0, "maximum": 1 },
+            "loop": { "type": "boolean" },
+            "channel": { "type": "string", "description": "A name: a new sound on a channel replaces the one playing there." }
+          },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "required": ["stop"],
+          "properties": { "stop": { "type": "string", "description": "\"all\", a channel name or a file name." } },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "required": ["light"],
+          "properties": {
+            "light": {
+              "enum": ["solid", "pulse", "chase", "sparkle", "flicker", "rainbow", "bar", "ramp", "flash", "fade", "muzzle", "sweep", "off"],
+              "description": "flash, fade, muzzle and sweep are one-shot effects on top; the rest replace each other underneath."
+            },
+            "color": { "$ref": "#/definitions/color" },
+            "color2": { "$ref": "#/definitions/color" },
+            "leds": {
+              "type": ["string", "integer"],
+              "pattern": "^\\s*([a-z0-9_]+|\\d+\\s*-\\s*\\d+)(\\s*,\\s*([a-z0-9_]+|\\d+\\s*-\\s*\\d+))*\\s*$",
+              "description": "all, LED numbers such as 0-2,7, or group names from config.json such as muzzle."
+            },
+            "ms": { "type": "number", "minimum": 0, "maximum": 600000 },
+            "period_ms": { "type": "number", "minimum": 50, "maximum": 600000 },
+            "layer": { "enum": ["base", "top"] },
+            "value": { "enum": ["ammo", "battery"], "description": "What a bar shows." }
+          },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "required": ["ammo"],
+          "properties": { "ammo": { "oneOf": [{ "type": "integer" }, { "const": "refill" }], "description": "A change such as -1, or refill." } },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "required": ["mode"],
+          "properties": { "mode": { "type": ["string", "number"], "description": "next, prev, or a mode's name." } },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "required": ["wait"],
+          "properties": { "wait": { "type": "number", "minimum": 0, "maximum": 3600000, "description": "Milliseconds before the rest of the list." } },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "required": ["run"],
+          "properties": { "run": { "type": "string", "description": "A sequence's name. It runs alongside the rest of the list." } },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "required": ["power"],
+          "properties": { "power": { "const": "off" } },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" },
+    "axis": { "type": "string", "pattern": "^[+-]?[xyzXYZ]$" },
+    "motion": {
+      "type": "object",
+      "required": ["type"],
+      "oneOf": [
+        {
+          "description": "A sharp jolt along one direction, such as recoil (-x).",
+          "properties": {
+            "type": { "const": "spike" },
+            "axis": { "$ref": "#/definitions/axis" },
+            "g": { "type": "number", "minimum": 0.1, "maximum": 16 },
+            "cooldown_ms": { "$ref": "#/definitions/cooldown" }
+          },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "description": "A pull one way then back, such as racking a slide.",
+          "properties": {
+            "type": { "const": "rack" },
+            "axis": { "$ref": "#/definitions/axis" },
+            "g": { "type": "number", "minimum": 0.1, "maximum": 16 },
+            "within_ms": { "type": "number", "minimum": 20, "maximum": 5000 },
+            "cooldown_ms": { "$ref": "#/definitions/cooldown" }
+          },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "description": "Turning fast about an axis, such as a spin about the barrel (x).",
+          "properties": {
+            "type": { "const": "turn" },
+            "axis": { "$ref": "#/definitions/axis" },
+            "dps": { "type": "number", "minimum": 10, "maximum": 2000 },
+            "min_ms": { "type": "number", "minimum": 0, "maximum": 5000 },
+            "cooldown_ms": { "$ref": "#/definitions/cooldown" }
+          },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "description": "Held past an angle: pitch is + nose up, roll is + rolled right. Fires again with .end when it comes back.",
+          "properties": {
+            "type": { "const": "tilt" },
+            "angle": { "enum": ["pitch", "roll"] },
+            "op": { "enum": ["above", "below"] },
+            "deg": { "type": "number", "minimum": -180, "maximum": 180 },
+            "hold_ms": { "type": "number", "minimum": 0, "maximum": 60000 }
+          },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        },
+        {
+          "description": "Several jolts in quick succession, in any direction.",
+          "properties": {
+            "type": { "const": "shake" },
+            "g": { "type": "number", "minimum": 0.1, "maximum": 16 },
+            "count": { "type": "integer", "minimum": 1, "maximum": 20 },
+            "within_ms": { "type": "number", "minimum": 50, "maximum": 10000 },
+            "cooldown_ms": { "$ref": "#/definitions/cooldown" }
+          },
+          "patternProperties": { "^[_$]": {} },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "cooldown": { "type": "number", "minimum": 0, "maximum": 60000 }
+  }
+}

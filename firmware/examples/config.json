@@ -1,0 +1,21 @@
+{
+  "$schema": "../../schema/config.schema.json",
+  // The board's own settings: one file per build, at the top of the drive. Profiles name LED groups, not numbers,
+  // so a shared profile fits any build that defines the same groups.
+  "leds": {
+    "type": "apa102",
+    "count": 10,
+    "order": "BGR",
+    "max_ma": 400,
+    "ma_per_channel": 20,
+    "groups": { "muzzle": "0-2", "bar": "3-9" }
+  },
+  // Written by the calibration (hold level, then tip the nose up). Without it the sensor's axes are taken as the
+  // prop's. The short form names the sensor axes that point down the barrel and up, when the board is square in it:
+  //   "mount": { "forward": "+x", "up": "-z" }
+  "imu": {
+    "mount": { "forward": "+x", "up": "+z" },
+    "gyro_bias_dps": [0, 0, 0]
+  },
+  "profile": "rifle"
+}

@@ -1,7 +1,11 @@
 # Modes, profiles and the simulator
 
-Started 2026-12-07. **This is a proposal with a working prototype, [`web/index.html`](../web/index.html). Nothing here is decided** until it
-is in [Decisions](#decisions-for-the-owner). It makes [firmware-plan.md](firmware-plan.md) section 5 (behaviour) concrete.
+Started 2026-12-07. **This is a proposal with a working prototype, [`web/index.html`](../web/index.html).** Only what
+[Decisions](#decisions-for-the-owner) marks as decided is settled. It makes [firmware-plan.md](firmware-plan.md) section 5 (behaviour) concrete.
+
+**2026-12-08:** the rules engine is now the firmware's own C++ ([`firmware/components/engine`](../firmware/components/engine/README.md)), and the
+page runs it compiled to WebAssembly (`web/engine.js`). Profiles name LED groups from the board's `config.json`, and the board's mounting in the
+prop is calibrated.
 
 ## In short
 
@@ -17,7 +21,8 @@ is in [Decisions](#decisions-for-the-owner). It makes [firmware-plan.md](firmwar
 
 ## Using the simulator
 
-Open `web/index.html` in Chrome or Edge. It needs no server, no build and no network. Firefox works too, except that it cannot do Bluetooth later.
+Open `web/index.html` in Chrome or Edge. It needs no server and no network, only `engine.js` in the same folder. Firefox works too, except
+that it cannot do Bluetooth later.
 
 1. **Pull the trigger to turn it on:** press Space, or hold the TRIGGER button with the mouse. M is the mode button. As on the board, the pull
    that turns it on is not a shot.
@@ -33,18 +38,18 @@ Open `web/index.html` in Chrome or Edge. It needs no server, no build and no net
    anything the board would not play.
 6. **Save:** *Save profile.json*, or *Export pack (.zip)* with the sounds. The page also keeps the profile in the browser between visits, but not the
    sounds.
+7. **The board:** the *Board* tab holds the board's own settings, which are not part of a profile: the LED count, the named LED groups, and how
+   the board sits in the prop. *Save config.json* writes the file for the board's drive; opening a `config.json` loads one.
 
-It also copies the board's limits:
-
-- the button timings and event order from `inputs.h`;
-- 4 sounds at once, with the oldest replaced;
-- the LED current estimate and its limit (0.4 A, or 0.15 A on USB), shown under the LEDs;
-- the 3.5 V battery warning;
-- the motion filter from `imu.cpp`.
+The rules, the light effects, the button timing, the motion filter and detectors, and the LED current limit (0.4 A, or 0.15 A on USB) are the
+firmware's own code, so they behave as on the board. The page supplies what is hardware: the sound mixer (4 sounds at once, the oldest
+replaced), the LEDs on screen, and the motion.
 
 ## The profile format
 
-JSON, with comments allowed. The examples in the page are complete profiles. Use *JSON* to see one.
+JSON, with comments allowed. The examples in the page are complete profiles, from [`firmware/examples`](../firmware/examples). Use *JSON* to see
+one. [`schema/profile.schema.json`](../schema/profile.schema.json) lets an editor such as VS Code complete and check a profile; the engine's own
+checks, shown under *Problems*, are the reference.
 
 ```jsonc
 {
@@ -62,7 +67,7 @@ JSON, with comments allowed. The examples in the page are complete profiles. Use
     { "name": "Auto", "idle_after_s": 30, "rules": [
       { "when": "trigger.press", "if": "ammo > 0", "repeat": { "every_ms": 100, "while_held": true },
         "do": [ { "sound": ["fire1.wav", "fire2.wav"] },
-                { "light": "muzzle", "color": "#ff6000", "leds": "0-2", "ms": 150 },
+                { "light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150 },
                 { "ammo": -1 } ] } ] }
   ]
 }
@@ -94,7 +99,7 @@ JSON, with comments allowed. The examples in the page are complete profiles. Use
 |---|---|---|
 | `sound` | `{ "sound": ["a.wav", "b.wav"], "gain": 0.5, "loop": true, "channel": "hum" }` | A list picks one at random. A new sound on a `channel` replaces the old one |
 | `stop` | `{ "stop": "hum" }` | A channel, a file, or `all` |
-| `light` | `{ "light": "pulse", "color": "#0040ff", "leds": "0-2", "period_ms": 2000 }` | Effects below |
+| `light` | `{ "light": "pulse", "color": "#0040ff", "leds": "muzzle", "period_ms": 2000 }` | Effects below. `leds` is `all`, numbers such as `0-2,7`, or group names |
 | `ammo` | `{ "ammo": -1 }`, `{ "ammo": "refill" }` | |
 | `mode` | `{ "mode": "next" }`, `"prev"` or a mode's name | |
 | `wait` | `{ "wait": 350 }` | Delays the rest of the list |
@@ -164,25 +169,59 @@ board's files with the config protocol ([firmware-plan.md](firmware-plan.md) sec
 your own recordings or CC0 sound libraries, never effects taken from films or games. A profile can still name sounds that are not in its pack,
 and each user supplies their own.
 
-**LED layouts differ between builds.** The LED type, count and colour order belong to the board's `config.json`, not the profile. Ranges such as `"3-9"` in
-a profile only fit a build with the same layout. See M3 below.
+**LED layouts differ between builds.** The LED type, count, colour order and named groups belong to the board's `config.json`, not the profile.
+A profile that uses group names such as `muzzle` and `bar` fits any build that defines them. Numbers such as `"3-9"` still work, but only fit a
+build with the same layout. A group the board does not define lights every LED, with a warning under *Problems*.
 
 ## What it means for the firmware
 
 - **The rules replace most of the "built-in behaviours"** (F3 in the plan). Fire modes become modes, the ammo counter is part of the format, and
   bursts and auto fire are `repeat`. Lua scripts (F4) are still there for what rules cannot express, later.
-- **The engine should be plain C++ with no ESP-IDF**, like `leds/effects.cpp` and `audio/wav.cpp` are now. It then runs in three places:
-  - on the board;
-  - in host tests;
-  - in this page, compiled to WebAssembly, so the simulator runs exactly the firmware's logic.
-
-  Until then, `web/index.html` is the reference. Host tests can replay the same event sequences and compare the sounds and lights they ask for.
+- **The engine is plain C++ with no ESP-IDF** (`firmware/components/engine`), like `leds/effects.cpp` and `audio/wav.cpp`. It runs in three places:
+  - on the board (not yet connected to the drivers);
+  - in host tests (`tools/host_test.py`);
+  - in this page, compiled to WebAssembly (`tools/web_engine.py`), so the simulator runs exactly the firmware's logic.
 - **Mixer:** add sound channels (a sound replaces the one on its channel, and `stop` ends one) to the 4-voice mixer.
 - **LEDs:** two layers, the effects listed above, and the current limit already in the driver.
 - **Motion:** the detectors above, on the FIFO data, with recorded CSVs as test data. The idle timer also counts the BMI270's own no-motion detector.
 - **Found while building this: the firmware's pitch sign.** `imu.cpp` gives *positive pitch nose down*: `atan2(-ax, ...)`, and the rate is `+gy`.
-  The imu README's own check ("nose up 45 degrees: pitch reads about 45") expects the opposite. Profiles use nose up = positive, which is the
-  usual meaning. M4 below.
+  The imu README's own check ("nose up 45 degrees: pitch reads about 45") expects the opposite. The engine uses nose up = positive, and
+  `imu.cpp` is to use the engine's mounting and filter instead of its own, which fixes it.
+- **Found while building this: the turn-on pull.** `inputs.cpp` sends a release for the trigger pull that turned the board on, which would fire
+  the Charge pistol's release shot. The engine's `ButtonFsm` does not; `inputs.cpp` is to use it.
+
+## The board's settings: config.json
+
+One per build, at the top of the board's drive. [`schema/config.schema.json`](../schema/config.schema.json) describes it, and
+[`firmware/examples/config.json`](../firmware/examples/config.json) is an example.
+
+```jsonc
+{
+  "leds": { "type": "apa102", "count": 10, "order": "BGR", "max_ma": 400, "groups": { "muzzle": "0-2", "bar": "3-9" } },
+  "imu": { "mount": { "forward": "+x", "up": "+z" }, "gyro_bias_dps": [0, 0, 0] },
+  "profile": "rifle"
+}
+```
+
+**The mounting.** Profiles use the prop's axes, but the board can sit at any angle. `imu.mount` turns the sensor's readings into the prop's axes:
+
+- **Calibrate** on the *Board* tab: hold the prop level and still, then tip its nose up (30 degrees is plenty) and hold it still. That writes the
+  mounting as three rows of numbers, and the gyro's resting offset. Gravity alone cannot tell a nose-up tilt from a roll, so check the result:
+  tip the nose up and the pitch should rise.
+- **Or name the axes** when the board sits square: which sensor axis points down the barrel and which points up.
+
+The simulator can fit its made-up board at an angle too (*The simulated board* on the *Board* tab), to try calibrating. A phone has its own
+mounting, kept apart from the board's. Only the angle is corrected, not where the board sits along the prop: that only matters during fast
+turns, and recordings will show whether it is worth adding.
+
+## Building the page
+
+`web/index.html` is edited by hand, except for two generated parts:
+
+```powershell
+py -3 tools/web_engine.py --test   # compile the engine to web/engine.js (needs emsdk), then run its Node test
+py -3 tools/web_embed.py           # copy firmware/examples into the page; --check fails if they differ
+```
 
 ## Decisions for the owner
 
@@ -190,9 +229,9 @@ a profile only fit a build with the same layout. See M3 below.
 |---|---|---|
 | M1 | Names | **Mode** for a set of rules, and **profile** for the shareable bundle of modes and sounds. The MODE button steps through modes. "Fire mode" is not a separate idea any more |
 | M2 | Rules instead of the plan's built-in behaviours (F3) | Yes, with ammo and repeat in the format, and Lua later for the rest |
-| M3 | LED layouts | Named LED groups in the board's `config.json` (for example `"muzzle": "0-2"`, `"bar": "3-9"`), which profiles use instead of numbers, so a shared profile fits any build. Numbers still work |
-| M4 | Pitch sign | Nose up = positive. Change the sign in `imu.cpp` before anything depends on it |
-| M5 | One engine or two | One: the C++ engine, compiled to WebAssembly for the page. Keep the JavaScript one only until that works |
+| M3 | LED layouts | **Decided (owner, 2026-12-08):** named LED groups in the board's `config.json` (for example `"muzzle": "0-2"`, `"bar": "3-9"`), which profiles use instead of numbers. Numbers still work |
+| M4 | Pitch sign and mounting | **Replaced (owner, 2026-12-08):** the board will not sit square in the prop, so its mounting is calibrated (hold level, then tip the nose up) and every sample is turned into the prop's axes. Nose up = positive. `imu.cpp` is to use the engine's code |
+| M5 | One engine or two | **Decided (owner, 2026-12-08): one,** the C++ engine, compiled to WebAssembly for the page. Done: the JavaScript engine is gone |
 | M6 | Hosting the page | GitHub Pages from this repository. Bluetooth and the phone's sensors need https |
 | M7 | Sounds in shared packs | A gallery takes only sounds that may be shared. Profiles may name sounds that users supply themselves |
 
@@ -201,5 +240,6 @@ a profile only fit a build with the same layout. See M3 below.
 - **Sounds are kept only until the page is reloaded.** The profile itself is kept in the browser.
 - **Timing comes from browser timers.** It is good to a few milliseconds, but it says nothing about the board's sound latency.
 - **The simulated gestures are shapes made up to look plausible.** Only recordings can set real thresholds.
-- **The phone's sensors assume one way of holding it:** flat, screen up, its top pointing down the barrel. Some iPhones need *Invert phone axes*.
+- **The phone's sensors assume one way of holding it** (flat, screen up, its top pointing down the barrel) until it is calibrated on the *Board*
+  tab. Some iPhones need *Invert phone axes*.
 - **It does not connect to the board yet.**

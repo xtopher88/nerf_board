@@ -1,0 +1,52 @@
+{
+  "$schema": "../../../../schema/profile.schema.json",
+  "format": "blaster-fx-profile/1",
+  "name": "Charge pistol",
+  "author": "example",
+  "description": "Tap the trigger for a shot. Hold it to charge, and release for a big shot that uses 3. Flick the blaster sideways to reload. Shake it for sparkles. Mode switches between Blast and Stun; hold mode to turn off.",
+  "ammo": { "capacity": 12, "low": 3 },
+  "motions": {
+    "recoil": { "type": "spike", "axis": "-x", "g": 2.5, "cooldown_ms": 150 },
+    "flick": { "type": "turn", "axis": "z", "dps": 350, "min_ms": 40, "cooldown_ms": 600 },
+    "shake": { "type": "shake", "g": 1.5, "count": 3, "within_ms": 800, "cooldown_ms": 1000 },
+    "point_down": { "type": "tilt", "angle": "pitch", "op": "below", "deg": -60, "hold_ms": 600 }
+  },
+  "sequences": {
+    "ready": [
+      { "light": "off", "leds": "muzzle" },
+      { "light": "bar", "color": "#ffa000", "color2": "#100400", "leds": "bar" },
+      { "sound": "hum.wav", "loop": true, "channel": "hum", "gain": 0.2 }
+    ]
+  },
+  "rules": [
+    { "when": "boot", "do": [{ "sound": "boot.wav" }, { "light": "sweep", "color": "#ffa000", "ms": 600 }, { "wait": 600 }, { "run": "ready" }] },
+    { "when": "shutdown", "do": [{ "stop": "all" }, { "sound": "shutdown.wav" }, { "light": "off" }, { "light": "fade", "color": "#ffa000", "ms": 900 }] },
+    { "when": "mode.click", "do": [{ "mode": "next" }] },
+    { "when": "mode.hold", "do": [{ "power": "off" }] },
+    { "when": "mode.enter", "do": [{ "sound": "mode.wav" }, { "run": "ready" }] },
+    { "when": "trigger.press", "if": "ammo == 0", "do": [{ "sound": "empty.wav" }, { "light": "flash", "color": "#ff0000", "leds": "bar", "ms": 150 }] },
+    { "when": "motion.flick", "do": [{ "sound": "reload.wav" }, { "ammo": "refill" }, { "light": "sweep", "color": "#ffffff", "leds": "bar", "ms": 300 }] },
+    { "when": "motion.recoil", "do": [{ "light": "flash", "color": "#ffffff", "ms": 30 }] },
+    { "when": "motion.shake", "do": [{ "sound": "sparkle.wav" }, { "light": "sparkle", "color": "#ffe0a0", "ms": 1500, "layer": "top" }] },
+    { "when": "motion.point_down", "do": [{ "stop": "hum" }, { "light": "off" }, { "light": "pulse", "color": "#301000", "period_ms": 3000 }] },
+    { "when": "motion.point_down.end", "do": [{ "run": "ready" }] },
+    { "when": "idle", "do": [{ "stop": "hum" }, { "light": "off" }, { "light": "pulse", "color": "#200800", "leds": "muzzle", "period_ms": 4000 }] },
+    { "when": "wake", "do": [{ "run": "ready" }] },
+    { "when": "battery.low", "do": [{ "sound": "low_battery.wav" }, { "light": "flash", "color": "#ff0000", "ms": 300 }] }
+  ],
+  "modes": [
+    { "name": "Blast", "idle_after_s": 20, "rules": [
+      { "when": "trigger.release", "if": "held_ms < 800 and ammo > 0", "do": [
+        { "sound": ["fire1.wav", "fire2.wav", "fire3.wav"] }, { "light": "muzzle", "color": "#ff5000", "leds": "muzzle", "ms": 180 }, { "ammo": -1 }] },
+      { "when": "trigger.hold", "if": "ammo >= 3", "do": [
+        { "sound": "charge.wav", "channel": "charge" }, { "light": "ramp", "color": "#ff3000", "leds": "muzzle", "ms": 800 }] },
+      { "when": "trigger.release", "if": "held_ms >= 800 and ammo >= 3", "do": [
+        { "stop": "charge" }, { "sound": "big_shot.wav" }, { "light": "flash", "color": "#ffffff", "ms": 120 },
+        { "light": "muzzle", "color": "#ff2000", "leds": "muzzle", "ms": 500 }, { "light": "off", "leds": "muzzle" }, { "ammo": -3 }] }
+    ] },
+    { "name": "Stun", "idle_after_s": 20, "rules": [
+      { "when": "trigger.press", "if": "ammo > 0", "do": [
+        { "sound": "stun.wav" }, { "light": "muzzle", "color": "#2080ff", "leds": "muzzle", "ms": 250 }, { "ammo": -1 }] }
+    ] }
+  ]
+}

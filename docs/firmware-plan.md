@@ -86,7 +86,7 @@ ESP-IDF 6.0.2 is installed, but only with the RISC-V tools. Add the `esp32s3` ta
 | LEDs | `spi_master` for clock-and-data types, `rmt` for one-wire types. Own encoders |
 | Motion | Bosch BMI270 SensorAPI (BSD-3) on the `i2c_master` driver |
 | Battery | `adc_oneshot` with `adc_cali` curve fitting |
-| Profiles and settings | ArduinoJson (MIT). Despite the name it is plain C++ and not tied to Arduino. It reads the JSON files, with comments allowed, and the protocol's MessagePack into the same data model. A shared JSON Schema checks the files |
+| Profiles and settings | **Own JSON reader** in the engine component (`engine/value.h`, 2026-12-08), not ArduinoJson: it allows comments, gives the line and column of a mistake, and feeds the same checks that the web page shows. The protocol's MessagePack will read into the same `Value`. JSON Schemas in `schema/` help editors |
 | Config protocol | MessagePack messages in the kiln link's framing (section 10) |
 | Scripts | Lua 5.4 (MIT), if chosen ([D3](#13-decisions-for-the-owner)) |
 
@@ -178,7 +178,7 @@ so a shot plays without waiting for flash.
 ### Drive layout
 
 ```text
-config.json                 board settings: LED type and count, volume and brightness ceilings, axis mapping, idle time, active profile
+config.json                 board settings: LED type, count and named groups, current limits, the mounting (calibration), active profile
 profiles/<name>/profile.json
 profiles/<name>/*.wav       the profile's own sounds
 profiles/<name>/*.lua       optional scripts
@@ -219,6 +219,10 @@ FAT cannot have two writers. These are the rules:
 
 > **2026-12-07: a concrete proposal is in [modes.md](modes.md)**, with a working profile builder and PC simulator in
 > [`web/index.html`](../web/index.html). It replaces most of the built-in behaviours below with rules, and keeps Lua for later.
+>
+> **2026-12-08: the rules engine is written,** as plain C++ with no ESP-IDF in
+> [`firmware/components/engine`](../firmware/components/engine/README.md). The same code builds into the firmware, into the host tests, and into
+> the web page as WebAssembly, so the simulator runs exactly what the board will.
 
 **Recommendation: two layers on one engine.**
 
@@ -240,8 +244,9 @@ A profile can name a script. A script's handler can take an event before the pro
 
 ### Profile example
 
-The file format is JSON, with comments allowed, because people will edit it by hand. Trailing commas are not allowed: ArduinoJson does not accept
-them, and neither do most other tools. A JSON Schema checks the file, and the firmware and the web page use the same schema.
+The file format is JSON, with comments allowed, because people will edit it by hand. Trailing commas are not allowed, because most other tools
+do not accept them. The engine's own checks (`load_profile`) are the reference, in the firmware and in the web page alike;
+[`schema/profile.schema.json`](../schema/profile.schema.json) lets editors such as VS Code complete and flag the file.
 
 ```jsonc
 {
@@ -386,8 +391,16 @@ Effects stack in layers, such as a background, a bar, and a flash on top.
   delay them.
 - **Sampling:** accelerometer and gyroscope at 200 to 400 Hz through the FIFO, read when `IMU_INT` fires. Ranges: ±8 g (to be checked
   against real recoil) and ±2000 deg/s.
-- **Axis mapping in `config.json`:** the board's mounting in the blaster is not known, so the user names which board axis points down the barrel and
-  which points up. The sensor is on the back of the board, so the defaults have to account for that (TODO.md).
+- **Mounting in `config.json`** (`imu.mount`): the board can sit at any angle in the prop, so every sample is turned from the sensor's axes into
+  the prop's (x down the barrel, y left, z up) by a rotation. Two ways to set it:
+  - **Calibration:** hold the prop level and still for 1.5 s (this also measures the gyro bias), then tip the nose up 15 degrees or more and hold
+    it still. Up when level gives z; the tilted up, less its z part, gives x; y = z x x. Gravity cannot tell a nose-up tilt from a roll, so the
+    user checks the result: tipping the nose up must raise the pitch. It writes `"mount": [[...], [...], [...]]` and `gyro_bias_dps`.
+  - **By axes,** when the board sits square: `"mount": { "forward": "+x", "up": "-z" }`.
+
+  Only the rotation is corrected. Where the board sits along the prop (its lever arm) adds only the centripetal and angular acceleration of fast
+  turns, which are small next to recoil at the grip; it can be added if recordings show it matters. The code is `engine/motion.h`
+  (`Mount`, `MountCalibration`, `Attitude`), and the web page's Board tab runs the same calibration.
 - **Orientation:** a simple filter gives pitch and roll, so tilting up or down, holstering and aiming need no tuning.
 - **Gestures:** recoil is a spike along the barrel. Rack is a back-and-forward pair along the barrel. Spin is a turn about the barrel. Shake is
   repeated spikes. Each has thresholds in `config.json`.
@@ -467,12 +480,12 @@ Evaluated on 2026-12-03. The owner asked for what suits this project, rather tha
 | Adding a field | Append to the end of the struct only | Add a key | Add a key | Add a numbered field |
 | Readable in a plain terminal | No | Yes | No: use the web page or `nerf_link.py` | No |
 | Extra build tools | None | None | None | `protoc` in the firmware and web builds |
-| Libraries | Own code | Everywhere | ArduinoJson (board), `@msgpack/msgpack` (web), `msgpack` (Python) | nanopb, protobuf-es, protobuf |
+| Libraries | Own code | Everywhere | Own code into the engine's `Value` (board), `@msgpack/msgpack` (web), `msgpack` (Python) | nanopb, protobuf-es, protobuf |
 
 **Chosen: MessagePack messages inside the kiln link's framing.**
 
 - **MessagePack is JSON's data model in binary.** The settings a `config.get` returns have the same shape as `config.json`, so the board
-  needs no layer to translate between them. ArduinoJson reads both formats, and file data and motion samples travel as raw bytes.
+  needs no layer to translate between them. Both read into the engine's `Value`, and file data and motion samples travel as raw bytes.
 - **The kiln link's fixed-width structs** suit a fixed set of numbers between two firmwares. Here every new message would need three
   hand-written encoders and decoders, and the profiles would need a second, binary layout.
 - **JSON text** is the simplest, but base64 would waste a third of Bluetooth's limited speed on sound files.
@@ -709,7 +722,6 @@ This is the main work while waiting for the board. Each driver gets a console co
 - The APA102 clock that works over the real LED cable (TODO.md, "Clock and data at the far end").
 - Whether the BMI270 config load can run in the background without delaying the boot sound.
 - **Sound during flash writes:** whether running code from PSRAM removes the stall, or sound must pause while files are written (section 4).
-- **ArduinoJson:**
-  - the version to use;
-  - that its comment option reads the example profile;
-  - that it carries MessagePack binary data (file chunks, motion samples) without copying it through a string.
+- **The engine on the board:** its memory use with the example profiles (the JSON `Value` tree is freed after loading), and the time a profile
+  takes to load.
+- **Whether the lever arm matters** (section 8): compare recoil recorded with the board near the grip and near the muzzle.

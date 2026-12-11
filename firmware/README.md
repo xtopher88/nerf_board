@@ -23,6 +23,7 @@ registry). `main/main.cpp` starts the components in order and connects them to e
 | `audio` | I2S to the MAX98357A, amplifier order, tones and WAV files | [audio](components/audio/README.md) |
 | `imu` | BMI270 through Bosch's SensorAPI (vendored, BSD-3) | [imu](components/imu/README.md) |
 | `net` | Wi-Fi setup over Bluetooth or a sign-in page, and the hardware test web page | [net](components/net/README.md) |
+| `engine` | Profiles, rules, LED effects, button timing, mounting and motion detection. Plain C++, also built for host tests and the web page. Not yet connected to the drivers | [engine](components/engine/README.md) |
 | `board` | Pins generated from `design.py`, design limits, the hardware choice (board or dev kit) | |
 | `nerf_core` | The test registry, the console, a JSON writer, the flash-write pause | |
 
@@ -54,6 +55,17 @@ idf.py build
 
   Leave out `config/usb_jtag.defaults` to test the USB drive and the USB console on the dev kit's USB port.
 - The first build downloads the managed components (`esp_tinyusb`, `network_provisioning`, `mdns`).
+
+## Tests with no hardware
+
+```powershell
+py -3 tools/host_test.py           # the engine and the portable driver code, on the PC (clang++ or g++, cmake, ninja)
+py -3 tools/web_engine.py --test   # the engine compiled to WebAssembly for web/index.html (emsdk)
+py -3 tools/web_embed.py --check   # the page's copy of the examples matches examples/
+```
+
+`examples/` holds a `config.json` and example profiles. The host tests load them, and `tools/web_embed.py` copies them into the web page.
+`schema/` at the top of the repository describes both files for editors.
 
 ## Testing the hardware
 

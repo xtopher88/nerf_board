@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/xtopher88/nerf_board/schema/config.schema.json",
+  "title": "Blaster FX board config.json",
+  "description": "The board's own settings, at the top of its drive: one per build, not part of a profile. Read by the engine's load_board_config (firmware/components/engine/profile.cpp).",
+  "type": "object",
+  "properties": {
+    "leds": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["apa102"], "description": "The LED chip." },
+        "count": { "type": "integer", "minimum": 1, "maximum": 300 },
+        "order": { "type": "string", "pattern": "^[RGB]{3}$", "description": "The order the strip takes its colours in, such as BGR." },
+        "max_ma": { "type": "number", "minimum": 0, "maximum": 400, "description": "LED current limit on the battery. The board scales brightness down to keep under it." },
+        "usb_ma": { "type": "number", "minimum": 0, "maximum": 150, "description": "LED current limit while powered from USB." },
+        "ma_per_channel": { "type": "number", "minimum": 1, "maximum": 100, "description": "Current of one colour of one LED at full brightness." },
+        "groups": {
+          "type": "object",
+          "description": "Names for sets of LEDs, which profiles use, such as { \"muzzle\": \"0-2\", \"bar\": \"3-9\" }. \"all\" always means every LED.",
+          "propertyNames": { "pattern": "^[a-z0-9_]+$", "not": { "const": "all" } },
+          "additionalProperties": {
+            "type": ["string", "integer"],
+            "pattern": "^\\s*\\d+(\\s*-\\s*\\d+)?(\\s*,\\s*\\d+(\\s*-\\s*\\d+)?)*\\s*$"
+          }
+        }
+      }
+    },
+    "imu": {
+      "type": "object",
+      "properties": {
+        "mount": {
+          "description": "How the board sits in the prop. Written by the calibration as a rotation (3 rows: the prop's x down the barrel, y left and z up, each in sensor axes), or given by axes when the board sits square. Without it the sensor's axes are taken as the prop's.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["forward", "up"],
+              "properties": {
+                "forward": { "$ref": "#/definitions/dir", "description": "The sensor axis that points down the barrel." },
+                "up": { "$ref": "#/definitions/dir", "description": "The sensor axis that points up." }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": -1.01, "maximum": 1.01 } }
+            }
+          ]
+        },
+        "gyro_bias_dps": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": { "type": "number" },
+          "description": "The gyro's reading at rest, in sensor axes, subtracted from every sample. Measured by the calibration."
+        }
+      }
+    },
+    "profile": { "type": "string", "description": "The folder under profiles/ to load at power-on." }
+  },
+  "definitions": {
+    "dir": { "enum": ["+x", "-x", "+y", "-y", "+z", "-z", "x", "y", "z"] }
+  }
+}

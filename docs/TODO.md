@@ -81,7 +81,9 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 The proposed feature set, structure and order of work are in [firmware-plan.md](firmware-plan.md). Its decisions are open.
 
 How the lights and sounds react to the buttons and motion is proposed in [modes.md](modes.md) (2026-12-07), with a profile builder and
-simulator in [web/index.html](../web/index.html) that runs on a PC with no hardware. Its decisions (M1 to M7) are open.
+simulator in [web/index.html](../web/index.html) that runs on a PC with no hardware. M3 (LED groups), M4 (calibrated mounting) and M5 (one
+C++ engine) are decided; M1, M2, M6 and M7 are open. The engine is in [firmware/components/engine](../firmware/components/engine/README.md)
+(2026-12-08), tested on the PC and running in the page, but not yet connected to the drivers.
 
 The first drivers and the hardware test commands are in [firmware/](../firmware/README.md) (started 2026-12-03). They build
 but have not run on hardware. Each component's README lists what to check on a board. Two latch choices are open
@@ -90,5 +92,10 @@ but have not run on hardware. Each component's README lists what to check on a b
 - [ ] **Limit the LED current.** Start at 0.4 A in total ([rev-b.md](rev-b.md#how-much-led-current)).
 - [ ] Use SPI for the LEDs: `LED_CLK` on GPIO7 and `LED_DATA` on GPIO15. Set `LED_EN` (GPIO11) high to turn on the 5 V, and
   **hold clock and data low before turning it off.**
-- [ ] Map the motion sensor's axes. It is on the back, and its position and angle have changed since revision A.
+- [ ] Map the motion sensor's axes. It is on the back, and its position and angle have changed since revision A. The calibration
+  (`imu.mount` in `config.json`) corrects any angle, but check its result on a real board: tip the nose up and the pitch should rise.
+- [ ] Connect the engine to the drivers ([engine README](../firmware/components/engine/README.md#using-it-on-the-board-to-do)): load
+  `config.json` and the profile, `inputs.cpp` onto `ButtonFsm` (no release for the turn-on pull), `imu.cpp` onto the engine's mounting and
+  filter (fixes the pitch sign), and the LED frame loop.
+- [ ] CI on GitHub Actions: `host_test.py`, `fw_pins.py --check`, `web_embed.py --check`, and an `idf.py build`.
 - [ ] Follow revision A's rules for `PWR_HOLD` ([rev-a/STATUS.md](rev-a/STATUS.md), "For the firmware").
