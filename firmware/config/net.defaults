@@ -1,4 +1,5 @@
 # net settings. Owned by the net component(s); see components/net/README.md.
+# Wi-Fi itself is off unless config/wifi.defaults is added (CONFIG_NERF_NET_WIFI). These lines matter only then.
 
 # Bluetooth is not used here: its settings are in ble.defaults (the config protocol link).
 

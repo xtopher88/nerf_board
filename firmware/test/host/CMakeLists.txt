@@ -11,6 +11,7 @@ endif()
 
 set(FW "${CMAKE_CURRENT_LIST_DIR}/../..")
 add_subdirectory("${FW}/components/engine" engine)
+add_subdirectory("${FW}/components/link" link)
 
 # Portable parts of other components.
 add_library(portable STATIC
@@ -28,9 +29,11 @@ add_executable(host_tests
     test_profile.cpp
     test_engine.cpp
     test_motion.cpp
-    test_lights_buttons.cpp)
-target_link_libraries(host_tests PRIVATE engine portable)
-target_compile_definitions(host_tests PRIVATE EXAMPLES_DIR="${FW}/examples")
+    test_lights_buttons.cpp
+    test_link.cpp)
+target_link_libraries(host_tests PRIVATE engine nerf_link portable)
+target_compile_definitions(host_tests PRIVATE EXAMPLES_DIR="${FW}/examples"
+    LINK_VECTORS="${CMAKE_CURRENT_LIST_DIR}/link_vectors.json")
 
 enable_testing()
 add_test(NAME host_tests COMMAND host_tests)

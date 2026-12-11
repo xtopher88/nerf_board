@@ -1,0 +1,47 @@
+{
+  "about": "Written by tools/nerf_link.py --vectors. Checked by the host tests (test_link.cpp), web/test/link_test.js and nerf_link.py --selftest.",
+  "vectors": [
+    {
+      "name": "hello",
+      "json": "{\"op\":\"hello\"}",
+      "seq": 1,
+      "msgpack": "81a26f70a568656c6c6f",
+      "frame": "0f010181a26f70a568656c6c6fbbcd00"
+    },
+    {
+      "name": "file_read",
+      "json": "{\"op\":\"file.read\",\"path\":\"profiles/rifle/profile.json\",\"at\":0,\"len\":3072}",
+      "seq": 2,
+      "msgpack": "84a26f70a966696c652e72656164a470617468bb70726f66696c65732f7269666c652f70726f66696c652e6a736f6ea2617400a36c656ecd0c00",
+      "frame": "35010284a26f70a966696c652e72656164a470617468bb70726f66696c65732f7269666c652f70726f66696c652e6a736f6ea2617407a36c656ecd0c030d8100"
+    },
+    {
+      "name": "numbers",
+      "json": "{\"op\":\"x\",\"neg\":-1,\"neg2\":-200,\"big\":70000,\"huge\":5000000000,\"half\":0.5,\"t\":true,\"f\":false,\"n\":null}",
+      "seq": 3,
+      "msgpack": "89a26f70a178a36e6567ffa46e656732d1ff38a3626967ce00011170a468756765cf000000012a05f200a468616c66cb3fe0000000000000a174c3a166c2a16ec0",
+      "frame": "1b010389a26f70a178a36e6567ffa46e656732d1ff38a3626967ce0a011170a468756765cf010105012a05f209a468616c66cb3fe001010101010ca174c3a166c2a16ec063cc00"
+    },
+    {
+      "name": "nested",
+      "json": "{\"op\":\"x\",\"list\":[1,\"two\",[3,{\"a\":[]}]],\"empty\":{}}",
+      "seq": 4,
+      "msgpack": "83a26f70a178a46c6973749301a374776f920381a16190a5656d70747980",
+      "frame": "23010483a26f70a178a46c6973749301a374776f920381a16190a5656d70747980a81900"
+    },
+    {
+      "name": "long_string",
+      "json": "{\"op\":\"exec\",\"line\":\"led.fill 0 0 40 led.fill 0 0 40 led.fill 0 0 40 led.fill 0 0 40 \"}",
+      "seq": 5,
+      "msgpack": "82a26f70a465786563a46c696e65d9406c65642e66696c6c20302030203430206c65642e66696c6c20302030203430206c65642e66696c6c20302030203430206c65642e66696c6c2030203020343020",
+      "frame": "55010582a26f70a465786563a46c696e65d9406c65642e66696c6c20302030203430206c65642e66696c6c20302030203430206c65642e66696c6c20302030203430206c65642e66696c6c2030203020343020b09b00"
+    },
+    {
+      "name": "seq_255_zero_rich",
+      "json": "{\"op\":\"\\u0000\\u0000\",\"z\":0}",
+      "seq": 255,
+      "msgpack": "82a26f70a20000a17a00",
+      "frame": "0801ff82a26f70a20103a17a030d5d00"
+    }
+  ]
+}

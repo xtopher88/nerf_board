@@ -18,11 +18,13 @@
 #include "imu/imu.h"
 #include "inputs/inputs.h"
 #include "leds/leds.h"
+#include "link/link.h"
 #include "nerf_core/hwtest.h"
 #include "nerf_core/json.h"
 #include "net/net.h"
 #include "nvs_flash.h"
 #include "power/power.h"
+#include "sdkconfig.h"
 #include "status_led/status_led.h"
 #include "storage/storage.h"
 #include "usbdev/usbdev.h"
@@ -111,11 +113,14 @@ extern "C" void app_main() {
     start("nvs", init_nvs);
     start("storage", storage::init);
     start("usbdev", usbdev::init);
+    start("link", nerf_link::init);  // Bluetooth: the web page's config link
     start("inputs", inputs::init);
     start("leds", leds::init);
     start("audio", audio::init);
     start("imu", imu::init);
-    start("net", net::init);
+#if CONFIG_NERF_NET_WIFI
+    start("net", net::init);  // off by default: Wi-Fi is not used (config/wifi.defaults turns it on)
+#endif
     wire();
     // Every module has started: tell the bootloader this firmware is good, or the next reset rolls an update back.
     fwupdate::confirm_running();

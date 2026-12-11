@@ -1,5 +1,9 @@
 # net: Wi-Fi setup and the hardware test web page
 
+**Off by default.** The firmware starts this module only when `CONFIG_NERF_NET_WIFI` is on: add the overlay
+`config/wifi.defaults` to the build (the firmware README shows how). Without it Wi-Fi never starts and the `net.*`
+commands do not exist.
+
 This is a first, temporary version of the wireless side. It sets up Wi-Fi through a sign-in page, as on the kiln
 bridge. Then it serves a test page for the hardware test commands. This module is for bring-up and testing.
 
@@ -130,9 +134,10 @@ curl -H "X-Nerf: 1" --data "all" "http://nerf.local/api/exec?format=json"
 | `http_portal.c`, `portal.h` | The sign-in page server (from the kiln bridge) |
 | `www/portal.html` | The sign-in page (from the kiln bridge) |
 | `www/test.html` | The test page |
-| `Kconfig` | `NERF_NET_SETUP_TIMEOUT_MIN` |
+| `Kconfig` | `NERF_NET_WIFI` (off by default), `NERF_NET_SETUP_TIMEOUT_MIN` |
 | `idf_component.yml` | `espressif/mdns` |
 | `../../config/net.defaults` | sdkconfig lines: PSRAM, httpd, lwIP, mDNS |
+| `../../config/wifi.defaults` | The overlay that turns Wi-Fi on, with Wi-Fi and Bluetooth coexistence |
 
 ## To check on hardware
 

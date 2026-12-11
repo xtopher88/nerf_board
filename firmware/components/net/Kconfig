@@ -1,6 +1,16 @@
 menu "Nerf: Wi-Fi setup and test page"
 
+    config NERF_NET_WIFI
+        bool "Wi-Fi: setup page and the hardware test web page"
+        default n
+        help
+            Off: the firmware never starts Wi-Fi. The net module is not started, its net.* commands do not exist,
+            and the linker leaves the Wi-Fi code out. Bluetooth (the web page's config link) does not need it.
+            On: the setup Wi-Fi and sign-in page, then the test page at http://nerf.local/ (README.md). The
+            overlay config/wifi.defaults turns this on, with Wi-Fi and Bluetooth coexistence.
+
     config NERF_NET_SETUP_TIMEOUT_MIN
+        depends on NERF_NET_WIFI
         int "Minutes setup mode stays on while nobody uses it (0 = for ever)"
         default 15
         range 0 240

@@ -22,7 +22,8 @@ registry). `main/main.cpp` starts the components in order and connects them to e
 | `leds` | LED 5 V order, APA102-type over SPI, WS2812-type over RMT, current estimate and limit | [leds](components/leds/README.md) |
 | `audio` | I2S to the MAX98357A, amplifier order, tones and WAV files | [audio](components/audio/README.md) |
 | `imu` | BMI270 through Bosch's SensorAPI (vendored, BSD-3) | [imu](components/imu/README.md) |
-| `net` | Wi-Fi setup through a sign-in page, and the hardware test web page | [net](components/net/README.md) |
+| `link` | The config protocol over Bluetooth LE, for the web page and `tools/nerf_link.py`: status, test commands and files | [link](components/link/README.md) |
+| `net` | Wi-Fi setup through a sign-in page, and the hardware test web page. **Off by default** (`config/wifi.defaults` turns it on) | [net](components/net/README.md) |
 | `engine` | Profiles, rules, LED effects, button timing, mounting and motion detection. Plain C++, also built for host tests and the web page. Not yet connected to the drivers | [engine](components/engine/README.md) |
 | `board` | Pins generated from `design.py`, design limits, the hardware choice (board or dev kit) | |
 | `nerf_core` | The test registry, the console, a JSON writer, the flash-write pause | |
@@ -54,6 +55,13 @@ idf.py build
   ```
 
   Leave out `config/usb_jtag.defaults` to test the USB drive and the USB console on the dev kit's USB port.
+- **Wi-Fi is off** unless the build adds `config/wifi.defaults` (the setup page and the test web page). Bluetooth,
+  for the web page's config link, does not need it:
+
+  ```powershell
+  idf.py -B build_wifi -D SDKCONFIG=build_wifi/sdkconfig -D NERF_EXTRA_DEFAULTS=config/wifi.defaults build
+  ```
+
 - The first build downloads the managed components (`esp_tinyusb`, `mdns`).
 
 ## Tests with no hardware
@@ -76,7 +84,7 @@ same commands run from four places:
 |---|---|
 | UART0 test pads (TXD0, RXD0), 115200 | Type `help`, then any command, e.g. `led.fill 0 0 40` |
 | The USB serial port | The same console, over the USB-C cable |
-| The test web page | Set up Wi-Fi, then open `http://nerf.local/` or the board's IP |
+| The test web page | Only in a build with Wi-Fi (`config/wifi.defaults`). Set up Wi-Fi, then open `http://nerf.local/` or the board's IP |
 | `tools/fw_test.py` | Runs every automatic test, then asks you about the interactive ones, and writes a report |
 
 - **Command names** are `group.action`: `pwr`, `bat`, `chg`, `in`, `sled`, `fs`, `usb`, `fw`, `led`, `snd`, `i2c`,

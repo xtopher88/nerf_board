@@ -1,15 +1,19 @@
 # Bluetooth settings, for the config protocol link (web page over Web Bluetooth, firmware-plan.md section 10).
-# Bluetooth is used only for that link. Wi-Fi setup is through the setup Wi-Fi and its sign-in page (net).
+# Bluetooth is used only for that link. Wi-Fi is off unless config/wifi.defaults is added (net).
 
-# NimBLE host, peripheral only, one connection, host on core 0.
+# NimBLE host, peripheral, one connection, host on core 0. The central role is on only for its GATT client, which the
+# board uses to start the MTU exchange itself (Windows does not always ask for a large MTU): link/ble.cpp.
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
-CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
+CONFIG_BT_NIMBLE_GATT_CLIENT=y
 CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 CONFIG_BT_NIMBLE_PINNED_TO_CORE_0=y
 # NimBLE host memory in PSRAM
 CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 
-# Wi-Fi and Bluetooth share the antenna: software coexistence (the test page over Wi-Fi and the link together)
-CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+# The link's frames are up to 4 KB: ask for the largest ATT MTU (Chrome and Windows take 517 or less), and give the
+# host more buffers for bursts of notifications.
+CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=517
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=24

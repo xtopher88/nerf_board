@@ -1,0 +1,5 @@
+# Overlay: turn Wi-Fi on (the setup page and the hardware test web page, components/net). Off by default.
+#   idf.py -B build_wifi -D SDKCONFIG=build_wifi/sdkconfig -D NERF_EXTRA_DEFAULTS=config/wifi.defaults build
+CONFIG_NERF_NET_WIFI=y
+# Wi-Fi and Bluetooth share the antenna: software coexistence, for the test page and the Bluetooth link together
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
