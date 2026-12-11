@@ -71,25 +71,49 @@ py -3 tools/nerf_link.py exec "led.fill 0 0 40"
 py -3 tools/nerf_link.py test         # the whole suite; report in build/link_test_report.md
 py -3 tools/host_test.py link         # codec and request handling on the PC, no board
 py -3 tools/nerf_link.py --selftest   # the Python codec against the shared vectors
+node web/test/link_test.js            # the page's codec and client: shared vectors, then a fake board
 ```
 
 On the board, `link.status` (console) and the `link` status key show the name, the connection, MTU, interval, PHY
 and counters: requests, errors, bad frames, bytes, dropped bytes and notification retries.
 
+## The web page
+
+`web/index.html` connects with **Connect board** in its header. The simulator works the same with or without a board.
+
+- `web/link.js`: the codec and a request client, with no transport. Node loads it for the tests.
+- `web/ble.js`: Web Bluetooth. It writes 20-byte pieces until `hello` gives the MTU, then MTU - 3 (512 here).
+- `web/board.js`: the **Board** panel. It shows status every 5 s and has a file browser and a console for test commands.
+  - **Send to board** writes `profiles/<name>/profile.json` and the profile's sounds.
+  - It can also set `"profile"` in `config.json`. The file's comments and layout are kept. If the change cannot be
+    checked, it is refused.
+  - **Open the board's profile** reads the active profile and its sounds into the page, and the LEDs and mounting
+    from `config.json`.
+
+Web Bluetooth needs https or localhost, and Chrome or Edge:
+
+```powershell
+py -3 -m http.server 8000 -d web      # then open http://localhost:8000 in Chrome or Edge
+```
+
 ## Measured
 
 From the rev B board to a Windows 11 PC with a MediaTek adapter, on 2026-12-11:
 
-| | |
-|---|---|
-| Connect, then `hello` | 1.2 s |
-| Round trip (`hello`) | 30 ms |
-| Download (`file.read`, 4 KB chunks) | 35 KB/s |
-| Upload (`file.write`, 4 KB chunks) | about 11.5 KB/s. The board spends 25 to 30 ms per chunk; the rest is the radio |
-| Negotiated | MTU 517, 2M PHY, 15 ms interval |
+| | Python (bleak) | Edge (Web Bluetooth) |
+|---|---|---|
+| Connect, then `hello` | 1.2 s | 1.0 s, plus 2 s in the chooser |
+| Round trip (`hello`) | 30 ms | 30 ms |
+| Download (`file.read`, 4 KB chunks) | 35 KB/s | 35 KB/s |
+| Upload (`file.write`, 4 KB chunks) | 11.5 KB/s | 16 KB/s |
+| Negotiated | MTU 517, 2M PHY, 15 ms | the same |
 
-These are from one run (`build/link_test_report.md`). The radio, not the board, now sets the speed: sending the next
-chunk before the last reply comes back would be the next step.
+- The board spends 25 to 30 ms on each 4 KB chunk it writes. The rest of the time is the radio.
+- Sending the next chunk before the last reply comes back would be the next speed-up.
+- The Python figures are from one run (`build/link_test_report.md`). The Edge figures are from a test that drove the
+  page through DevTools, including the device chooser (`DeviceAccess`): 23 of 23 checks passed.
+- **Chrome on this PC did not connect in that test.** `navigator.bluetooth.getAvailability()` never answered, even
+  headless. Edge on the same PC worked. Try Chrome by hand before relying on it.
 
 ## Files
 
@@ -101,3 +125,4 @@ chunk before the last reply comes back would be the next step.
 | `commands.cpp` | The board's requests |
 | `ble.cpp` | NimBLE: GATT service, advertising, notifications |
 | `../../config/ble.defaults` | NimBLE settings |
+| `web/link.js`, `web/ble.js`, `web/board.js` | The page's side (see [The web page](#the-web-page)) |
