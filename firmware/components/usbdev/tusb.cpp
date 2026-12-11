@@ -15,10 +15,12 @@
 #include "esp_log.h"
 #include "esp_private/usb_phy.h"
 #include "esp_rom_gpio.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/stream_buffer.h"
 #include "soc/gpio_sig_map.h"
+#include "soc/system_reg.h"
 #include "tinyusb.h"
 #include "tinyusb_cdc_acm.h"
 #include "usbdev_internal.h"
@@ -204,6 +206,18 @@ void pad(uint8_t* dst, size_t n, const char* s) {
     memcpy(dst, s, len < n ? len : n);
 }
 
+// Runs inside esp_restart(), before the CPU resets. The USB controller (DWC2) moves data with its own DMA
+// (CONFIG_TINYUSB_MODE_DMA), and a software restart does not reset it: esp_system_reset_modules_on_exit() resets
+// Wi-Fi, Bluetooth, timers, SPI, UART, GDMA, crypto and the SD host, but not USB. Left running, it kept writing what
+// the PC sent (Windows polls the drive every second) to the old firmware's buffer address, which in the next
+// firmware is other memory. Found 2026-12-11: after an update the new firmware panicked as the scheduler started,
+// with "USBC" (the start of a USB drive command) in a task's control block, and went back to the old one.
+void stop_usb_for_restart() {
+    if (g_running) tud_disconnect();  // the PC sees an unplug, not a device that stopped answering
+    SET_PERI_REG_MASK(SYSTEM_PERIP_RST_EN0_REG, SYSTEM_USB_RST);  // reset the controller: its DMA stops
+    CLEAR_PERI_REG_MASK(SYSTEM_PERIP_RST_EN0_REG, SYSTEM_USB_RST);
+}
+
 }  // namespace
 
 // ---- interface to usbdev.cpp ----
@@ -222,6 +236,7 @@ esp_err_t tusb_start() {
     cfg.task.priority = 5;
     cfg.task.xCoreID = 0;  // core 0: USB and files; core 1 is for sound and LEDs
     cfg.event_cb = on_usb_event;
+    ESP_RETURN_ON_ERROR(esp_register_shutdown_handler(stop_usb_for_restart), TAG, "shutdown handler");
     ESP_RETURN_ON_ERROR(tinyusb_driver_install(&cfg), TAG, "tinyusb_driver_install");
 
     tinyusb_config_cdcacm_t acm = {};
