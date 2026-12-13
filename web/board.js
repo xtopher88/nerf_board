@@ -30,7 +30,7 @@ async function bdConnect() {
   try {
     BD.board = await NerfBle.connect({
       onDisconnect: bdGone,
-      onEvent: ev => logSys(`board: ${JSON.stringify(ev)}`),
+      onEvent: ev => ev.ev === 'imu' ? onBoardImu(ev) : logSys(`board: ${JSON.stringify(ev)}`),
       onLog: m => bdLog(m, 'muted'),
     });
   } catch (e) {
@@ -48,10 +48,13 @@ async function bdConnect() {
   await bdRefresh();
   await bdReadConfig();
   BD.timer = setInterval(() => { if (!BD.busy && $('#boardPanel').open && !document.hidden) bdRefresh(); }, 5000);
+  // Motion from the board's own sensor, unless a phone or a recording is in use.
+  if (M.src === 'synth') { setSource('board'); toast(`Motion now comes from ${BD.board.name}'s sensor. Motion source: Simulated to go back`); }
 }
 function bdGone() {
   const name = BD.board ? BD.board.name : 'the board';
   BD.board = null; clearInterval(BD.timer);
+  if (M.src === 'board') setSource('synth');
   $('#boardBtn').textContent = 'Connect board'; $('#boardBtn').classList.remove('on');
   $('#sendBtn').hidden = true; $('#boardPanel').hidden = true;
   logSys(`${name} disconnected`); toast(`${name} disconnected`);

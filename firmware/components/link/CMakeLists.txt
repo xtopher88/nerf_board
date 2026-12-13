@@ -7,7 +7,7 @@ if(ESP_PLATFORM)
         SRCS ${LINK_PORTABLE} "link.cpp" "commands.cpp" "ble.cpp"
         INCLUDE_DIRS "include"
         REQUIRES engine
-        PRIV_REQUIRES board nerf_core storage power bt esp_timer esp_app_format)
+        PRIV_REQUIRES board nerf_core storage power imu bt esp_timer esp_app_format)
 else()
     list(TRANSFORM LINK_PORTABLE PREPEND "${CMAKE_CURRENT_LIST_DIR}/")
     add_library(nerf_link STATIC ${LINK_PORTABLE})

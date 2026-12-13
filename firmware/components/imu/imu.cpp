@@ -72,6 +72,8 @@ Sample g_sample = {};
 bool g_have_sample = false;
 float g_pitch = 0.0f, g_roll = 0.0f;
 float g_rate_hz = 0.0f;
+Sample g_hist[kHistory];  // ring: sample n is at g_hist[n % kHistory]
+uint32_t g_stored = 0;    // samples stored since boot
 
 // ---- Bosch SensorAPI interface ----
 
@@ -261,6 +263,8 @@ void store(const bmi2_sens_data& d, int64_t t_us) {
     taskENTER_CRITICAL(&g_mux);
     g_sample = s;
     g_have_sample = true;
+    g_hist[g_stored % kHistory] = s;
+    ++g_stored;
     g_pitch = s_pitch;
     g_roll = s_roll;
     g_rate_hz = s_rate;
@@ -577,6 +581,26 @@ bool latest(Sample& out) {
     if (have) out = g_sample;
     taskEXIT_CRITICAL(&g_mux);
     return have;
+}
+
+uint32_t stored() {
+    taskENTER_CRITICAL(&g_mux);
+    const uint32_t n = g_stored;
+    taskEXIT_CRITICAL(&g_mux);
+    return n;
+}
+
+size_t since(uint32_t& cursor, Sample* out, size_t max, uint32_t* lost) {
+    size_t n = 0;
+    taskENTER_CRITICAL(&g_mux);
+    const uint32_t end = g_stored;
+    if (end - cursor > kHistory) {  // unsigned: right across the counter's wrap too
+        if (lost) *lost += end - cursor - kHistory;
+        cursor = end - kHistory;
+    }
+    while (cursor != end && n < max) out[n++] = g_hist[cursor++ % kHistory];
+    taskEXIT_CRITICAL(&g_mux);
+    return n;
 }
 
 bool attitude(float& pitch_deg, float& roll_deg) {

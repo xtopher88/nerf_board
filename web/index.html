@@ -170,7 +170,7 @@ code{background:#0e1115;border-radius:4px;padding:0 4px}
       <summary>Motion</summary>
       <div class="row">
         <label class="f"><span>Source</span>
-          <select id="msrc"><option value="synth">Simulated</option><option value="phone">This phone's sensors</option><option value="csv">Recording (CSV)</option></select></label>
+          <select id="msrc"><option value="synth">Simulated</option><option value="phone">This phone's sensors</option><option value="board">The board's sensor</option><option value="csv">Recording (CSV)</option></select></label>
         <button id="csvBtn" title="Replay imu.stream output, or a recording made here">Load recording…</button>
         <input id="csvIn" type="file" hidden accept=".csv,.txt">
         <button id="recBtn" title="Save the motion stream as CSV, in imu.stream's column order">● Record</button>
@@ -483,7 +483,7 @@ const GESTURES = {
   shake: { dur: () => 0.6, f: (e, s, o) => { o.lin[1] += 2.4 * s * Math.sin(2 * Math.PI * 6 * e) * Math.sin(Math.PI * e / 0.6); } },
 };
 const M = { src: 'synth', p: 0, r: 0, tp: 0, tr: 0, spinR: 0, gests: [], hist: [], markers: [], lastFire: {}, R: rotYPR(0, 0, 0),
-  phone: null, phoneSeen: 0, csv: null, rec: null, simT: 0, view: [0, 0, 0, 0, 0, 0, 0, 0] };
+  phone: null, phoneSeen: 0, csv: null, rec: null, simT: 0, board: { q: [], off: null, lastBt: null }, view: [0, 0, 0, 0, 0, 0, 0, 0] };
 function gesture(k) { const s = SET.strength; M.gests.push({ k, s, t0: M.simT || now(), dur: GESTURES[k].dur(s) }); }
 function synthSample(t) {
   const dt = 0.005, p0 = M.p, r0 = M.r;
@@ -518,9 +518,48 @@ function processSample(s, dt) {
 }
 function stepMotion() {
   const t = now(); if (!M.simT) M.simT = t; if (t - M.simT > 500) M.simT = t - 500;
+  if (M.src === 'board') { boardStep(t); M.simT = t; return; }
   while (M.simT + 5 <= t) { M.simT += 5; const s = sampleAt(M.simT); if (s) processSample(s, 0.005); }
 }
 function axisOf(s) { s = String(s || 'x').trim().toLowerCase(); let sign = 0; if (s[0] === '-') { sign = -1; s = s.slice(1); } else if (s[0] === '+') { sign = 1; s = s.slice(1); } return { i: AXI[s] ?? 0, sign }; }
+// The connected board is the sensor: imu.stream sends its samples over Bluetooth, 8 at a time every 40 ms, stamped
+// with the board's clock. They are played back BOARD_LAG behind the newest, each with its own spacing, so the engine
+// sees them as evenly as the board's own engine will. Arrival is only ever late, so the offset follows the earliest.
+const BOARD_LAG = 100;   // ms
+function onBoardImu(ev) {
+  const B = M.board, t = ev.t || [], a = ev.a || [], g = ev.g || [];
+  if (M.src !== 'board' || !t.length) return;
+  for (let i = 0; i < t.length; i++) {
+    const j = 3 * i;
+    B.q.push({ bt: t[i] / 1000, a: [a[j] / 1000, a[j + 1] / 1000, a[j + 2] / 1000], g: [g[j] / 10, g[j + 1] / 10, g[j + 2] / 10] });
+  }
+  if (B.q.length > 2000) B.q.splice(0, B.q.length - 2000);
+  const target = now() - t[t.length - 1] / 1000 + BOARD_LAG;   // page time = board time + off
+  if (B.off == null || Math.abs(target - B.off) > 500) B.off = target;
+  else B.off = target < B.off ? target : B.off + (target - B.off) * 0.01;
+  B.lost = ev.lost || 0;
+}
+function boardStep(t) {
+  const B = M.board; if (B.off == null) return;
+  const bt = t - B.off;
+  while (B.q.length && B.q[0].bt <= bt) {
+    const s = B.q.shift();
+    const dt = B.lastBt != null && s.bt > B.lastBt ? Math.min(0.05, (s.bt - B.lastBt) / 1000) : 0.005;
+    B.lastBt = s.bt;
+    processSample({ t: s.bt + B.off, a: s.a, g: s.g }, dt);
+  }
+}
+// Starts or stops the board's stream. Needs firmware with imu.stream.
+function boardStream(on) {
+  const b = typeof BD !== 'undefined' && BD.board; if (!b) return;
+  if (on) M.board = { q: [], off: null, lastBt: null, lost: 0 };
+  b.client.request('imu.stream', { hz: on ? 200 : 0 }).catch(e => {
+    if (!on) return;
+    toast(`The board's sensor: ${/unknown op/.test(e.message) ? 'its firmware is too old for this page' : e.message}`);
+    if (M.src === 'board') setSource('synth');
+  });
+}
+
 // The phone is the sensor: its own axes (x right, y to its top, z out of the screen). Its mounting in the prop comes
 // from the calibration, or by default: flat, screen up, its top down the barrel.
 function onDeviceMotion(e) {
@@ -552,6 +591,9 @@ function configJson() {
 }
 function boardChanged() { saveLocal(); Eng.load(); refreshProblems(); }
 function setSource(v) {
+  const was = M.src;
+  if (was === 'board' && v !== 'board') boardStream(false);
+  if (v === 'board' && was !== 'board') boardStream(true);
   M.src = v; $('#msrc').value = v; $('#invWrap').style.display = v === 'phone' ? '' : 'none';
   Eng.load(); refreshProblems(); if (ED.tab === 'board') renderEditor();
 }
@@ -873,7 +915,8 @@ function renderBoard(root) {
     : Array.isArray(imu.mount) ? 'Calibrated.' : `Set by axes: the sensor's ${imu.mount.forward} points down the barrel and its ${imu.mount.up} points up.`;
   root.append(h('p', { class: 'hint' }, 'The board can sit at any angle in the prop. Calibrating measures it: hold the prop level and still, then tip its nose up and hold it still. ',
     'Gravity alone cannot tell a nose-up tilt from a roll, so check the result: tip the nose up and the pitch should rise.',
-    phone ? ' The phone is the sensor here: put it where the board will go, at any angle.' : M.src === 'synth' ? ' In the simulator, use Level, then Aim up, under Motion.' : ''));
+    phone ? ' The phone is the sensor here: put it where the board will go, at any angle.'
+      : M.src === 'board' ? ' The connected board is the sensor here: hold the prop with the board fitted, or the board alone as it will sit.' : M.src === 'synth' ? ' In the simulator, use Level, then Aim up, under Motion.' : ''));
   root.append(h('div', { class: 'row' }, h('b', {}, status)));
   root.append(h('div', { id: 'calLive', class: 'row' }));
   root.append(h('div', { class: 'row' },
@@ -1200,6 +1243,7 @@ function wire() {
   $('#msrc').onchange = async e => {
     const v = e.target.value;
     if (v === 'csv' && !M.csv) { e.target.value = M.src; $('#csvIn').click(); return; }
+    if (v === 'board' && !BD.board) { e.target.value = M.src; toast('Connect the board first (Connect board, at the top)'); return; }
     if (v === 'phone') {
       try { if (window.DeviceMotionEvent?.requestPermission) await DeviceMotionEvent.requestPermission(); } catch (err) { /* refused */ }
       window.addEventListener('devicemotion', onDeviceMotion); M.phoneSeen = 0; M.phoneWait = now();

@@ -2,6 +2,7 @@
 // replies go back the same way. It runs at low priority on core 0, so a flood of requests cannot starve sound or LEDs
 // (firmware-plan.md section 10, "Pacing").
 #include <atomic>
+#include <cmath>
 #include <cstring>
 
 #include "esp_log.h"
@@ -10,6 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
+#include "imu/imu.h"
 #include "link/link.h"
 #include "link_internal.h"
 #include "nerf_core/hwtest.h"
@@ -41,15 +43,86 @@ void send(const std::string& bytes) {
         ++g_tx_failed;
 }
 
+// ---- the motion stream ----
+// imu.stream {hz} sends "imu" events of the sensor's samples until imu.stream {hz: 0} or the client goes:
+//   {"ev": "imu", "t": [us, ...], "a": [x, y, z, ...] in mg, "g": [x, y, z, ...] in 0.1 deg/s, "lost": n}
+// in the sensor's own axes. One event every 40 ms (8 samples at 200 Hz). "lost" counts samples skipped since the
+// stream started, when a long request held the task for more than the IMU's history (320 ms).
+constexpr uint32_t kStreamMaxHz = 200;
+constexpr int64_t kStreamEveryUs = 40000;
+constexpr size_t kStreamBatch = imu::kHistory;
+
+struct Stream {
+    uint32_t hz = 0;
+    uint32_t cursor = 0;
+    int64_t due_us = 0;  // the next sample to keep is the first at or after this
+    int64_t last_sent_us = 0;
+    uint32_t lost = 0;
+    uint32_t samples = 0;
+};
+Stream g_stream;  // link task only
+
+void stream_tick() {
+    Stream& st = g_stream;
+    if (!st.hz || !ble::subscribed()) return;
+    const int64_t now = esp_timer_get_time();
+    if (now - st.last_sent_us < kStreamEveryUs) return;
+    st.last_sent_us = now;
+    static imu::Sample got[kStreamBatch];
+    const size_t n = imu::since(st.cursor, got, kStreamBatch, &st.lost);
+    // Below the sensor's 200 Hz, keep the first sample at or after each due time, on a fixed schedule. The sample
+    // times jitter by about a millisecond: half the sensor's 5 ms period is allowed early.
+    const int64_t period = 1000000 / st.hz;
+    size_t k = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const int64_t t = got[i].t_us;
+        if (t < st.due_us - 2500) continue;
+        st.due_us = (t - st.due_us > period) ? t + period : st.due_us + period;  // behind (a gap): start again
+        got[k++] = got[i];
+    }
+    if (!k) return;
+    st.samples += k;
+    g_server->event("imu", [&](Reply& r) {
+        Writer& t = r.key("t").array(k);
+        for (size_t i = 0; i < k; ++i) t.integer(got[i].t_us);
+        Writer& a = r.key("a").array(3 * k);
+        for (size_t i = 0; i < k; ++i)
+            a.integer(lroundf(got[i].ax * 1000.0f)).integer(lroundf(got[i].ay * 1000.0f)).integer(lroundf(got[i].az * 1000.0f));
+        Writer& g = r.key("g").array(3 * k);
+        for (size_t i = 0; i < k; ++i)
+            g.integer(lroundf(got[i].gx * 10.0f)).integer(lroundf(got[i].gy * 10.0f)).integer(lroundf(got[i].gz * 10.0f));
+        r.key("lost").integer(st.lost);
+    });
+}
+
+// imu.stream {hz}: 1 to 200 starts or changes the stream, 0 stops it. Replies with the rate used.
+void cmd_imu_stream(const engine::Value& req, Reply& r) {
+    const double want = req["hz"].as_number(kStreamMaxHz);
+    if (!(want >= 0 && want <= kStreamMaxHz)) return r.fail("hz must be 0 to 200");
+    const uint32_t hz = static_cast<uint32_t>(lround(want));
+    if (hz && !imu::ready()) return r.fail("the motion sensor is not running");
+    if (hz && !g_stream.hz) {
+        g_stream = Stream{};
+        g_stream.cursor = imu::stored();
+    }
+    g_stream.hz = hz;
+    r.key("hz").integer(hz);
+    r.key("every_ms").integer(kStreamEveryUs / 1000);
+}
+
 void link_task(void*) {
     static uint8_t buf[512];
     for (;;) {
-        const size_t n = xStreamBufferReceive(g_rx, buf, sizeof buf, pdMS_TO_TICKS(250));
+        // While streaming, wake often enough to send an event every kStreamEveryUs.
+        const TickType_t wait = pdMS_TO_TICKS(g_stream.hz ? 10 : 250);
+        const size_t n = xStreamBufferReceive(g_rx, buf, sizeof buf, wait ? wait : 1);
         if (g_reset.exchange(false)) {
             g_server->reset();
+            g_stream.hz = 0;
             files_tick(true);
         }
         if (n) g_server->feed(buf, n);
+        stream_tick();
         files_tick(false);
         if (g_reboot.load()) {
             vTaskDelay(pdMS_TO_TICKS(500));  // let the reply's notifications leave
@@ -122,6 +195,7 @@ esp_err_t init() {
     if (!g_rx) return g_init_err = ESP_ERR_NO_MEM;
     g_server = new Server(send);
     add_commands(*g_server);
+    g_server->add("imu.stream", cmd_imu_stream);
     if (xTaskCreatePinnedToCore(link_task, "link", kTaskStack, nullptr, kTaskPriority, nullptr, 0) != pdPASS)
         return g_init_err = ESP_ERR_NO_MEM;
     g_init_err = ble::start();

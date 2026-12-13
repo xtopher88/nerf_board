@@ -8,6 +8,7 @@
     py -3 tools/nerf_link.py get <path> [local]           copy a file from the board
     py -3 tools/nerf_link.py put <local> <path>           copy a file to the board (atomic: .part, then commit)
     py -3 tools/nerf_link.py rm <path>
+    py -3 tools/nerf_link.py imu [seconds] [hz] [file]    stream the motion sensor as CSV (imu.stream), default 5 s at 200 Hz
     py -3 tools/nerf_link.py test [--report FILE]         run the link test suite against a board and write a report
     py -3 tools/nerf_link.py --vectors                    rewrite firmware/test/host/link_vectors.json
     py -3 tools/nerf_link.py --selftest                   check this file's codec against the shared vectors
@@ -346,6 +347,7 @@ class Link:
         self.seq = 0
         self.pending: dict[int, asyncio.Future] = {}
         self.events: list[dict] = []
+        self.on_event = None  # called with each event instead of keeping it in events
         self.bytes_in = 0
         self.notifications = 0
 
@@ -361,7 +363,10 @@ class Link:
             if ftype == REPLY and seq in self.pending and not self.pending[seq].done():
                 self.pending[seq].set_result(msg)
             elif ftype == EVENT:
-                self.events.append(msg)
+                if self.on_event:
+                    self.on_event(msg)
+                else:
+                    self.events.append(msg)
 
     async def send_raw(self, data: bytes, response=False):
         # Without response: a write with response waits a few connection intervals for each piece. Nothing is lost
@@ -408,6 +413,30 @@ class Link:
             out += r.get("data", b"")
             if r.get("eof") or not r.get("data"):
                 return bytes(out)
+
+
+async def imu_stream(L: Link, seconds: float, hz: int = 200) -> tuple[list[tuple], int]:
+    """Samples from imu.stream for a while: [(t_ms, ax, ay, az in g, gx, gy, gz in deg/s)] in sensor axes, and lost."""
+    rows: list[tuple] = []
+    lost = [0]
+
+    def on_event(ev):
+        if ev.get("ev") != "imu":
+            return
+        t, a, g = ev["t"], ev["a"], ev["g"]
+        for i, tu in enumerate(t):
+            rows.append((tu / 1000, *(v / 1000 for v in a[3 * i:3 * i + 3]), *(v / 10 for v in g[3 * i:3 * i + 3])))
+        lost[0] = ev.get("lost", 0)
+
+    L.on_event = on_event
+    try:
+        await L.request("imu.stream", hz=hz)
+        await asyncio.sleep(seconds)
+    finally:
+        await L.request("imu.stream", hz=0, check=False)
+        await asyncio.sleep(0.1)  # an event already on its way
+        L.on_event = None
+    return rows, lost[0]
 
 
 async def find_board(name: str | None, timeout: float = 8.0):
@@ -514,6 +543,24 @@ async def run_tests(name: str | None, report: Path) -> int:
             after = (await L.request("status"))["status"]["link"]["bad_frames"]
             rec("damaged frames dropped, link recovers", r.get("ok") and after >= before + 2, f"bad_frames {before} -> {after}")
 
+            # The motion stream: every sample at 200 Hz, then quiet after hz 0.
+            rows, lost = await imu_stream(L, 2.0, 200)
+            gaps = [b[0] - a[0] for a, b in zip(rows, rows[1:])]
+            mag = sum(math.sqrt(r[1] ** 2 + r[2] ** 2 + r[3] ** 2) for r in rows) / max(1, len(rows))
+            rate = (len(rows) - 1) * 1000 / (rows[-1][0] - rows[0][0]) if len(rows) > 1 else 0
+            rec("imu.stream 2 s at 200 Hz", len(rows) > 300 and not lost and max(gaps, default=99) < 15 and 0.9 < mag < 1.1,
+                f"{len(rows)} samples, {rate:.0f} Hz, largest gap {max(gaps, default=0):.1f} ms, lost {lost}, mean |a| {mag:.3f} g")
+            rows, _ = await imu_stream(L, 1.0, 50)
+            rate = (len(rows) - 1) * 1000 / (rows[-1][0] - rows[0][0]) if len(rows) > 1 else 0
+            rec("imu.stream at 50 Hz", 40 <= len(rows) <= 60 and 45 < rate < 55, f"{len(rows)} samples, {rate:.0f} Hz")
+            got = []
+            L.on_event = got.append
+            await asyncio.sleep(0.3)
+            L.on_event = None
+            rec("imu.stream stops at hz 0", not got, f"{len(got)} events after stopping")
+            r = await L.request("imu.stream", hz=500, check=False)
+            rec("imu.stream refuses hz 500", r.get("ok") is False, str(r.get("error")))
+
             # Files: a folder, a write in chunks, read back, commit checks, delete.
             folder = "linktest"
             r = await L.request("file.list", path="/")
@@ -612,12 +659,24 @@ async def amain(a) -> int:
             print(f"\n{len(data)} bytes in {time.monotonic() - t0:.1f} s")
         elif a.cmd == "rm":
             await L.request("file.delete", path=a.args[0])
+        elif a.cmd == "imu":
+            secs = float(a.args[0]) if a.args else 5.0
+            hz = int(a.args[1]) if len(a.args) > 1 else 200
+            rows, lost = await imu_stream(L, secs, hz)
+            lines = ["t_ms,ax_g,ay_g,az_g,gx_dps,gy_dps,gz_dps"]
+            lines += [f"{r[0]:.1f},{r[1]:.3f},{r[2]:.3f},{r[3]:.3f},{r[4]:.1f},{r[5]:.1f},{r[6]:.1f}" for r in rows]
+            if len(a.args) > 2:
+                Path(a.args[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+            else:
+                print("\n".join(lines))
+            rate = (len(rows) - 1) * 1000 / (rows[-1][0] - rows[0][0]) if len(rows) > 1 else 0
+            print(f"{len(rows)} samples, {rate:.0f} Hz, lost {lost}", file=sys.stderr)
     return 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", nargs="?", choices=["scan", "hello", "status", "exec", "ls", "get", "put", "rm", "test"])
+    ap.add_argument("cmd", nargs="?", choices=["scan", "hello", "status", "exec", "ls", "get", "put", "rm", "imu", "test"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--name", help="the board's Bluetooth name, e.g. NERF-1A2B (default: the first one found)")
     ap.add_argument("--report", default=str(ROOT / "build" / "link_test_report.md"))

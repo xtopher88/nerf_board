@@ -33,6 +33,14 @@ frame:  COBS( [type:1][seq:1][MessagePack body][crc16:2, big-endian] ) 0x00
 | `file.commit` | `path`, `size`, `crc32` | `size`. Checks `<path>.part`, then renames it to `<path>` |
 | `file.delete` | `path` | Removes a file or an empty folder |
 | `reboot` | | Restarts after the reply |
+| `imu.stream` | `hz`: 1 to 200 starts, 0 stops | `hz`, `every_ms`. Then `imu` events until `hz` 0 or the client goes (below) |
+
+**The motion stream.** Every 40 ms the board sends an event with the samples since the last one, in the sensor's own
+axes: `{"ev": "imu", "t": [us, ...], "a": [x, y, z, ...] in mg, "g": [x, y, z, ...] in 0.1 deg/s, "lost": n}`. At
+200 Hz that is 8 samples, about 4 KB/s. The IMU keeps its last 64 samples (320 ms), so a slow request, such as a
+file write, delays the stream without losing samples; past that, `lost` counts the samples skipped. The web page
+plays them into its engine as the motion source "The board's sensor", for the live angle, the calibration and the
+motion detectors.
 
 A failed request replies `{"ok": false, "error": "..."}`. Paths are relative to the top of the drive. A leading `/`
 is allowed. `..`, `.`, `\` and `:` are not.
@@ -68,6 +76,7 @@ py -3 -m pip install bleak            # once
 py -3 tools/nerf_link.py scan
 py -3 tools/nerf_link.py hello
 py -3 tools/nerf_link.py exec "led.fill 0 0 40"
+py -3 tools/nerf_link.py imu 5 200    # the motion stream as CSV (5 s at 200 Hz), as the console's imu.stream
 py -3 tools/nerf_link.py test         # the whole suite; report in build/link_test_report.md
 py -3 tools/host_test.py link         # codec and request handling on the PC, no board
 py -3 tools/nerf_link.py --selftest   # the Python codec against the shared vectors
@@ -83,6 +92,8 @@ and counters: requests, errors, bad frames, bytes, dropped bytes and notificatio
 
 - `web/link.js`: the codec and a request client, with no transport. Node loads it for the tests.
 - `web/ble.js`: Web Bluetooth. It writes 20-byte pieces until `hello` gives the MTU, then MTU - 3 (512 here).
+- Connecting switches the page's motion source to **The board's sensor** (`imu.stream`), unless a phone or a
+  recording is in use. The Board tab's live angle and **Calibrate** then follow the real board.
 - `web/board.js`: the **Board** panel. It shows status every 5 s and has a file browser and a console for test commands.
   - **Send to board** writes `profiles/<name>/profile.json` and the profile's sounds.
   - It can also set `"profile"` in `config.json`. The file's comments and layout are kept. If the change cannot be

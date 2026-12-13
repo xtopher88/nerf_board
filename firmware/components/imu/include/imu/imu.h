@@ -12,6 +12,7 @@
 // All functions are thread-safe.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "driver/i2c_master.h"
@@ -35,6 +36,13 @@ bool ready();
 
 // The newest sample. False if none yet.
 bool latest(Sample& out);
+
+// Every sample, for a stream: copies the samples stored after `cursor` into out (oldest first, at most max) and moves
+// cursor past them. Start with cursor = stored() to get only new samples. The last kHistory samples (320 ms at
+// 200 Hz) are kept: if the reader falls further behind, the oldest are skipped and counted in *lost.
+constexpr size_t kHistory = 64;
+uint32_t stored();
+size_t since(uint32_t& cursor, Sample* out, size_t max, uint32_t* lost = nullptr);
 
 // Pitch and roll in degrees from a complementary filter (gyro integrated, pulled toward the accelerometer's
 // gravity direction). In board axes until the mapping exists. False if no sample yet.
