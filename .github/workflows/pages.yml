@@ -1,0 +1,52 @@
+# Publishes the web page (web/) to GitHub Pages: https://xtopher88.github.io/nerf_board/
+# Web Bluetooth needs the page served over https, which Pages gives (docs/firmware-plan.md, "Browsers").
+# One-time setup in the repository: Settings > Pages > Build and deployment > Source: GitHub Actions.
+name: Web page
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "firmware/test/host/link_vectors.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the page's link code and engine
+        run: |
+          node web/test/link_test.js
+          node web/engine/smoke_test.js
+
+      # The page and its scripts only: not the tests or the engine's C++ source.
+      - name: Collect the site
+        run: |
+          mkdir site
+          cp -r web/. site/
+          rm -rf site/test site/engine
+          touch site/.nojekyll
+          ls -la site
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

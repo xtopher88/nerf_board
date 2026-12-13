@@ -101,7 +101,9 @@ and counters: requests, errors, bad frames, bytes, dropped bytes and notificatio
   - **Open the board's profile** reads the active profile and its sounds into the page, and the LEDs and mounting
     from `config.json`.
 
-Web Bluetooth needs https or localhost, and Chrome or Edge:
+Web Bluetooth needs https or localhost, and Chrome or Edge (Chrome on Android too). **The page is published at
+https://xtopher88.github.io/nerf_board/** by `.github/workflows/pages.yml` whenever `web/` changes on `main`, after
+`web/test/link_test.js` and the engine smoke test pass. To try local changes:
 
 ```powershell
 py -3 -m http.server 8000 -d web      # then open http://localhost:8000 in Chrome or Edge
