@@ -25,6 +25,19 @@
         }
       }
     },
+    "sound": {
+      "type": "object",
+      "properties": {
+        "volume": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "Sound volume, 0 (silent) to 1. Multiplied by the firmware's own ceiling (0.5 of full scale until the amplifier current is measured), so 1 is the loudest the firmware allows. Applied when the board starts, when the PC is done with the drive, and when the web page saves."
+        }
+      },
+      "additionalProperties": false
+    },
     "imu": {
       "type": "object",
       "properties": {

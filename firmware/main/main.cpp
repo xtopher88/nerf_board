@@ -25,6 +25,7 @@
 #include "nvs_flash.h"
 #include "power/power.h"
 #include "sdkconfig.h"
+#include "settings.h"
 #include "status_led/status_led.h"
 #include "storage/storage.h"
 #include "usbdev/usbdev.h"
@@ -91,6 +92,16 @@ void start(const char* name, esp_err_t (*init)()) { hwtest::note_init(name, init
 
 bool leds_lit() { return leds::status().powered; }
 
+// For audio::set_file_access: hold the drive while a sound file loads, borrowing it from the PC if it has it (a sound
+// the user asked for, from the web page or the console).
+void* drive_begin() {
+    auto* a = new storage::Access(storage::Access::kBorrow, 2000);
+    if (a->ok()) return a;
+    delete a;
+    return nullptr;
+}
+void drive_end(void* token) { delete static_cast<storage::Access*>(token); }
+
 // Connect the modules to each other here, so no driver depends on another driver: the power manager turns sound and
 // LEDs off in order before it drops PWR_HOLD, the LED current ceiling follows USB power (D7), and the low-battery
 // monitor knows when the board is under load.
@@ -101,6 +112,8 @@ void wire() {
     power::add_load_probe(leds_lit);
     power::add_usb_listener(leds::set_usb_present);
     leds::set_usb_present(power::usb_present());
+    nerf_link::set_file_listener(settings::on_file_changed);
+    audio::set_file_access({drive_begin, drive_end});  // the web page saved config.json over Bluetooth
 }
 
 }  // namespace
@@ -112,6 +125,7 @@ extern "C" void app_main() {
     start("status_led", status_led::init);
     start("nvs", init_nvs);
     start("storage", storage::init);
+    start("config", settings::init);  // config.json -> sound volume; before USB can hand the drive to the PC
     start("usbdev", usbdev::init);
     start("link", nerf_link::init);  // Bluetooth: the web page's config link
     start("inputs", inputs::init);

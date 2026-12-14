@@ -1,6 +1,6 @@
 // The connected board, for index.html: connect over Bluetooth (ble.js), show its status, send the profile, browse its
 // drive and run test commands. Uses the page's helpers ($, h, toast, download, logSys) and its profile and sounds (P,
-// Snd, soundRefs, setProfile, setBoardConfig, importFiles, stripComments). The simulator works the same with or
+// Snd, soundRefs, setProfile, setBoardConfig, importFiles, stripComments) and format.js (withActiveProfile, withSoundVolume). The simulator works the same with or
 // without a board.
 'use strict';
 const BD = { board: null, status: null, config: null, cwd: '', busy: false, timer: 0, hist: [], histAt: 0 };
@@ -81,6 +81,7 @@ async function bdReadConfig() {
     BD.config = JSON.parse(stripComments(text));
   } catch (e) { BD.config = null; bdLog(`config.json: ${e.message}`, 'muted'); }
   BD.configRead = true;
+  bdShowVolume(bdSavedVolume());
   bdRefresh();
   bdList();
 }
@@ -157,6 +158,7 @@ async function bdList() {
     h('td', {}, e.dir ? h('a', { href: '#', onclick: ev => { ev.preventDefault(); BD.cwd = join(e.name); bdList(); } }, `${e.name}/`) : e.name),
     h('td', {}, e.dir ? '' : kb(e.size)),
     h('td', { style: 'text-align:right' },
+      !e.dir && /\.wav$/i.test(e.name) ? h('button', { class: 'minibtn bdAct', title: 'Play it on the board', onclick: () => bdPlay(join(e.name)) }, '▶') : null,
       e.dir ? null : h('button', { class: 'minibtn bdAct', title: 'Open it in this page: a profile, config.json or a sound', onclick: () => bdOpenFile(join(e.name)) }, 'Open'),
       e.dir ? null : h('button', { class: 'minibtn bdAct', onclick: () => bdDownload(join(e.name), e.size) }, 'Download'),
       h('button', { class: 'minibtn bdAct', onclick: () => bdDelete(join(e.name), e.dir) }, 'Delete'))));
@@ -193,6 +195,42 @@ async function bdUpload(fileList) {
   bdList();
 }
 
+// ---------- sound on the board ----------
+// The board borrows its drive from the PC to load a file, so this works while the PC has the drive.
+async function bdPlay(path) {
+  await bdBusy('Play', async () => {
+    const r = await BD.board.client.exec(`snd.play /data/${path}`);
+    bdLog((r.text || r.result).replace(/\s+$/, ''), r.result === 'FAIL' ? 'err' : 'muted');
+    if (r.result === 'FAIL') throw new Error((r.text || 'failed').split('\n')[0]);
+  });
+}
+const bdSavedVolume = () => Math.min(1, Math.max(0, +(BD.config?.sound?.volume ?? 1)));
+function bdShowVolume(v) { $('#bdVol').value = Math.round(v * 100); $('#bdVolPct').textContent = `${Math.round(v * 100)}%`; }
+// The board's volume while the slider moves: the latest value, one request at a time.
+const BV = { want: null, sending: false };
+async function bdLiveVolume(v) {
+  BV.want = v;
+  if (BV.sending || !BD.board) return;
+  BV.sending = true;
+  try {
+    while (BV.want != null && BD.board) {
+      const x = BV.want; BV.want = null;
+      await BD.board.client.exec(`snd.vol ${x.toFixed(2)}`).catch(e => bdLog(`snd.vol: ${e.message}`, 'err'));
+    }
+  } finally { BV.sending = false; }
+}
+async function bdSaveVolume() {
+  if (!BD.board) return;
+  const v = +$('#bdVol').value / 100;
+  await bdBusy('Save volume', async () => {
+    let text = null;
+    try { text = await BD.board.client.getText('config.json'); } catch (e) { /* no config.json yet: a new one */ }
+    await BD.board.client.put('config.json', withSoundVolume(text, v));
+    bdLog(`config.json: sound.volume ${v}`);
+  });
+  await bdReadConfig();
+}
+
 // ---------- console ----------
 async function bdExec(line) {
   line = line.trim(); if (!line || !BD.board) return;
@@ -216,6 +254,9 @@ function wireBoard() {
   $('#bdReboot').onclick = async () => { if (confirm('Restart the board? It disconnects.')) { try { await BD.board.client.reboot(); } catch (e) { toast(e.message); } } };
   $('#bdDisc').onclick = () => BD.board && BD.board.disconnect();
   $('#bdUpBtn').onclick = () => $('#bdUpIn').click();
+  $('#bdVol').oninput = e => { const v = +e.target.value / 100; $('#bdVolPct').textContent = `${e.target.value}%`; bdLiveVolume(v); };
+  $('#bdVolSave').onclick = bdSaveVolume;
+  $('#bdStop').onclick = () => BD.board && BD.board.client.exec('snd.stop').catch(e => toast(e.message));
   $('#bdUpIn').onchange = e => { const fl = [...e.target.files]; e.target.value = ''; bdUpload(fl); };
   const inp = $('#bdCmd');
   inp.addEventListener('keydown', e => {

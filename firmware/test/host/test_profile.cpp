@@ -198,6 +198,38 @@ TEST(board_config_reading) {
         for (int k = 0; k < 3; ++k) CHECK_NEAR(b2.mount.m[r][k], b.mount.m[r][k], 1e-4);
 }
 
+TEST(board_config_sound) {
+    BoardConfig b;
+    std::vector<Issue> is;
+    Value v;
+    CHECK(parse_json(R"({ "profile": "rifle" })", v));
+    load_board_config(v, b, is);
+    CHECK_NEAR(b.volume, 1, 1e-6);  // no sound section: full volume (times the firmware's ceiling)
+    CHECK(is.empty());
+
+    CHECK(parse_json(R"({ "sound": { "volume": 0.35 } })", v));
+    load_board_config(v, b, is);
+    CHECK_NEAR(b.volume, 0.35, 1e-6);
+    CHECK(is.empty());
+
+    CHECK(parse_json(R"({ "sound": { "volume": 1.5, "bass": 2 } })", v));
+    load_board_config(v, b, is);
+    CHECK_NEAR(b.volume, 1, 1e-6);  // clamped, with a warning
+    CHECK(has_issue(is, "sound", "volume 1.5 is outside"));
+    CHECK(has_issue(is, "sound", "\"bass\" is not a setting"));
+
+    is.clear();
+    CHECK(parse_json(R"({ "sound": { "volume": "loud" } })", v));
+    load_board_config(v, b, is);
+    CHECK_NEAR(b.volume, 1, 1e-6);
+    CHECK(has_issue(is, "sound", "should be a number"));
+
+    is.clear();
+    CHECK(parse_json(R"({ "sound": 0.5 })", v));
+    load_board_config(v, b, is);
+    CHECK(has_issue(is, "sound", "should be an object"));
+}
+
 TEST(board_check_warns_about_missing_groups) {
     Profile p = load_example_profile("rifle");
     BoardConfig b;  // no groups

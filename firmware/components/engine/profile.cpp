@@ -393,6 +393,15 @@ void load_board_config(const Value& v, BoardConfig& out, std::vector<Issue>& iss
             }
         }
     }
+    if (const Value* snd = v.find("sound")) {
+        const std::string w = "config.json sound";
+        if (!snd->is_object()) {
+            c.err(w, "should be an object, such as { \"volume\": 0.7 }");
+        } else {
+            c.number(*snd, "volume", out.volume, 0, 1, w);
+            c.unknown_keys(*snd, {"volume"}, w);
+        }
+    }
     if (const Value* imu = v.find("imu")) {
         const std::string w = "config.json imu";
         if (const Value* m = imu->find("mount")) {

@@ -52,6 +52,8 @@ struct BoardConfig {
     Mount mount;
     bool mount_set = false;          // false: identity, and the page says the board is not calibrated
     float gyro_bias_dps[3] = {0, 0, 0};
+    // sound
+    float volume = 1.0f;             // 0..1, times the firmware's ceiling (audio::kVolumeCeiling)
 };
 
 // Reads the parts of config.json the engine uses. Other keys belong to other modules and are ignored.

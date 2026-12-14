@@ -51,6 +51,10 @@ If they do not match, the old file is kept. A half-sent profile never replaces a
 **The drive.** While file requests come, the link holds the drive and the PC sees no medium. The link gives the
 drive back 3 s after the last file request, or when the client disconnects.
 
+**Changed files.** After a successful `file.commit` or `file.delete`, the link calls the listener set with
+`nerf_link::set_file_listener()`, with the path from the drive's top. `main.cpp` sets it so the board applies a
+saved `config.json` (the sound volume) at once. The reply waits for the listener.
+
 ## Bluetooth
 
 | | |

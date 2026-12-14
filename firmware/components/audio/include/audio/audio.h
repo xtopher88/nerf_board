@@ -43,6 +43,15 @@ esp_err_t sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, float volume = 1.
 // CONFIG_NERF_AUDIO_MAX_CLIP_KB after conversion; ESP_ERR_NO_MEM; ESP_ERR_INVALID_STATE as for tone().
 esp_err_t play_file(const char* path, float volume = 1.0f, const char** reason = nullptr);
 
+// Holds the drive while play_file() and snd.play load a file, so a sound plays while the PC has the drive. main.cpp
+// sets it (audio does not depend on storage). begin returns a token for end, or nullptr if the drive cannot be had:
+// the load then goes ahead and fails with the usual reason.
+struct FileAccess {
+    void* (*begin)();
+    void (*end)(void* token);
+};
+void set_file_access(FileAccess fa);
+
 // Fade out every voice (a few ms). The amplifier then turns off after the idle time.
 void stop();
 

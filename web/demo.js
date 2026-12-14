@@ -59,6 +59,8 @@
       files.set(`profiles/${dir}/profile.json`, enc.encode(JSON.stringify(p, null, 2) + '\n'));
       soundsOf(p).forEach((s, i) => { if (i % 4 !== 3) files.set(`profiles/${dir}/${s}`, wav(150 + 40 * i)); });   // a few missing, to show it
     }
+    files.set('sounds/beep.wav', wav(440));        // shared sounds; one name with a space
+    files.set('sounds/power up.wav', wav(330));
     return files;
   }
 

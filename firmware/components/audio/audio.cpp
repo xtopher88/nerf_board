@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include "board/board.h"
 #include "driver/gpio.h"
@@ -479,8 +480,25 @@ struct LoadResult {
     uint32_t load_ms = 0;
 };
 
+FileAccess g_file_access = {nullptr, nullptr};
+
+// The drive, held for one load (see set_file_access).
+class DriveHold {
+public:
+    DriveHold() : token_(g_file_access.begin ? g_file_access.begin() : nullptr) {}
+    ~DriveHold() {
+        if (token_ && g_file_access.end) g_file_access.end(token_);
+    }
+    DriveHold(const DriveHold&) = delete;
+    DriveHold& operator=(const DriveHold&) = delete;
+
+private:
+    void* token_;
+};
+
 esp_err_t load_wav(const char* path, LoadResult& r, const char** reason) {
     const int64_t t0 = esp_timer_get_time();
+    DriveHold drive;
     FILE* f = fopen(path, "rb");
     if (!f) {
         *reason = "cannot open the file (is the drive mounted, and the path under /data?)";
@@ -626,7 +644,13 @@ hwtest::Result cmd_sweep(hwtest::Context& c) {
 }
 
 hwtest::Result cmd_play(hwtest::Context& c) {
-    const char* path = c.arg(1);
+    // The arguments joined with single spaces: file names may have spaces in them.
+    std::string joined;
+    for (int i = 1; i <= c.nargs(); ++i) {
+        if (i > 1) joined += ' ';
+        joined += c.arg(i);
+    }
+    const char* path = joined.empty() ? nullptr : joined.c_str();
     if (!path) {
         c.printf("usage: snd.play <path>, e.g. snd.play /data/sounds/shot.wav\n");
         return hwtest::Result::Fail;
@@ -911,6 +935,8 @@ void stop() {
     m.op = Op::Stop;
     send(m);
 }
+
+void set_file_access(FileAccess fa) { g_file_access = fa; }
 
 void set_volume(float v) {
     if (!(v >= 0.0f)) v = 0.0f;

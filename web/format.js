@@ -101,3 +101,28 @@ function withActiveProfile(text, name) {
   if (after.profile !== name || strip(after) !== strip(before)) throw unsafe;
   return out;
 }
+// "sound": { "volume": <v> } in config.json, keeping its comments and layout. Checked by reading the result back.
+function withSoundVolume(text, vol) {
+  const want = String(Math.round(vol * 100) / 100);
+  if (text == null) return `{\n  "sound": { "volume": ${want} }\n}\n`;
+  const before = JSON.parse(stripComments(text)), unsafe = new Error('could not set "sound.volume" in config.json safely: edit it on the drive');
+  const snd = before.sound;
+  let out;
+  if (snd === undefined) {
+    const end = text.lastIndexOf('}'), body = text.slice(0, end).replace(/\s*$/, '');
+    out = `${body}${body.endsWith('{') ? '' : ','}\n  "sound": { "volume": ${want} }\n${text.slice(end)}`;
+  } else if (snd && typeof snd === 'object' && !Array.isArray(snd)) {
+    const hits = [...text.matchAll(/("volume"\s*:\s*)(-?[0-9.eE+-]+)/g)];
+    if (hits.length === 1) {
+      const m = hits[0]; out = text.slice(0, m.index) + m[1] + want + text.slice(m.index + m[0].length);
+    } else if (!hits.length && !('volume' in snd)) {
+      const opens = [...text.matchAll(/"sound"\s*:\s*\{/g)]; if (opens.length !== 1) throw unsafe;
+      const at = opens[0].index + opens[0][0].length, empty = !Object.keys(snd).length;
+      out = `${text.slice(0, at)} "volume": ${want}${empty ? ' ' : ','}${text.slice(at)}`;
+    } else throw unsafe;
+  } else throw unsafe;
+  const after = JSON.parse(stripComments(out));
+  const strip = o => JSON.stringify({ ...o, sound: { ...(o.sound || {}), volume: undefined } });
+  if (after.sound?.volume !== +want || strip(after) !== strip(before)) throw unsafe;
+  return out;
+}

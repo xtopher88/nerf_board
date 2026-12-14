@@ -10,6 +10,8 @@
     "ma_per_channel": 20,
     "groups": { "muzzle": "0-2", "bar": "3-9" }
   },
+  // Sound volume, 0 to 1, times the firmware's ceiling.
+  "sound": { "volume": 1 },
   // Written by the calibration (hold level, then tip the nose up). Without it the sensor's axes are taken as the
   // prop's. The short form names the sensor axes that point down the barrel and up, when the board is square in it:
   //   "mount": { "forward": "+x", "up": "-z" }

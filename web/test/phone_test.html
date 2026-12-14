@@ -57,13 +57,44 @@ f.onload = async () => {
     check(prof.ammo.capacity === 25 && prof.rules.length === rules, 'profile.json saved with the edit');
     check(/Saved/.test(doc.getElementById('savebar').textContent), 'the bar says saved');
 
+    // Sound: the slider changes the board's volume as it moves, Save keeps it in config.json with its comments,
+    // Undo sends the saved volume back; sounds in sounds/ play on the board, and Stop stops them
+    const lines = [], client = E('S.board.client'), exec0 = client.exec.bind(client);
+    client.exec = line => { lines.push(line); return exec0(line); };
+    const slider = () => doc.querySelector('input[type=range]');
+    check(slider() && slider().value === '100', 'the volume slider shows 100% with no sound setting');
+    slider().value = '40'; slider().dispatchEvent(new w.Event('input'));
+    await until(() => lines.includes('snd.vol 0.40'), 3000, 'live volume');
+    check(E('S.cfg.sound.volume') === 0.4 && E('dirty().c'), 'the slider edits the setup');
+    check(!/comments will not be kept/.test(doc.getElementById('savebar').textContent), 'a volume change keeps the comments');
+    btn('Save').click();
+    await until(() => !E('S.busy') && !E('dirty().any'), 10000, 'save volume');
+    cfg = await file('config.json');
+    check(cfg.includes('// The board\'s own settings') && JSON.parse(E(`stripComments(${JSON.stringify(cfg)})`)).sound.volume === 0.4, 'config.json has the volume and keeps its comments');
+    slider().value = '80'; slider().dispatchEvent(new w.Event('input'));
+    await until(() => lines.includes('snd.vol 0.80'), 3000, 'live volume 2');
+    btn('Undo').click();
+    await until(() => lines.lastIndexOf('snd.vol 0.40') > lines.indexOf('snd.vol 0.80'), 3000, 'undo restores the volume');
+    check(!E('dirty().any') && slider().value === '40', 'undo puts the slider back');
+    const playBtns = [...doc.querySelectorAll('button')].filter(b => b.title === 'Play it on the board');
+    check(playBtns.length === 2, 'the shared sounds are listed with play buttons');
+    playBtns[1].click();
+    await until(() => !E('S.busy'), 5000, 'play');
+    check(lines.includes('snd.play /data/sounds/power up.wav'), 'a shared sound plays on the board, even with a space in its name');
+    btn('■ Stop').click();
+    await until(() => lines.includes('snd.stop'), 3000, 'stop');
+    btn('Test tone').click();
+    await until(() => !E('S.busy'), 5000, 'test tone');
+    check(lines.includes('snd.tone 880 400 1') && !toasts.some(t => /Sound test|Play/.test(t)), 'test tone and play run without errors');
+    delete client.exec;
+
     // A setup edit: the whole file is written
     E('S.cfg.leds.count = 12; S.cfg.leds.groups.tip = "11"; changed(); recheck(); render()');
     check(/comments will not be kept/.test(doc.getElementById('savebar').textContent), 'warns that comments go');
     btn('Save').click();
     await until(() => !E('S.busy') && !E('dirty().any'), 10000, 'save 2');
     cfg = JSON.parse(await file('config.json'));
-    check(cfg.leds.count === 12 && cfg.leds.groups.tip === '11' && cfg.profile === 'charge_pistol' && cfg.$schema === undefined && cfg.imu.mount.forward === '+x', 'config.json rewritten with every setting');
+    check(cfg.leds.count === 12 && cfg.leds.groups.tip === '11' && cfg.profile === 'charge_pistol' && cfg.$schema === undefined && cfg.imu.mount.forward === '+x' && cfg.sound.volume === 0.4, 'config.json rewritten with every setting');
 
     // LED test commands
     const before = toasts.length;

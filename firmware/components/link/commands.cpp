@@ -17,6 +17,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -29,6 +30,7 @@
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "link/link.h"
 #include "link_internal.h"
 #include "nerf_core/flash_pause.h"
 #include "nerf_core/hwtest.h"
@@ -50,6 +52,7 @@ constexpr uint32_t kExecBusyWaitMs = 1000;
 // ---- the drive, held across a run of file requests ----
 
 std::unique_ptr<storage::Access> g_files;
+std::atomic<FileListener> g_file_listener{nullptr};
 int64_t g_files_last = 0;
 
 // The .part file being written, kept open across file.write requests: opening and closing it for each chunk rewrites
@@ -307,6 +310,15 @@ void cmd_file_write(const engine::Value& req, Reply& r) {
     r.key("board_ms").integer((esp_timer_get_time() - t0) / 1000);  // time on the board, for tuning
 }
 
+// Tell the listener a file changed. full is under storage::base_path().
+void notify_changed(const std::string& full) {
+    FileListener l = g_file_listener.load();
+    if (!l) return;
+    size_t base = std::strlen(storage::base_path());
+    while (base < full.size() && full[base] == '/') ++base;
+    l(full.c_str() + base);
+}
+
 void cmd_file_commit(const engine::Value& req, Reply& r) {
     std::string full;
     if (!full_path(req, full, r) || !hold_files(r)) return;
@@ -348,16 +360,26 @@ void cmd_file_commit(const engine::Value& req, Reply& r) {
     }
     ESP_LOGI(TAG, "wrote %s (%ld bytes)", full.c_str(), size);
     r.key("size").integer(size);
+    notify_changed(full);
 }
 
 void cmd_file_delete(const engine::Value& req, Reply& r) {
     std::string full;
     if (!full_path(req, full, r) || !hold_files(r)) return;
     if (g_part >= 0 && (g_part_path == full || g_part_path.compare(0, full.size() + 1, full + "/") == 0)) close_part();
-    flash_pause::Scope pause;
-    if (unlink(full.c_str()) == 0) return;
-    if (rmdir(full.c_str()) == 0) return;
-    fail_errno(r, "delete", full);
+    bool removed;
+    int e = 0;
+    {
+        flash_pause::Scope pause;
+        removed = unlink(full.c_str()) == 0 || rmdir(full.c_str()) == 0;
+        if (!removed) e = errno;
+    }
+    if (!removed) {
+        errno = e;
+        fail_errno(r, "delete", full);
+        return;
+    }
+    notify_changed(full);
 }
 
 void cmd_reboot(const engine::Value&, Reply&) { reboot_after_reply(); }
@@ -374,6 +396,8 @@ void files_tick(bool force) {
 }
 
 bool files_open() { return g_files != nullptr; }
+
+void set_file_listener(FileListener listener) { g_file_listener = listener; }
 
 void add_commands(Server& s) {
     s.add("hello", cmd_hello);

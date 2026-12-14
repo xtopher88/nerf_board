@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<!-- index.html's Board panel against the demo board: volume slider, save, stop, play. Serve web/ and open
+     http://localhost:8000/test/index_board_test.html, or headless:
+       msedge --headless=new --virtual-time-budget=60000 --dump-dom http://localhost:8000/test/index_board_test.html
+     The result is in #result: "PASS n checks" or the failures. -->
+<html><head><meta charset="utf-8"><title>index.html board test</title></head>
+<body style="font:14px system-ui;background:#111;color:#ddd">
+<pre id="result">running</pre>
+<iframe id="f" src="../index.html" style="width:1200px;height:800px;border:1px solid #444"></iframe>
+<script>
+'use strict';
+const out = [], log = m => { out.push(m); document.getElementById('result').textContent = out.join('\n'); };
+let checks = 0, fails = 0;
+const check = (ok, what) => { checks++; if (!ok) { fails++; log(`FAIL ${what}`); } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms, what) {
+  for (let t = 0; t < ms; t += 100) { try { if (fn()) return true; } catch (e) { /* not yet */ } await sleep(100); }
+  check(false, `timed out: ${what}`); return false;
+}
+const f = document.getElementById('f');
+f.onload = async () => {
+  const w = f.contentWindow, E = s => w.eval(s), doc = w.document, $ = s => doc.querySelector(s);
+  w.confirm = () => true;
+  try {
+    // The demo board, loaded into the page, stands in for Bluetooth.
+    await new Promise((res, rej) => { const sc = doc.createElement('script'); sc.src = 'demo.js'; sc.onload = res; sc.onerror = rej; doc.head.append(sc); });
+    const board = await w.NerfDemo.connect({});
+    E('BD').board = board;
+    await E('bdReadConfig()');
+    check($('#bdVol').value === '100' && $('#bdVolPct').textContent === '100%', 'the slider shows the saved volume (none: 100%)');
+
+    const lines = [], exec0 = board.client.exec.bind(board.client);
+    board.client.exec = line => { lines.push(line); return exec0(line); };
+    $('#bdVol').value = '35'; $('#bdVol').dispatchEvent(new w.Event('input'));
+    await until(() => lines.includes('snd.vol 0.35'), 3000, 'live volume');
+    check($('#bdVolPct').textContent === '35%', 'the percentage follows the slider');
+
+    $('#bdVolSave').click();
+    await until(() => !E('BD.busy') && E('BD.config && BD.config.sound && BD.config.sound.volume') === 0.35, 10000, 'save volume');
+    const text = await board.client.getText('config.json');
+    check(text.includes("// The board's own settings") && /"volume": 0.35/.test(text), 'config.json has the volume and keeps its comments');
+
+    $('#bdStop').click();
+    await until(() => lines.includes('snd.stop'), 3000, 'stop');
+
+    E("BD.cwd = 'sounds'"); await E('bdList()');
+    const play = [...doc.querySelectorAll('#bdFiles button')].filter(b => b.title === 'Play it on the board');
+    check(play.length === 2, 'each .wav in the file list has a play button');
+    play[1].click();
+    await until(() => lines.includes('snd.play /data/sounds/power up.wav'), 3000, 'play');
+    await until(() => !E('BD.busy'), 3000, 'play done');
+  } catch (e) { check(false, `threw: ${e.stack || e}`); }
+  log(fails ? `${fails} of ${checks} checks failed` : `PASS ${checks} checks`);
+};
+</script>
+</body></html>

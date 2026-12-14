@@ -206,7 +206,8 @@ const safeName = s => s.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
 const S = {
   board: null, device: null, lastName: '', status: null, battery: null, statusT: 0, rebooting: false,
   cfgText: null, cfgBad: '', cfgOrig: null, cfg: null, cfgSnap: '',      // config.json: as read, and as edited
-  profiles: [], dir: null, P: null, pSnap: '', pFiles: [], pBad: '',     // the profile being edited, in profiles/<dir>
+  profiles: [], dir: null, P: null, pSnap: '', pFiles: [], pBad: '', shared: [],   // shared: the .wav files in sounds/
+      // the profile being edited, in profiles/<dir>
   tab: 'board', busy: false, check: null, saved: false,
   open: new Set(['p-about', 's-leds', 's-mount']),                       // which sections are open
   imu: { on: false, q: [], off: null, lastBt: null, seen: 0, unsupported: false }, cal: false, hist: [],
@@ -260,6 +261,7 @@ async function connect(device, quiet) {
     await refreshStatus();
     if (!keep) await readConfig();
     await readProfileList();
+    await listShared();
     if (!keep) {
       const want = S.cfg && S.profiles.includes(S.cfg.profile) ? S.cfg.profile : S.profiles[0];
       S.P = null; S.dir = null; S.pFiles = [];
@@ -361,6 +363,29 @@ async function readProfile(dir) {
     S.P = p; S.pSnap = JSON.stringify(p);
   } catch (e) { S.pBad = e.message; }
 }
+async function listShared() {
+  try { S.shared = (await S.board.client.list('sounds')).filter(e => !e.dir && /\.wav$/i.test(e.name)); } catch (e) { S.shared = []; }
+}
+// Sounds on the board: path from the drive's top. The board borrows its drive from a PC to load the file.
+function playOnBoard(path) {
+  return busy('Play', async () => {
+    const r = await S.board.client.exec(`snd.play /data/${path}`); if (r.result === 'FAIL') throw new Error((r.text || 'failed').trim());
+  });
+}
+function stopOnBoard() { if (S.board) S.board.client.exec('snd.stop').catch(() => {}); }
+// The board's volume while the slider moves: the latest value, one request at a time. Saving writes config.json.
+const Live = { want: null, sending: false };
+async function liveVolume(v) {
+  Live.want = v;
+  if (Live.sending || !S.board) return;
+  Live.sending = true;
+  try {
+    while (Live.want != null && S.board) {
+      const x = Live.want; Live.want = null;
+      await S.board.client.exec(`snd.vol ${x.toFixed(2)}`).catch(e => console.log('snd.vol', e.message));
+    }
+  } finally { Live.sending = false; }
+}
 async function listProfileFiles() {
   try { S.pFiles = (await S.board.client.list(`profiles/${S.dir}`)).filter(e => !e.dir); } catch (e) { S.pFiles = []; }
 }
@@ -403,9 +428,15 @@ function counts() {
 }
 // Only "profile" changed: set it in the board's own text, keeping its comments and layout. Otherwise the whole file.
 function configText() {
-  const strip = o => JSON.stringify({ ...o, profile: undefined });
-  if (S.cfgText != null && !S.cfgBad && typeof S.cfg.profile === 'string' && strip(S.cfg) === strip(S.cfgOrig)) {
-    try { return { text: withActiveProfile(S.cfgText, S.cfg.profile), kept: true }; } catch (e) { /* write it whole */ }
+  const strip = o => JSON.stringify({ ...o, profile: undefined, sound: { ...(o.sound || {}), volume: undefined } });
+  if (S.cfgText != null && !S.cfgBad && strip(S.cfg) === strip(S.cfgOrig)) {
+    try {
+      let t = S.cfgText;
+      if (S.cfg.profile !== S.cfgOrig.profile) { if (typeof S.cfg.profile !== 'string') throw new Error('removed'); t = withActiveProfile(t, S.cfg.profile); }
+      const v = S.cfg.sound?.volume;
+      if (v !== S.cfgOrig.sound?.volume) { if (typeof v !== 'number') throw new Error('removed'); t = withSoundVolume(t, v); }
+      return { text: t, kept: true };
+    } catch (e) { /* write it whole */ }
   }
   const out = clone(S.cfg);
   if (out.leds && !Object.keys(out.leds.groups || {}).length && !S.cfgOrig.leds?.groups) delete out.leds.groups;
@@ -419,7 +450,7 @@ function updateSaveBar() {
   if (!d.any && !S.saved) { bar.hidden = true; return; }
   bar.hidden = false; bar.classList.toggle('saved', !d.any);
   if (!d.any) {
-    bar.replaceChildren(h('div', { class: 'txt' }, h('b', {}, 'Saved to the board'), h('small', {}, 'It reads them when it turns on')),
+    bar.replaceChildren(h('div', { class: 'txt' }, h('b', {}, 'Saved to the board'), h('small', {}, 'The volume applies now; the rest when it turns on')),
       h('button', { class: 'small idle-only', onclick: restart }, 'Restart now'), h('button', { class: 'small', onclick: () => { S.saved = false; updateSaveBar(); } }, '✕'));
     return;
   }
@@ -436,7 +467,7 @@ function updateSaveBar() {
 function discard() {
   const d = dirty(); if (!d.any) return;
   if (!confirm('Undo every change since the last save?')) return;
-  if (d.c) S.cfg = JSON.parse(S.cfgSnap);
+  if (d.c) { S.cfg = JSON.parse(S.cfgSnap); liveVolume(clamp(+(S.cfg.sound?.volume ?? 1), 0, 1)); }
   if (d.p) S.P = JSON.parse(S.pSnap);
   changed(); render();
 }
@@ -599,6 +630,31 @@ async function ledTest(what, arg) {
     for (const i of idx) { progress(`Lighting LED ${i}…`); await run(`led.set ${i} 0 90 30`); }
   });
 }
+// config.json "sound": { "volume": 0..1 }. The board multiplies it by its own ceiling. Moving the slider changes the
+// board's volume at once (snd.vol); Save keeps it, Undo sends the saved one back.
+function soundCard(c) {
+  const vol = () => clamp(+(c.sound?.volume ?? 1), 0, 1);
+  const pct = h('b', { style: 'min-width:3em;text-align:right' }, `${Math.round(vol() * 100)}%`);
+  const slider = h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(vol() * 100), style: 'flex:1;min-width:0',
+    oninput: e => { c.sound = { ...(c.sound || {}), volume: +e.target.value / 100 }; pct.textContent = `${e.target.value}%`; liveVolume(vol()); changed(); } });
+  const test = () => busy('Sound test', async () => {
+    const cl = S.board.client, run = async line => { const r = await cl.exec(line); if (r.result === 'FAIL') throw new Error(`${line}: ${(r.text || '').trim()}`); };
+    await run(`snd.vol ${vol().toFixed(2)}`);
+    await run('snd.tone 880 400 1');
+  });
+  const rows = S.shared.map(f => h('tr', {}, h('td', {}, f.name, h('div', { class: 'hint', style: 'margin:0' }, kb(f.size))),
+    h('td', { class: 'r' }, h('button', { class: 'small idle-only', title: 'Play it on the board', disabled: !S.board, onclick: () => playOnBoard(`sounds/${f.name}`) }, '▶'))));
+  return h('div', { class: 'card' }, h('h2', {}, 'Sound'),
+    h('div', { class: 'row', style: 'display:flex;align-items:center;gap:10px' }, h('span', {}, 'Volume'), slider, pct),
+    h('div', { class: 'btns' },
+      h('button', { class: 'small idle-only', disabled: !S.board, onclick: test }, 'Test tone'),
+      h('button', { class: 'small', disabled: !S.board, onclick: stopOnBoard }, '■ Stop')),
+    h('p', { class: 'hint' }, 'The board\'s volume follows the slider. Save to keep it; Undo puts the saved volume back. 100% is the loudest the firmware allows.'),
+    h('div', { class: 'lbl', style: 'margin-top:10px' }, 'Play on the board: sounds/'),
+    rows.length ? h('table', {}, rows) : h('p', { class: 'hint' }, 'No .wav files in sounds/ on the board.'),
+    h('p', { class: 'hint' }, 'The profile\'s own sounds are on the Profile tab, each with ▶.'),
+    h('div', { class: 'btns' }, h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => busy('Read', async () => { await listShared(); render(); }) }, 'Read the list again')));
+}
 function renderSetup(root) {
   const c = S.cfg, L = c.leds, G = L.groups;
   root.append(problemsBox('board'));
@@ -611,6 +667,9 @@ function renderSetup(root) {
       ? fl('', sel([['', 'none'], ...S.profiles], c.profile, v => { if (v) c.profile = v; else delete c.profile; changed(); render(); }))
       : h('p', { class: 'hint' }, 'No profiles on the board yet. Send one from the full editor, or copy one to its drive under profiles/.'),
     h('p', { class: 'hint' }, 'The folder under profiles/ the board loads when it turns on.')));
+
+  // Sound
+  root.append(soundCard(c));
 
   // LEDs
   const groupRows = Object.entries(G).map(([name, spec]) => h('div', { class: 'item' },
@@ -868,9 +927,7 @@ function renderSounds() {
   const refs = soundRefs(S.P), files = new Map(S.pFiles.filter(e => /\.wav$/i.test(e.name)).map(e => [e.name.toLowerCase(), e]));
   const dir = `profiles/${S.dir}`, rows = [];
   let missing = 0;
-  const play = name => h('button', { class: 'small idle-only', title: 'Play it on the board', disabled: !S.board || /\s/.test(name), onclick: () => busy('Play', async () => {
-    const r = await S.board.client.exec(`snd.play /data/${dir}/${name}`); if (r.result === 'FAIL') throw new Error((r.text || 'failed').trim());
-  }) }, '▶');
+  const play = name => h('button', { class: 'small idle-only', title: 'Play it on the board', disabled: !S.board, onclick: () => playOnBoard(`${dir}/${name}`) }, '▶');
   for (const [name, n] of refs) {
     const f = files.get(name.toLowerCase()); if (!f) missing++;
     rows.push(h('tr', {}, h('td', {}, name, h('div', { class: 'hint', style: 'margin:0' }, `${plural(n, 'use')}${f ? `, ${kb(f.size)}` : ''}`)),

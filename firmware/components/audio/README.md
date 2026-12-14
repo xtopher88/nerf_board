@@ -53,6 +53,17 @@ Output = sample x voice volume x master volume (`set_volume`, 0..1) x **`audio::
 is a constant in `audio.h`. It stays fixed until the amplifier current with the real speaker is measured, because
 the 1.5 A battery limit covers sound and LEDs together.
 
+**The user sets the master volume in `config.json`:** `"sound": { "volume": 0.7 }`, 0 to 1 (default 1). The phone
+page has a slider for it on the Setup tab. `main/settings.cpp` reads the file with the engine's loader and calls
+`set_volume()` at start-up, when the PC is done with the drive, when the web page saves `config.json` over Bluetooth,
+and on `cfg.reload`. A file that is not valid JSON keeps the volume already applied. `snd.vol` changes it until the
+next reload. The web pages use it to change the volume live while the slider moves, before it is saved.
+
+**Loading files while the PC has the drive.** `main.cpp` gives audio a `FileAccess` hook (`set_file_access`) that holds
+a `storage::Access` in borrow mode while `play_file()` or `snd.play` loads a file. The PC sees no drive for the load
+(tens of ms) and gets it back before the clip starts; giving it back does not write flash, so the clip plays whole.
+Audio does not depend on `storage` itself.
+
 ## API (`audio/audio.h`)
 
 | Function | What it does |
@@ -74,7 +85,7 @@ the 1.5 A battery limit covers sound and LEDs together.
 |---|---|---|
 | `snd.tone [hz] [ms] [vol]` | I | Tone (default 1000 Hz, 500 ms, 0.5), then `ask:` whether it was clean |
 | `snd.sweep [from] [to] [ms]` | I | Glide (default 100 Hz to 45 % of the rate, 3 s), then `ask:` about rattles and dropouts |
-| `snd.play <path>` | | Load and play a WAV file. Prints the format, the length and the load time |
+| `snd.play <path>` | | Load and play a WAV file. Prints the format, the length and the load time. The path may have spaces. Borrows the drive from the PC for the load |
 | `snd.stop` | | Fade out every sound |
 | `snd.vol [0..1]` | | Show or set the master volume |
 | `snd.amp <0\|1>` | | 1: amplifier on and held on, I2S sending silence (for measuring idle current and hiss). 0: off now |
