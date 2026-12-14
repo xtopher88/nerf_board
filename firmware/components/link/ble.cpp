@@ -8,6 +8,7 @@
 // The byte stream is cut anywhere; frames are joined again at 0x00 (codec.h). Advertising: the name NERF-XXXX (from the
 // Bluetooth MAC) in the advertisement, the service UUID in the scan response. No pairing yet (firmware-plan.md D8:
 // a pairing window opened on the blaster comes later), so anyone in range can connect while the board advertises.
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 
@@ -280,12 +281,16 @@ esp_err_t start() {
     return ESP_OK;
 }
 
+constexpr size_t kMaxNotify = 512;  // BLE_ATT_ATTR_MAX_LEN
+
 bool send(const uint8_t* p, size_t n) {
     size_t at = 0;
     while (at < n) {
         const uint16_t conn = g_conn;
         if (conn == BLE_HS_CONN_HANDLE_NONE || !g_subscribed) return false;
-        const size_t piece = std::min(n - at, static_cast<size_t>(mtu() - 3));
+        // At most MTU - 3, and at most 512: the longest attribute value Bluetooth allows. Android cuts a longer
+        // notification to 512 bytes (with MTU 517 the pieces would be 514), which breaks every multi-piece frame.
+        const size_t piece = std::min({n - at, static_cast<size_t>(mtu() - 3), kMaxNotify});
         const TickType_t t0 = xTaskGetTickCount();
         for (;;) {
             os_mbuf* om = ble_hs_mbuf_from_flat(p + at, static_cast<uint16_t>(piece));
