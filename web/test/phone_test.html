@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- phone.html against its demo board, in a browser: edit, check, save, read back, calibrate, restart and reconnect.
+     Serve web/ (py -3 -m http.server 8000 -d web) and open http://localhost:8000/test/phone_test.html, or headless:
+       msedge --headless=new --virtual-time-budget=90000 --dump-dom http://localhost:8000/test/phone_test.html
+     The result is in #result: "PASS n checks" or the failures. -->
+<html><head><meta charset="utf-8"><title>phone.html test</title></head>
+<body style="font:14px system-ui;background:#111;color:#ddd">
+<pre id="result">running</pre>
+<iframe id="f" src="../phone.html?demo&auto" style="width:390px;height:800px;border:1px solid #444"></iframe>
+<script>
+'use strict';
+const out = [], log = m => { out.push(m); document.getElementById('result').textContent = out.join('\n'); };
+let checks = 0, fails = 0;
+const check = (ok, what) => { checks++; if (!ok) { fails++; log(`FAIL ${what}`); } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const f = document.getElementById('f');
+async function until(fn, ms, what) {
+  for (let t = 0; t < ms; t += 100) { try { if (fn()) return true; } catch (e) { /* not yet */ } await sleep(100); }
+  check(false, `timed out: ${what}`); return false;
+}
+f.onload = async () => {
+  const w = f.contentWindow, E = s => w.eval(s), doc = w.document;
+  w.confirm = () => true;
+  const toasts = []; new w.MutationObserver(() => toasts.push(doc.getElementById('toast').textContent)).observe(doc.getElementById('toast'), { childList: true, characterData: true, subtree: true });
+  const file = async p => E(`S.board.client.getText(${JSON.stringify(p)})`);
+  const btn = text => [...doc.querySelectorAll('button')].find(b => b.textContent.trim() === text);
+  try {
+    if (!await until(() => E('S.board && S.P && !S.busy'), 15000, 'connect and read')) throw new Error('no board');
+    check(E('Eng.f') != null, 'the engine loaded');
+    check(E('S.dir') === 'rifle' && E('S.P.name') === 'Rifle', 'the active profile is open');
+    check(E('S.check && S.check.issues.length === 0 && S.check.board_issues.length === 0'), 'the examples check out');
+    check(!E('dirty().any') && doc.getElementById('savebar').hidden, 'nothing to save at first');
+
+    // A profile edit through the page's own input
+    E("setTab('profile')"); E("S.open.add('p-ammo'); render()");
+    const cap = [...doc.querySelectorAll('label.fl')].find(l => l.textContent.startsWith('Capacity')).querySelector('input');
+    cap.value = '25'; cap.dispatchEvent(new w.Event('input'));
+    check(E('S.P.ammo.capacity') === 25 && E('dirty().p'), 'typing a capacity edits the profile');
+    check(!doc.getElementById('savebar').hidden && /Unsaved/.test(doc.getElementById('savebar').textContent), 'the save bar shows');
+    const rules = E('S.P.rules.length'); E("S.open.add('p-all'); render()"); btn('+ Rule').click();
+    check(E('S.P.rules.length') === rules + 1, '+ Rule adds a rule');
+    // An error the engine finds
+    E("S.P.rules[S.P.rules.length - 1].when = 'nonsense.event'; recheck()");
+    check(E("S.check.issues.some(i => i.level === 'error')"), 'the engine reports a bad event');
+    check(/error/.test(doc.getElementById('savebar').textContent), 'the save bar counts the error');
+    E('S.P.rules.pop(); changed(); recheck(); render()');
+
+    // Only the active profile changes: config.json keeps its comments
+    E("setTab('setup')");
+    E("S.cfg.profile = 'charge_pistol'; changed(); recheck()");
+    check(E('configText().kept'), 'only "profile" changed: the file is edited in place');
+    btn('Save').click();
+    await until(() => !E('S.busy') && !E('dirty().any'), 10000, 'save');
+    let cfg = await file('config.json');
+    check(cfg.includes('// The board\'s own settings') && /"profile": "charge_pistol"/.test(cfg), 'config.json keeps its comments, with the new profile');
+    const prof = JSON.parse(await file('profiles/rifle/profile.json'));
+    check(prof.ammo.capacity === 25 && prof.rules.length === rules, 'profile.json saved with the edit');
+    check(/Saved/.test(doc.getElementById('savebar').textContent), 'the bar says saved');
+
+    // A setup edit: the whole file is written
+    E('S.cfg.leds.count = 12; S.cfg.leds.groups.tip = "11"; changed(); recheck(); render()');
+    check(/comments will not be kept/.test(doc.getElementById('savebar').textContent), 'warns that comments go');
+    btn('Save').click();
+    await until(() => !E('S.busy') && !E('dirty().any'), 10000, 'save 2');
+    cfg = JSON.parse(await file('config.json'));
+    check(cfg.leds.count === 12 && cfg.leds.groups.tip === '11' && cfg.profile === 'charge_pistol' && cfg.$schema === undefined && cfg.imu.mount.forward === '+x', 'config.json rewritten with every setting');
+
+    // LED test commands
+    const before = toasts.length;
+    await E("ledTest('group', 'muzzle' in S.cfg.leds.groups ? S.cfg.leds.groups.muzzle : '0-2')");
+    await E("ledTest('fill', [60, 0, 0])"); await E("ledTest('off')");
+    check(!toasts.slice(before).some(t => /LED test/.test(t)), 'LED tests run');
+
+    // Calibration from the board's (pretend) sensor: level, then nose up 35
+    check(E('S.imu.on'), 'the sensor streams while Setup is open');
+    await until(() => /°/.test(doc.getElementById('livePitch').textContent), 5000, 'live pitch');
+    btn('Calibrate').click();
+    check(E('S.cal'), 'calibration started');
+    await until(() => !E('S.cal'), 30000, 'calibration finishes');
+    check(E('Array.isArray(S.cfg.imu.mount) && S.cfg.imu.mount.length === 3'), 'calibration wrote a mounting');
+    check(E('dirty().c'), 'the calibration is a change to save');
+    E("setTab('profile')"); check(!E('S.imu.on'), 'the stream stops off the Setup tab');
+
+    // Switch to another profile
+    E('discard()'); check(!E('dirty().any'), 'undo');
+    E("switchProfile('charge_pistol')");
+    await until(() => E("S.dir === 'charge_pistol' && S.P && !S.busy"), 8000, 'open charge_pistol');
+    check(E('S.P.name') === 'Charge pistol', 'charge_pistol opened');
+
+    // Unsaved changes survive a disconnect and reconnect
+    E("S.P.name = 'Changed'; changed()");
+    E('S.board.disconnect()');
+    check(!doc.getElementById('connect').hidden && /unsaved/i.test(doc.getElementById('cWhy').textContent), 'the connect screen keeps the changes');
+    await E('connect()');
+    await until(() => E('S.board && !S.busy'), 8000, 'reconnect');
+    check(E('S.P.name') === 'Changed' && E('dirty().p'), 'changes still there after reconnecting');
+    E('discard()');
+
+    // Restart: the page reconnects by itself, and the board kept what was saved
+    E("S.rebooting = true; S.board.client.reboot()");
+    await until(() => !E('S.board'), 5000, 'the board goes');
+    await until(() => E('S.board && !S.busy'), 20000, 'reconnects after the restart');
+    check(E('S.cfg.leds.count') === 12 && E('S.cfg.profile') === 'charge_pistol' && E("S.dir === 'charge_pistol'"), 'after the restart the board has the saved setup');
+  } catch (e) { check(false, `threw: ${e.stack || e}`); }
+  log(fails ? `FAILED ${fails} of ${checks} checks` : `PASS ${checks} checks`);
+};
+</script>
+</body></html>

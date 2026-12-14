@@ -86,26 +86,7 @@ async function bdReadConfig() {
 }
 
 // ---------- send the profile ----------
-// "profile": "<name>" in config.json, keeping its comments and layout. Checked by reading the result back as JSON.
-function withActiveProfile(text, name) {
-  const want = JSON.stringify(name);
-  if (text == null) return `{\n  "profile": ${want}\n}\n`;
-  const before = JSON.parse(stripComments(text)), unsafe = new Error('could not set "profile" in config.json safely: edit it on the drive');
-  const re = /("profile"\s*:\s*)"(?:[^"\\\n]|\\.)*"/g, hits = [...text.matchAll(re)];
-  if (!hits.length && 'profile' in before) throw unsafe;   // there, but not a plain string
-  let out;
-  if (hits.length) {
-    // The last one: comments come before keys in this project's files, and the key is at the end of the examples.
-    const m = hits[hits.length - 1]; out = text.slice(0, m.index) + m[1] + want + text.slice(m.index + m[0].length);
-  } else {
-    const end = text.lastIndexOf('}'), body = text.slice(0, end).replace(/\s*$/, '');
-    out = `${body}${body.endsWith('{') ? '' : ','}\n  "profile": ${want}\n${text.slice(end)}`;
-  }
-  const after = JSON.parse(stripComments(out));
-  const strip = o => JSON.stringify({ ...o, profile: undefined });
-  if (after.profile !== name || strip(after) !== strip(before)) throw unsafe;
-  return out;
-}
+// withActiveProfile (setting "profile" in config.json, keeping its comments) is in format.js, shared with phone.html.
 async function bdSendProfile() {
   if (!BD.board) return;
   const folder = profileFolder(), dir = `profiles/${folder}`, enc = new TextEncoder();

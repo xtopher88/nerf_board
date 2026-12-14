@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101318">
+<title>Blaster FX: phone</title>
+<style>
+:root{--bg:#101318;--panel:#181d24;--panel2:#1f252e;--line:#2b333e;--text:#d9dfe7;--muted:#8a96a4;--accent:#4fa3ff;--ok:#4cc38a;--warn:#e3a43a;--err:#ff6262;
+  --nav:62px;--safe:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(var(--nav) + var(--safe) + 80px)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:active{background:#2a3340}
+button.primary{background:#1d4f86;border-color:var(--accent);font-weight:600}
+button.danger{color:var(--err)}
+button.small{min-height:36px;padding:5px 10px;font-size:14px}
+button:disabled{opacity:.45}
+input[type=text],input[type=number],select,textarea{background:#0e1115;border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px;font-size:16px}
+input[type=color]{width:52px;height:44px;padding:2px;background:#0e1115;border:1px solid var(--line);border-radius:8px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
+textarea{font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre}
+a{color:var(--accent)}
+code{background:#0e1115;border-radius:4px;padding:0 4px;font-size:14px}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+header b{font-size:17px}
+header .grow{flex:1}
+#chip{font-size:13px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;color:var(--muted);background:#0e1115;min-height:0}
+#chip.on{color:var(--text);border-color:#2d6b4f}
+#chip.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}
+#view{padding:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 12px}
+.card>h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.card>h2 .grow{flex:1}
+details.card>summary{font-weight:600;font-size:15px;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:28px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+details.card[open]>summary::before{transform:rotate(90deg)}
+details.card>summary .sum{color:var(--muted);font-weight:400;font-size:13px;margin-left:auto;text-align:right}
+details.card[open]>summary{margin-bottom:10px}
+.hint{color:var(--muted);font-size:13px;margin:4px 0 8px}
+.flds{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-end;margin:6px 0}
+.fl{display:flex;flex-direction:column;gap:3px;flex:1 1 130px;min-width:0}
+.fl>span{color:var(--muted);font-size:12px}
+.fl.narrow{flex:0 1 96px}
+.fl.color{flex:0 0 auto}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;flex:0 0 auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.row>.grow{flex:1}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.btns>button{flex:1 1 auto}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--panel2);border-radius:10px;padding:8px 10px;min-width:0}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat b{display:block;font-weight:600;overflow-wrap:anywhere}
+.stat.wide{grid-column:1/-1}
+.big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.problems{font-size:13px;margin:0 0 12px;border-radius:10px;padding:8px 10px;background:var(--panel)}
+.problems .err{color:var(--err)}.problems .warn{color:var(--warn)}.problems .okm{color:var(--ok)}
+.item{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 10px}
+.item .head{display:flex;gap:8px;align-items:center}
+.item .head>:first-child{flex:1;min-width:0}
+.tools{display:flex;gap:4px;flex:0 0 auto}
+.tools button{min-height:36px;min-width:36px;padding:4px 8px;background:transparent;border-color:transparent;color:var(--muted);font-size:16px}
+.acts{margin:8px 0 0;padding-left:10px;border-left:2px solid var(--line)}
+.act{padding:8px 0;border-bottom:1px dashed var(--line)}
+.act:last-of-type{border-bottom:none}
+.act .head select{font-weight:600}
+.lbl{color:var(--muted);font-size:13px}
+.tag{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.tag.ok{background:#173a2a;color:var(--ok)}.tag.ph{background:#3a2f17;color:var(--warn)}.tag.un{background:#232a33;color:var(--muted)}.tag.act{background:#173a2a;color:var(--ok)}
+table{border-collapse:collapse;width:100%}
+td{border-bottom:1px solid var(--line);padding:6px 4px;font-size:14px;vertical-align:middle}
+td.r{text-align:right;white-space:nowrap}
+.bar{height:8px;background:#0e1115;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin:6px 0}
+.bar>span{display:block;height:100%;background:var(--ok);transition:width .2s}
+.angles{display:flex;gap:10px}.angles>div{flex:1;background:var(--panel2);border-radius:10px;padding:8px 10px;text-align:center}
+.angles .k{font-size:12px;color:var(--muted)}
+#out{font:13px/1.45 ui-monospace,Consolas,monospace;background:#0b0e12;border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-height:240px;overflow:auto;white-space:pre-wrap;margin-top:8px}
+#out:empty{display:none}
+#out .cmd{color:#9fd0ff}#out .err{color:var(--err)}
+/* connect screen */
+#connect{padding:28px 18px;max-width:520px;margin:0 auto;text-align:center}
+#connect h1{font-size:26px;margin:24px 0 6px}
+#connect p{color:var(--muted)}
+#connect .cta{display:flex;flex-direction:column;gap:10px;margin:26px 0 14px}
+#connect .cta button{min-height:56px;font-size:17px}
+#connect .links{font-size:14px;margin-top:30px;display:flex;flex-direction:column;gap:12px}
+#connect .note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--text);text-align:left;font-size:14px}
+/* bottom: the save bar and the tabs */
+#savebar{position:fixed;left:8px;right:8px;bottom:calc(var(--nav) + var(--safe) + 8px);z-index:6;display:flex;gap:8px;align-items:center;padding:8px 8px 8px 12px;
+  background:#1b2a3c;border:1px solid var(--accent);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#savebar .txt{flex:1;min-width:0;font-size:14px;line-height:1.25}
+#savebar .txt small{display:block;color:var(--muted);font-size:12px}
+#savebar .txt .e{color:var(--err)}#savebar .txt .w{color:var(--warn)}
+#savebar.saved{background:#163126;border-color:var(--ok)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:var(--safe)}
+nav button{flex:1;border:none;border-radius:0;background:transparent;height:var(--nav);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--muted)}
+nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--accent)}
+nav button .dot{position:absolute;margin:-18px 0 0 22px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
+#progress{position:fixed;left:0;right:0;top:0;z-index:9;background:var(--accent);color:#04111f;font-size:13px;font-weight:600;padding:4px 12px;padding-top:calc(4px + env(safe-area-inset-top,0px));text-align:center}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(var(--nav) + var(--safe) + 76px);z-index:10;background:#24364d;border:1px solid var(--accent);padding:10px 14px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;font-size:14px;text-align:center}
+#toast.show{opacity:1}
+body.busy .idle-only{opacity:.45;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <b>Blaster FX</b><span class="grow"></span><button id="chip" title="The board">Not connected</button>
+</header>
+<div id="progress" hidden></div>
+
+<section id="connect">
+  <h1>Set up your board</h1>
+  <p>Connect over Bluetooth to change the board's LEDs and mounting, and the profile it runs.</p>
+  <div class="cta">
+    <button id="cBtn" class="primary">Connect to a board</button>
+    <button id="cRe" hidden></button>
+  </div>
+  <div id="cWhy" class="note" hidden></div>
+  <p class="hint">Turn the board on and keep it close. It shows up as <b>NERF-</b> and four letters.</p>
+  <div class="links">
+    <a href="phone.html?demo" id="demoLink">Try it with a demo board</a>
+    <a href="index.html">The full editor and simulator (for a computer)</a>
+  </div>
+</section>
+
+<main id="app" hidden><div id="view"></div></main>
+<div id="savebar" hidden></div>
+<nav id="nav" hidden>
+  <button data-tab="board"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h3M8 14h5M17 3v3M7 3v3M17 18v3M7 18v3"/></svg>Board</button>
+  <button data-tab="setup"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Setup</button>
+  <button data-tab="profile"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Profile</button>
+</nav>
+<div id="toast"></div>
+<datalist id="ledGroups"></datalist>
+
+<script src="engine.js"></script>
+<script src="format.js"></script>
+<script src="link.js"></script>
+<script src="ble.js"></script>
+<script>
+'use strict';
+/* =====================================================================================================================
+   Blaster FX on a phone: connect to a board over Bluetooth and change its setup (config.json) and its profiles,
+   straight on the board's drive. The same formats and engine as index.html (format.js, engine.js): the engine checks
+   every change as the board will read it. No simulator here: index.html has that.
+   Sections: helpers, state, engine, connecting, reading, changes and saving, the Board, Setup and Profile tabs, the
+   live sensor and calibration, start-up.
+   ===================================================================================================================== */
+
+// ---------- helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+const now = () => performance.now();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clone = o => JSON.parse(JSON.stringify(o));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const kb = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const UP_BPS = 11000;   // upload speed over Bluetooth, for estimates (components/link/README.md)
+const DEMO = new URLSearchParams(location.search).has('demo');
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  let val;
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'value') { val = v; continue; }
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') e.addEventListener(k.slice(2), v);
+    else if (typeof v === 'boolean') e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(Infinity)) { if (c == null || c === false) continue; e.append(c instanceof Node ? c : String(c)); }
+  if (val !== undefined) e.value = val;
+  return e;
+}
+function sel(options, value, onchange, attrs = {}) {
+  const s = h('select', { ...attrs, onchange: e => onchange(e.target.value) });
+  const addOpt = (parent, o) => { const [v, l, t] = Array.isArray(o) ? o : [o, o]; parent.append(h('option', { value: v, title: t }, l)); };
+  for (const o of options) {
+    if (o && o.group) { if (!o.items.length) continue; const g = h('optgroup', { label: o.group }); o.items.forEach(x => addOpt(g, x)); s.append(g); }
+    else addOpt(s, o);
+  }
+  const v = value == null ? '' : String(value);
+  if (![...s.options].some(op => op.value === v)) addOpt(s, [v, v === '' ? '—' : `${v} (?)`]);
+  s.value = v;
+  return s;
+}
+function hexNorm(x) {
+  let s = String(x || '').trim().replace('#', '');
+  if (s.length === 3) s = s.split('').map(c => c + c).join('');
+  return /^[0-9a-f]{6}$/i.test(s) ? `#${s.toLowerCase()}` : '#ffffff';
+}
+function toast(msg, ms = 3000) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms); }
+function progress(msg) { $('#progress').textContent = msg || ''; $('#progress').hidden = !msg; }
+function renameKey(obj, old, nu) { const e = Object.entries(obj); for (const k of Object.keys(obj)) delete obj[k]; for (const [k, v] of e) obj[k === old ? nu : k] = v; }
+const safeName = s => s.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+
+// ---------- state ----------
+const S = {
+  board: null, device: null, lastName: '', status: null, battery: null, statusT: 0, rebooting: false,
+  cfgText: null, cfgBad: '', cfgOrig: null, cfg: null, cfgSnap: '',      // config.json: as read, and as edited
+  profiles: [], dir: null, P: null, pSnap: '', pFiles: [], pBad: '',     // the profile being edited, in profiles/<dir>
+  tab: 'board', busy: false, check: null, saved: false,
+  open: new Set(['p-about', 's-leds', 's-mount']),                       // which sections are open
+  imu: { on: false, q: [], off: null, lastBt: null, seen: 0, unsupported: false }, cal: false, hist: [],
+};
+const Transport = () => (DEMO ? window.NerfDemo : NerfBle);
+
+async function busy(label, fn) {
+  if (S.busy) { toast('Wait for the board to finish'); return; }
+  S.busy = true; document.body.classList.add('busy');
+  try { return await fn(); } catch (e) { toast(`${label}: ${e.message}`, 5000); console.warn(e); }
+  finally { S.busy = false; document.body.classList.remove('busy'); progress(''); }
+}
+
+// ---------- engine: checks a profile and config.json as the board will, and runs the calibration ----------
+const STUB = { format: FORMAT, name: '-', modes: [{ name: '-', rules: [] }] };
+const Eng = {
+  f: null,
+  async start() {
+    if (typeof BlasterEngine !== 'function') throw new Error('engine.js did not load, so nothing can be checked');
+    const M = await BlasterEngine(), w = (n, r, a) => M.cwrap(n, r, a), N = 'number', Str = 'string';
+    this.f = {
+      load: w('bfx_load', Str, [Str, Str]), motion: w('bfx_motion', null, [N, N, N, N, N, N, N, N]), advance: w('bfx_advance', null, [N]),
+      state: w('bfx_state', Str, []), drain: w('bfx_drain', Str, []), calStart: w('bfx_cal_start', null, [N]), calCancel: w('bfx_cal_cancel', null, []),
+    };
+  },
+  check() {
+    if (!this.f) return null;
+    try { return JSON.parse(this.f.load(JSON.stringify(S.P || STUB), JSON.stringify(S.cfg || {}))); } catch (e) { return null; }
+  },
+};
+
+// ---------- connecting ----------
+async function connect(device, quiet) {
+  const T = Transport();
+  if (!T.supported()) { toast(T.whyNot()); return false; }
+  $('#cBtn').disabled = true; $('#cBtn').textContent = 'Connecting…';
+  let b;
+  try {
+    b = await T.connect({ device, onDisconnect: gone, onEvent: ev => (ev.ev === 'imu' ? onImu(ev) : console.log('board event', ev)), onLog: m => console.log(m) });
+  } catch (e) {
+    $('#cBtn').disabled = false; $('#cBtn').textContent = 'Connect to a board';
+    if (!quiet && !/cancel/i.test(e.message)) toast(`Bluetooth: ${e.message}`, 5000);
+    return false;
+  }
+  S.board = b; S.device = b.device; S.rebooting = false;
+  const keep = b.name === S.lastName && dirty().any;   // unsaved changes survive a reconnect to the same board
+  S.lastName = b.name;
+  showApp(true);
+  await busy('Reading the board', async () => {
+    progress(`Reading ${b.name}…`);
+    await refreshStatus();
+    if (!keep) await readConfig();
+    await readProfileList();
+    if (!keep) {
+      const want = S.cfg && S.profiles.includes(S.cfg.profile) ? S.cfg.profile : S.profiles[0];
+      S.P = null; S.dir = null; S.pFiles = [];
+      if (want) await readProfile(want);
+    } else if (S.dir) await listProfileFiles();
+  });
+  if (keep) toast('Reconnected: your unsaved changes are still here');
+  clearInterval(S.statusT);
+  // Status every 5 s on the Board tab, unless something on it is being typed in.
+  const typing = () => document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  S.statusT = setInterval(async () => { if (S.board && !S.busy && !document.hidden && S.tab === 'board' && !typing()) { await refreshStatus(); if (S.tab === 'board' && !S.busy && !typing()) render(); } }, 5000);
+  recheck(); render(); syncStream();
+  return true;
+}
+function gone() {
+  const name = S.board ? S.board.name : 'The board';
+  S.board = null; clearInterval(S.statusT); S.imu.on = false;
+  if (S.cal) { S.cal = false; if (Eng.f) Eng.f.calCancel(); }
+  showApp(false);
+  if (S.rebooting) autoReconnect(); else toast(`${name} disconnected`);
+}
+// After a restart: the same device again, without the chooser, while it starts up.
+async function autoReconnect() {
+  renderConnect(`${S.lastName} is restarting. Reconnecting…`);
+  for (let i = 0; i < 12 && !S.board; i++) {
+    await sleep(2500);
+    if (S.board || !S.rebooting) break;
+    if (await connect(S.device, true)) return;
+  }
+  S.rebooting = false;
+  if (!S.board) { renderConnect(); toast('Could not reconnect by itself: tap Reconnect'); }
+}
+function showApp(on) {
+  $('#connect').hidden = on; $('#app').hidden = !on; $('#nav').hidden = !on;
+  chip();
+  if (on) { renderNav(); updateSaveBar(); } else { $('#savebar').hidden = true; renderConnect(); }
+}
+function renderConnect(msg) {
+  const T = Transport(), why = T.supported() ? '' : T.whyNot();
+  const b = $('#cBtn');
+  b.disabled = !!why || !!msg; b.textContent = msg || 'Connect to a board';
+  const re = $('#cRe');
+  re.hidden = !S.device || !!msg || DEMO;
+  re.textContent = `Reconnect to ${S.lastName}`;
+  const w = $('#cWhy'), d = dirty();
+  const notes = [];
+  if (why) notes.push(why.replace('(on an iPhone, the Bluefy browser)', '. On an iPhone or iPad, Safari has no Bluetooth for web pages: use the free Bluefy browser'));
+  if (d.any && !msg) notes.push(`Your unsaved changes${d.c && d.p ? ' to the setup and the profile' : d.c ? ' to the setup' : ' to the profile'} are kept here. Reconnect to ${S.lastName} to save them.`);
+  w.hidden = !notes.length; w.replaceChildren(...notes.map(n => h('div', {}, n)));
+  $('#demoLink').textContent = DEMO ? 'Leave the demo' : 'Try it with a demo board';
+  $('#demoLink').href = DEMO ? 'phone.html' : 'phone.html?demo';
+}
+function chip() {
+  const c = $('#chip'), b = S.board;
+  c.classList.toggle('on', !!b);
+  c.textContent = b ? `${b.name}${S.battery != null ? ` · ${S.battery}%` : ''}` : 'Not connected';
+}
+
+// ---------- reading the board ----------
+async function refreshStatus() {
+  if (!S.board) return;
+  try { S.status = await S.board.client.status(); } catch (e) { return; }
+  try { S.battery = await S.board.batteryPercent(); } catch (e) { /* optional */ }
+  chip();
+}
+async function readConfig() {
+  let text = null;
+  try { text = await S.board.client.getText('config.json'); } catch (e) { /* none yet: a new one is written on save */ }
+  setConfig(text);
+}
+function setConfig(text) {
+  S.cfgText = text; S.cfgBad = '';
+  let c = {};
+  if (text != null) {
+    try { c = JSON.parse(stripComments(text)); if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error('not an object { ... }'); }
+    catch (e) { S.cfgBad = e.message; c = {}; }
+  }
+  c.leds ||= {}; c.leds.groups ||= {};
+  S.cfg = c; S.cfgOrig = clone(c); S.cfgSnap = JSON.stringify(c);
+}
+async function readProfileList() {
+  let e = [];
+  try { e = await S.board.client.list('profiles'); } catch (err) { /* no profiles folder */ }
+  S.profiles = e.filter(x => x.dir).map(x => x.name).sort((a, b) => a.localeCompare(b));
+}
+function normProfile(p) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.modes)) throw new Error('not a profile: it needs a "modes" list');
+  p.rules ||= []; p.motions ||= {}; p.sequences ||= {}; p.ammo ||= {}; p.timing ||= {};
+  for (const m of p.modes) m.rules ||= [];
+  for (const r of allRules(p)) r.do ||= [];
+  return p;
+}
+async function readProfile(dir) {
+  progress(`Reading ${dir}…`);
+  S.dir = dir; S.P = null; S.pBad = ''; S.saved = false;
+  await listProfileFiles();
+  try {
+    const p = normProfile(JSON.parse(stripComments(await S.board.client.getText(`profiles/${dir}/profile.json`))));
+    S.P = p; S.pSnap = JSON.stringify(p);
+  } catch (e) { S.pBad = e.message; }
+}
+async function listProfileFiles() {
+  try { S.pFiles = (await S.board.client.list(`profiles/${S.dir}`)).filter(e => !e.dir); } catch (e) { S.pFiles = []; }
+}
+
+// ---------- changes, checks and saving ----------
+function dirty() {
+  const c = !!S.cfg && JSON.stringify(S.cfg) !== S.cfgSnap, p = !!S.P && JSON.stringify(S.P) !== S.pSnap;
+  return { c, p, any: c || p };
+}
+let changeT = 0;
+// An edit: the save bar now, the engine's check shortly after typing stops.
+function changed() {
+  S.saved = false; updateSaveBar(); renderNav();
+  clearTimeout(changeT); changeT = setTimeout(recheck, 250);
+}
+function recheck() {
+  S.check = Eng.check();
+  for (const el of document.querySelectorAll('[data-problems]')) el.replaceWith(problemsBox(el.dataset.problems));
+  updateSaveBar();
+}
+function issuesFor(kind) {
+  const c = S.check; if (!c) return null;
+  return kind === 'board' ? c.board_issues : S.P ? c.issues : [];
+}
+function problemsBox(kind) {
+  const list = issuesFor(kind);
+  const box = h('div', { class: 'problems', 'data-problems': kind });
+  if (!list) box.append(h('div', { class: 'warn' }, '! The engine (engine.js) did not load, so nothing is checked'));
+  else if (!list.length) box.append(h('div', { class: 'okm' }, kind === 'board' ? '✓ The setup checks out' : '✓ The profile checks out with this setup'));
+  else {
+    list.slice(0, 12).forEach(p => box.append(h('div', { class: p.level === 'error' ? 'err' : 'warn' }, `${p.level === 'error' ? '✕' : '!'} ${p.where}: ${p.msg}`)));
+    if (list.length > 12) box.append(h('div', { class: 'hint' }, `and ${list.length - 12} more`));
+  }
+  return box;
+}
+function counts() {
+  const c = S.check; if (!c) return { e: 0, w: 0 };
+  const all = [...c.board_issues, ...(S.P ? c.issues : [])];
+  return { e: all.filter(i => i.level === 'error').length, w: all.filter(i => i.level !== 'error').length };
+}
+// Only "profile" changed: set it in the board's own text, keeping its comments and layout. Otherwise the whole file.
+function configText() {
+  const strip = o => JSON.stringify({ ...o, profile: undefined });
+  if (S.cfgText != null && !S.cfgBad && typeof S.cfg.profile === 'string' && strip(S.cfg) === strip(S.cfgOrig)) {
+    try { return { text: withActiveProfile(S.cfgText, S.cfg.profile), kept: true }; } catch (e) { /* write it whole */ }
+  }
+  const out = clone(S.cfg);
+  if (out.leds && !Object.keys(out.leds.groups || {}).length && !S.cfgOrig.leds?.groups) delete out.leds.groups;
+  if (out.leds && !Object.keys(out.leds).length && !S.cfgText) delete out.leds;
+  return { text: JSON.stringify(out, null, 2) + '\n', kept: false };
+}
+const hasComments = t => t != null && stripComments(t).replace(/\s/g, '') !== t.replace(/\s/g, '');
+function updateSaveBar() {
+  const bar = $('#savebar'), d = dirty();
+  if (!S.board && !d.any) { bar.hidden = true; return; }
+  if (!d.any && !S.saved) { bar.hidden = true; return; }
+  bar.hidden = false; bar.classList.toggle('saved', !d.any);
+  if (!d.any) {
+    bar.replaceChildren(h('div', { class: 'txt' }, h('b', {}, 'Saved to the board'), h('small', {}, 'It reads them when it turns on')),
+      h('button', { class: 'small idle-only', onclick: restart }, 'Restart now'), h('button', { class: 'small', onclick: () => { S.saved = false; updateSaveBar(); } }, '✕'));
+    return;
+  }
+  const what = [d.c && 'setup', d.p && `profile "${S.dir}"`].filter(Boolean).join(' and ');
+  const n = counts(), notes = [];
+  if (n.e) notes.push(h('span', { class: 'e' }, plural(n.e, 'error')));
+  if (n.w) notes.push(h('span', { class: 'w' }, plural(n.w, 'warning')));
+  if (d.c && !configText().kept && hasComments(S.cfgText)) notes.push(h('span', {}, 'config.json\'s comments will not be kept'));
+  bar.replaceChildren(
+    h('div', { class: 'txt' }, h('b', {}, 'Unsaved: '), what, h('small', {}, ...notes.flatMap((x, i) => (i ? [' · ', x] : [x])))),
+    h('button', { class: 'small', onclick: discard }, 'Undo'),
+    h('button', { class: 'small primary idle-only', disabled: !S.board, onclick: save }, S.board ? 'Save' : 'Offline'));
+}
+function discard() {
+  const d = dirty(); if (!d.any) return;
+  if (!confirm('Undo every change since the last save?')) return;
+  if (d.c) S.cfg = JSON.parse(S.cfgSnap);
+  if (d.p) S.P = JSON.parse(S.pSnap);
+  changed(); render();
+}
+async function save() {
+  const d = dirty(); if (!d.any || !S.board) return;
+  const c = S.check, errs = c ? [...c.board_issues, ...(d.p ? c.issues : [])].filter(i => i.level === 'error') : [];
+  if (errs.length && !confirm(`${plural(errs.length, 'error')}, which the board will report too:\n\n${errs.slice(0, 4).map(i => `${i.where}: ${i.msg}`).join('\n')}\n\nSave anyway?`)) return;
+  if (d.c && S.cfgBad && !confirm(`The board's config.json could not be read (${S.cfgBad}). Replace it with this setup?`)) return;
+  await busy('Save', async () => {
+    const cl = S.board.client;
+    if (d.p) {
+      const snap = JSON.stringify(S.P), path = `profiles/${S.dir}/profile.json`;
+      progress(`Saving ${path}…`);
+      await cl.put(path, JSON.stringify(JSON.parse(snap), null, 2) + '\n');
+      S.pSnap = snap;
+    }
+    if (d.c) {
+      const snap = JSON.stringify(S.cfg), { text } = configText();
+      progress('Saving config.json…');
+      await cl.put('config.json', text);
+      S.cfgText = text; S.cfgBad = ''; S.cfgOrig = JSON.parse(snap); S.cfgSnap = snap;
+    }
+    S.saved = true;
+  });
+  updateSaveBar(); renderNav(); render();
+}
+async function restart() {
+  if (!S.board || !confirm(`Restart ${S.board.name}? It disconnects, and this page reconnects when it is back.`)) return;
+  S.rebooting = true;
+  try { await S.board.client.reboot(); } catch (e) { /* the reply can be lost as it goes */ }
+}
+
+// ---------- tabs ----------
+function renderNav() {
+  const d = dirty();
+  document.querySelectorAll('nav button').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === S.tab);
+    const mark = (b.dataset.tab === 'setup' && d.c) || (b.dataset.tab === 'profile' && d.p);
+    const dot = b.querySelector('.dot');
+    if (mark && !dot) b.prepend(h('span', { class: 'dot' })); else if (!mark && dot) dot.remove();
+  });
+}
+function setTab(t) { if (S.tab === t) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; } S.tab = t; render(); window.scrollTo(0, 0); syncStream(); }
+function render() {
+  if (!S.cfg) return;
+  const y = window.scrollY, v = $('#view'), focusId = document.activeElement && document.activeElement.id;
+  v.replaceChildren();
+  ({ board: renderBoard, setup: renderSetup, profile: renderProfile })[S.tab](v);
+  $('#ledGroups').replaceChildren(...['all', ...Object.keys(S.cfg.leds.groups || {})].map(g => h('option', { value: g })));
+  renderNav();
+  window.scrollTo(0, y);
+  if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
+}
+function section(key, title, summary, ...content) {
+  return h('details', { class: 'card', open: S.open.has(key), ontoggle: e => { if (e.target.open) S.open.add(key); else S.open.delete(key); } },
+    h('summary', {}, title, summary ? h('span', { class: 'sum' }, summary) : null), ...content);
+}
+// Form fields: the label above the input, wrapping on a narrow screen. Each edits obj[key]; empty removes it.
+function fl(label, input, o = {}) { return h('label', { class: `fl${o.cls ? ' ' + o.cls : ''}`, title: o.title }, label ? h('span', {}, label) : null, input); }
+function fText(obj, key, label, o = {}) {
+  const fmt = o.fmt || (v => v), parse = o.parse || (v => v);
+  return fl(label, h('input', { type: 'text', value: obj[key] == null ? '' : fmt(obj[key]), placeholder: o.ph || '', list: o.list, autocapitalize: o.caps ? null : 'off', autocomplete: 'off',
+    oninput: e => { const v = e.target.value.trim(); if (v === '') delete obj[key]; else obj[key] = parse(v); changed(); } }), o);
+}
+function fNum(obj, key, label, o = {}) {
+  return fl(label, h('input', { type: 'number', inputmode: 'decimal', value: obj[key] ?? '', placeholder: o.ph ?? '', step: o.step || 'any', min: o.min, max: o.max,
+    oninput: e => { const v = e.target.value; if (v === '' || !Number.isFinite(+v)) delete obj[key]; else obj[key] = +v; changed(); } }), { cls: 'narrow', ...o });
+}
+function fBool(obj, key, label) {
+  return h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: e => { if (e.target.checked) obj[key] = true; else delete obj[key]; changed(); } }), h('span', {}, label));
+}
+function fColor(obj, key, label, def) {
+  return fl(label, h('input', { type: 'color', value: hexNorm(obj[key] || def || '#ffffff'), oninput: e => { obj[key] = e.target.value; changed(); } }), { cls: 'color' });
+}
+function fSel(obj, key, label, options, o = {}) {
+  return fl(label, sel(options, obj[key] ?? o.def ?? '', v => { if (v === '') delete obj[key]; else obj[key] = v; changed(); if (o.rerender) render(); }), o);
+}
+function listTools(arr, i, o = {}) {
+  const re = () => { changed(); render(); };
+  return h('span', { class: 'tools' },
+    i > 0 ? h('button', { title: 'Move up', onclick: () => { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; re(); } }, '↑') : null,
+    o.dup === false ? null : h('button', { title: 'Duplicate', onclick: () => { arr.splice(i + 1, 0, clone(arr[i])); re(); } }, '⧉'),
+    h('button', { title: 'Delete', onclick: () => { if (o.confirm && !confirm(o.confirm)) return; arr.splice(i, 1); re(); } }, '✕'));
+}
+
+// ---------- the Board tab ----------
+function renderBoard(root) {
+  const b = S.board, s = S.status || {}, pw = s.power || {}, ln = s.link || {}, st = s.storage || {}, im = s.imu || {}, hl = b ? b.hello : {};
+  const fails = Object.entries(s.init || {}).filter(([, v]) => v !== 'ok');
+  const stat = (k, v, cls) => h('div', { class: `stat${cls ? ' ' + cls : ''}` }, h('span', { class: 'k' }, k), h('b', {}, v));
+  const charge = pw.usb ? (pw.charging ? 'charging' : pw.charge === 'charged' ? 'charged' : 'on USB') : 'on battery';
+  const active = S.cfg.profile;
+  root.append(h('div', { class: 'card' },
+    h('h2', {}, b ? b.name : S.lastName, h('span', { class: 'grow' }), b ? h('span', { class: 'tag ok' }, 'connected') : h('span', { class: 'tag un' }, 'offline')),
+    h('div', { class: 'hint' }, `Firmware ${hl.fw || '?'}${hl.built ? `, built ${hl.built}` : ''}${hl.hw ? `. Hardware ${hl.hw}` : ''}`),
+    h('div', { class: 'stats' },
+      stat('Battery', pw.vbat_mv ? `${(pw.vbat_mv / 1000).toFixed(2)} V${S.battery != null ? `, ${S.battery}%` : ''}` : S.battery != null ? `${S.battery}%` : '–'),
+      stat('Power', pw.battery && pw.battery !== 'ok' ? `${charge} (${pw.battery})` : charge),
+      stat('Active profile', active ? (S.profiles.includes(active) ? active : `${active} (missing!)`) : 'none'),
+      stat('Drive', st.total ? `${kb(st.free || 0)} free` : '–'),
+      stat('Pitch, roll', im.ok ? `${Math.round(im.pitch)}°, ${Math.round(im.roll)}°` : '–'),
+      stat('Modules', fails.length ? fails.map(([k, v]) => `${k}: ${v}`).join(', ') : 'all started'),
+      stat('Link', ln.mtu ? `MTU ${ln.mtu}, ${ln.phy || '?'}, ${ln.interval_ms} ms` : '–', 'wide')),
+    h('div', { class: 'btns' },
+      h('button', { class: 'idle-only', onclick: () => busy('Refresh', async () => { await refreshStatus(); render(); }) }, 'Refresh'),
+      h('button', { class: 'idle-only', onclick: restart }, 'Restart'),
+      h('button', { onclick: () => { if (dirty().any && !confirm('Disconnect with unsaved changes? They stay on this page until you reconnect.')) return; S.board && S.board.disconnect(); } }, 'Disconnect'))));
+
+  root.append(h('div', { class: 'card' }, h('h2', {}, 'What next'),
+    h('div', { class: 'btns' },
+      h('button', { onclick: () => setTab('setup') }, 'Setup: LEDs and mounting'),
+      h('button', { onclick: () => setTab('profile') }, active ? `Edit the profile "${S.dir || active}"` : 'Profiles')),
+    h('p', { class: 'hint' }, 'Changes are saved straight to the board\'s drive. The board reads its setup and profile when it turns on, so restart it after saving. To build a profile from scratch, with the simulator and sounds, use ', h('a', { href: 'index.html' }, 'the full editor'), ' on a computer.')));
+
+  const inp = h('input', { type: 'text', id: 'cmd', placeholder: 'status, led.test, snd.tone …', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'send',
+    onkeydown: e => { if (e.key === 'Enter') { runCmd(inp.value); inp.value = ''; } } });
+  const out = h('div', { id: 'out' });
+  for (const [cls, t] of S.hist) out.append(h('div', { class: cls }, t));
+  root.append(section('b-cmd', 'Test command', 'as on the USB console',
+    h('div', { class: 'row' }, h('div', { class: 'grow' }, inp), h('button', { class: 'small', onclick: () => { runCmd(inp.value); inp.value = ''; } }, 'Run')),
+    h('div', { class: 'hint' }, 'Runs one of the board\'s test commands. ', h('code', {}, 'help'), ' lists them.'), out));
+}
+async function runCmd(line) {
+  line = line.trim(); if (!line || !S.board) return;
+  const add = (cls, t) => { S.hist.push([cls, t]); if (S.hist.length > 200) S.hist.shift(); const o = $('#out'); if (o) { o.append(h('div', { class: cls }, t)); o.scrollTop = o.scrollHeight; } };
+  add('cmd', `> ${line}`);
+  try {
+    const r = await S.board.client.exec(line);
+    add(r.result === 'FAIL' ? 'err' : '', `${(r.text || '').replace(/\s+$/, '')}${r.truncated ? '\n(cut short)' : ''}\n${r.result}`);
+  } catch (e) { add('err', e.message); }
+}
+
+// ---------- the Setup tab: config.json ----------
+const ORDERS = ['RGB', 'RBG', 'GRB', 'GBR', 'BRG', 'BGR'];
+const AXIS_DIRS = ['+x', '-x', '+y', '-y', '+z', '-z'];
+function ledIndices(spec, count) {
+  if (spec === 'all') return [...Array(count).keys()];
+  const out = [];
+  for (const part of String(spec).split(',')) {
+    const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/); if (!m) continue;
+    const a = +m[1], b = m[2] != null ? +m[2] : a;
+    for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (i < count) out.push(i);
+  }
+  return out;
+}
+// The board's test commands light its LEDs, with the setup as edited here (not yet saved): type, count and order.
+async function ledTest(what, arg) {
+  if (!S.board) return;
+  await busy('LED test', async () => {
+    const L = S.cfg.leds, cl = S.board.client;
+    const run = async line => { const r = await cl.exec(line); if (r.result === 'FAIL') throw new Error(`${line}: ${(r.text || '').trim()}`); };
+    if (what === 'off') { await run('led.off'); return; }
+    const n = clamp(Math.round(+L.count || 0), 0, 300);
+    if (n) await run(`led.type ${L.type || 'apa102'} ${n}${L.order ? ` ${L.order}` : ''}`);
+    await run('led.on');
+    if (what === 'fill') { await run(`led.fill ${arg.join(' ')}`); return; }
+    const idx = ledIndices(arg, n || 300);
+    if (!idx.length) throw new Error('no LEDs in that group, within the count');
+    await run('led.fill 0 0 0');
+    for (const i of idx) { progress(`Lighting LED ${i}…`); await run(`led.set ${i} 0 90 30`); }
+  });
+}
+function renderSetup(root) {
+  const c = S.cfg, L = c.leds, G = L.groups;
+  root.append(problemsBox('board'));
+  if (S.cfgBad) root.append(h('div', { class: 'problems' }, h('div', { class: 'err' }, `✕ The board's config.json could not be read: ${S.cfgBad}. Fix it under "config.json as text" below, or set things up here to replace it.`)));
+  else if (S.cfgText == null) root.append(h('div', { class: 'problems' }, h('div', { class: 'warn' }, '! The board has no config.json yet. Saving writes one.')));
+
+  // Active profile
+  root.append(h('div', { class: 'card' }, h('h2', {}, 'Active profile'),
+    S.profiles.length
+      ? fl('', sel([['', 'none'], ...S.profiles], c.profile, v => { if (v) c.profile = v; else delete c.profile; changed(); render(); }))
+      : h('p', { class: 'hint' }, 'No profiles on the board yet. Send one from the full editor, or copy one to its drive under profiles/.'),
+    h('p', { class: 'hint' }, 'The folder under profiles/ the board loads when it turns on.')));
+
+  // LEDs
+  const groupRows = Object.entries(G).map(([name, spec]) => h('div', { class: 'item' },
+    h('div', { class: 'flds' },
+      fl('Name', h('input', { type: 'text', value: name, autocapitalize: 'off', autocomplete: 'off', onchange: e => {
+        const nu = safeName(e.target.value);
+        if (!nu || nu === name || G[nu] || nu === 'all') { e.target.value = name; if (nu === 'all') toast('"all" already means every LED'); return; }
+        renameKey(G, name, nu);
+        if (S.P) for (const l of allActionLists(S.P)) for (const a of l) if (actionType(a) === 'light' && typeof a.leds === 'string')
+          a.leds = a.leds.split(',').map(s => (s.trim() === name ? nu : s.trim())).join(',');
+        changed(); render();
+      } })),
+      fl('LEDs', h('input', { type: 'text', value: spec, placeholder: '0-2', inputmode: 'text', autocapitalize: 'off', oninput: e => { G[name] = e.target.value.replace(/\s/g, ''); changed(); } })),
+      h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => ledTest('group', G[name]) }, 'Light'),
+      h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { delete G[name]; changed(); render(); } }, '✕')))));
+  root.append(section('s-leds', 'LEDs', `${L.count ?? '?'} LEDs, ${plural(Object.keys(G).length, 'group')}`,
+    h('div', { class: 'flds' },
+      fNum(L, 'count', 'Count', { min: 1, max: 300, step: 1, ph: '10' }),
+      fSel(L, 'order', 'Colour order', [['', 'default'], ...ORDERS], { title: 'The order the strip takes its colours in' }),
+      fSel(L, 'type', 'Type', [['', 'default'], 'apa102'])),
+    h('div', { class: 'flds' },
+      fNum(L, 'max_ma', 'Limit mA', { min: 0, max: 400, ph: '400', title: 'LED current limit on the battery. Brightness is scaled down to stay under it' }),
+      fNum(L, 'usb_ma', 'On USB mA', { min: 0, max: 150, ph: '150', title: 'The limit while powered from USB' }),
+      fNum(L, 'ma_per_channel', 'mA per colour', { min: 1, max: 100, ph: '20', title: 'Current of one colour of one LED at full brightness' })),
+    h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Test on the board, with these settings'),
+    h('div', { class: 'btns' },
+      h('button', { class: 'small idle-only', disabled: !S.board, style: 'color:#ff7a7a', onclick: () => ledTest('fill', [60, 0, 0]) }, 'Red'),
+      h('button', { class: 'small idle-only', disabled: !S.board, style: 'color:#6fe08f', onclick: () => ledTest('fill', [0, 60, 0]) }, 'Green'),
+      h('button', { class: 'small idle-only', disabled: !S.board, style: 'color:#7ab4ff', onclick: () => ledTest('fill', [0, 0, 60]) }, 'Blue'),
+      h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => ledTest('off') }, 'Off')),
+    h('p', { class: 'hint' }, 'If Red lights another colour, the colour order is wrong. If the strip ends early or late, check the count.'),
+    h('h2', { style: 'font-size:14px;margin:14px 0 6px' }, 'Groups'),
+    h('p', { class: 'hint' }, 'Names for sets of LEDs, which profiles use, such as ', h('code', {}, 'muzzle'), ' = ', h('code', {}, '0-2'), '. "Light" shows which LEDs a group is. Numbers start at 0.'),
+    groupRows,
+    h('button', { class: 'small', onclick: () => { let n = 1; while (G['group' + n]) n++; G['group' + n] = '0'; changed(); render(); } }, '+ Group')));
+
+  // Mounting
+  const imu = c.imu || null, mount = imu && imu.mount;
+  const status = !mount ? 'Not set: the sensor\'s axes are taken as the prop\'s.'
+    : Array.isArray(mount) ? 'Calibrated.' : `By axes: the sensor's ${mount.forward} points down the barrel and its ${mount.up} points up.`;
+  const ax = { forward: '+x', up: '+z', ...(mount && !Array.isArray(mount) ? mount : {}) };
+  const B = S.imu;
+  root.append(section('s-mount', 'Mounting in the prop', !mount ? 'not set' : Array.isArray(mount) ? 'calibrated' : 'by axes',
+    h('p', {}, h('b', {}, status)),
+    B.unsupported ? h('p', { class: 'hint' }, 'This board\'s firmware does not stream its sensor (imu.stream), so it cannot be calibrated from here. Set the axes instead.')
+      : h('div', {},
+        h('div', { class: 'angles' }, h('div', {}, h('div', { class: 'k' }, 'Pitch (nose up +)'), h('div', { class: 'big', id: 'livePitch' }, '–')),
+          h('div', {}, h('div', { class: 'k' }, 'Roll (right +)'), h('div', { class: 'big', id: 'liveRoll' }, '–'))),
+        h('div', { class: 'hint', id: 'liveNote' }, S.board ? 'Waiting for the board\'s sensor…' : 'Connect to see the board\'s angle.'),
+        S.cal ? h('div', { class: 'item', style: 'margin-top:8px' }, h('b', { id: 'calStep' }, 'Step 1 of 2'), h('div', { class: 'bar' }, h('span', { id: 'calBar', style: 'width:0%' })),
+          h('div', { class: 'hint', id: 'calMsg' }), h('button', { class: 'small', onclick: () => { S.cal = false; Eng.f.calCancel(); render(); } }, 'Cancel'))
+          : h('div', { class: 'btns' }, h('button', { class: 'primary', disabled: !S.board || !Eng.f, onclick: () => { S.cal = true; Eng.f.calStart(now()); render(); } }, 'Calibrate')),
+        h('p', { class: 'hint' }, 'With the board fitted in the prop: hold it level and still, then tip the nose up 30° or more and hold it still. Then check it: tip the nose up and the pitch should rise.')),
+    h('div', { class: 'lbl', style: 'margin-top:10px' }, 'Or by axes, if the board sits square'),
+    h('div', { class: 'flds' },
+      fl('Forward is the sensor\'s', sel(AXIS_DIRS, ax.forward, v => { ax.forward = v; })),
+      fl('Up is its', sel(AXIS_DIRS, ax.up, v => { ax.up = v; })),
+      h('button', { class: 'small', onclick: () => {
+        if (ax.forward[1] === ax.up[1]) return toast('Forward and up must be different axes');
+        c.imu = { ...(c.imu || {}), mount: { forward: ax.forward, up: ax.up } }; changed(); render();
+      } }, 'Set')),
+    imu ? h('button', { class: 'small danger', onclick: () => { if (!confirm('Clear the mounting and the gyro offset?')) return; delete c.imu; changed(); render(); } }, 'Clear the mounting') : null));
+
+  // The whole file
+  const ta = h('textarea', { rows: 14, spellcheck: 'false', autocapitalize: 'off', value: S.cfgBad ? S.cfgText : JSON.stringify(c, null, 2) });
+  root.append(section('s-json', 'config.json as text', '',
+    h('p', { class: 'hint' }, 'Every setting, including any this page has no field for.'), ta,
+    h('div', { class: 'btns' },
+      h('button', { class: 'small', onclick: () => {
+        try { const v = JSON.parse(stripComments(ta.value)); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object { ... }'); v.leds ||= {}; v.leds.groups ||= {}; S.cfg = v; changed(); render(); toast('Applied. Save to write it to the board'); }
+        catch (e) { toast(`Not valid: ${e.message}`, 5000); }
+      } }, 'Apply'),
+      h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => {
+        if (dirty().c && !confirm('Read config.json from the board again, and lose the changes to the setup?')) return;
+        busy('Read', async () => { await readConfig(); recheck(); render(); });
+      } }, 'Read from the board'))));
+}
+
+// ---------- the Profile tab ----------
+function allRules(p) { return [...(p.rules || []), ...(p.modes || []).flatMap(m => m.rules || [])]; }
+function allActionLists(p) { return [...allRules(p).map(r => r.do || []), ...Object.values(p.sequences || {})]; }
+function soundRefs(p) {
+  const m = new Map();
+  for (const l of allActionLists(p)) for (const a of l) if (actionType(a) === 'sound') for (const s of [].concat(a.sound)) if (s) m.set(s, (m.get(s) || 0) + 1);
+  return m;
+}
+async function switchProfile(dir) {
+  if (dir === S.dir) return;
+  if (dirty().p && !confirm(`Open "${dir}" and lose the changes to "${S.dir}"?`)) { render(); return; }
+  await busy('Open', () => readProfile(dir));
+  recheck(); render();
+}
+function renderProfile(root) {
+  const c = S.cfg, P = S.P;
+  if (!S.profiles.length) {
+    root.append(h('div', { class: 'card' }, h('h2', {}, 'No profiles on the board'),
+      h('p', { class: 'hint' }, 'A profile is a folder under profiles/ on the board\'s drive, with a profile.json and its sounds. Make one in ', h('a', { href: 'index.html' }, 'the full editor'), ' and send it to the board, or copy one to the drive over USB.')));
+    return;
+  }
+  root.append(h('div', { class: 'card' },
+    h('div', { class: 'flds' },
+      fl('Profile on the board', sel(S.profiles.map(d => [d, d === c.profile ? `${d} (active)` : d]), S.dir, switchProfile, { class: 'idle-only' })),
+      S.dir && S.dir === c.profile ? h('span', { class: 'tag act', style: 'margin-bottom:12px' }, 'active')
+        : h('button', { class: 'small', onclick: () => { c.profile = S.dir; changed(); render(); toast(`"${S.dir}" will be the active profile once saved`); } }, 'Make active'))));
+  if (!P) {
+    root.append(h('div', { class: 'problems' }, h('div', { class: 'err' }, `✕ profiles/${S.dir}/profile.json could not be read: ${S.pBad || 'missing'}`)));
+    return;
+  }
+  root.append(problemsBox('profile'));
+
+  const modes = P.modes;
+  root.append(section('p-about', 'About', P.name || '',
+    h('div', { class: 'flds' }, fText(P, 'name', 'Name', { caps: true }), fText(P, 'author', 'Author', { caps: true })),
+    fl('Description', h('textarea', { rows: 3, style: 'white-space:pre-wrap;font:inherit', value: P.description || '', oninput: e => { if (e.target.value) P.description = e.target.value; else delete P.description; changed(); } }))));
+  root.append(section('p-ammo', 'Ammo and buttons', P.ammo.capacity ? `${P.ammo.capacity} shots` : 'no ammo',
+    h('div', { class: 'flds' }, fNum(P.ammo, 'capacity', 'Capacity', { ph: '0', step: 1, title: '0: no ammo counting' }), fNum(P.ammo, 'low', 'Low at', { step: 1, title: 'ammo.low happens when ammo falls to this' })),
+    h('div', { class: 'flds' }, fNum(P.timing, 'hold_ms', 'Hold ms', { ph: '800' }), fNum(P.timing, 'double_ms', 'Double ms', { ph: '300' }), fNum(P.timing, 'repeat_ms', 'Repeat ms', { ph: '250' })),
+    h('p', { class: 'hint' }, 'Hold: how long a press is before it counts as held. Double: the window for a double press. Repeat: how often a held button repeats.')));
+
+  root.append(section('p-all', 'Every mode', plural(P.rules.length, 'rule'),
+    h('p', { class: 'hint' }, 'Rules here apply in every mode. When an event happens and the condition holds, the actions run.'), rulesList(P.rules)));
+  modes.forEach((m, i) => {
+    let oldName = m.name;
+    root.append(section(`p-mode-${i}`, `Mode ${i + 1}: ${m.name || ''}`, plural(m.rules.length, 'rule'),
+      h('div', { class: 'flds' },
+        fl('Name', h('input', { type: 'text', value: m.name || '', onfocus: () => { oldName = m.name; }, oninput: e => { m.name = e.target.value; changed(); },
+          onchange: () => { renameModeRefs(oldName, m.name); render(); } })),
+        fNum(m, 'idle_after_s', 'Idle after s', { ph: '30', title: 'Seconds with no button and no motion before the idle event. 0: never' })),
+      h('div', { class: 'btns' },
+        i > 0 ? h('button', { class: 'small', onclick: () => { [modes[i - 1], modes[i]] = [modes[i], modes[i - 1]]; changed(); render(); } }, 'Move up') : null,
+        h('button', { class: 'small', onclick: () => { const cp = clone(m); cp.name = `${m.name || 'Mode'} copy`; modes.splice(i + 1, 0, cp); changed(); render(); } }, 'Duplicate'),
+        h('button', { class: 'small danger', onclick: () => { if (modes.length < 2) return toast('A profile needs at least one mode'); if (!confirm(`Delete mode "${m.name}"?`)) return; modes.splice(i, 1); changed(); render(); } }, 'Delete')),
+      rulesList(m.rules)));
+  });
+  root.append(h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => { modes.push({ name: `Mode ${modes.length + 1}`, idle_after_s: 30, rules: [] }); S.open.add(`p-mode-${modes.length - 1}`); changed(); render(); } }, '+ Mode')));
+
+  root.append(section('p-motions', 'Motions', plural(Object.keys(P.motions).length, 'motion'), renderMotions()));
+  root.append(section('p-seq', 'Sequences', plural(Object.keys(P.sequences).length, 'sequence'), renderSequences()));
+  root.append(renderSounds());
+
+  const ta = h('textarea', { rows: 16, spellcheck: 'false', autocapitalize: 'off', value: JSON.stringify(P, null, 2) });
+  root.append(section('p-json', 'profile.json as text', '', ta,
+    h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => {
+      try { S.P = normProfile(JSON.parse(stripComments(ta.value))); changed(); render(); toast('Applied. Save to write it to the board'); } catch (e) { toast(`Not valid: ${e.message}`, 5000); }
+    } }, 'Apply'))));
+  root.append(h('p', { class: 'hint' }, 'In "if", compare ', ...COND_VARS.flatMap((v, j) => [j ? ', ' : '', h('code', {}, v)]), ' with a number, joined by and/or, such as ', h('code', {}, 'ammo > 0'),
+    '. LEDs: a group from Setup, ', h('code', {}, 'all'), ', or numbers such as ', h('code', {}, '0-2,7'), '. Base lights stay until replaced; top lights play over them for ms.'));
+}
+function renameModeRefs(old, nu) { if (!old || old === nu) return; for (const l of allActionLists(S.P)) for (const a of l) if (a.mode === old) a.mode = nu; changed(); }
+function rulesList(arr) {
+  const box = h('div');
+  arr.forEach((r, i) => box.append(ruleCard(arr, i)));
+  box.append(h('button', { class: 'small', onclick: () => { arr.push({ when: 'trigger.press', do: [{ sound: 'fire.wav' }] }); changed(); render(); } }, '+ Rule'));
+  return box;
+}
+function ruleCard(arr, i) {
+  const r = arr[i]; r.do ||= [];
+  const rep = r.repeat || {};
+  const setRep = (k, v) => { const R = r.repeat || {}; if (v === '' || v === false || v == null) delete R[k]; else R[k] = v; if (Object.keys(R).length) r.repeat = R; else delete r.repeat; changed(); };
+  return h('div', { class: 'item' },
+    h('div', { class: 'head' }, fl('When', sel(eventGroups(S.P), r.when, v => { r.when = v; changed(); })), listTools(arr, i)),
+    h('div', { class: 'flds' },
+      fl('If', h('input', { type: 'text', value: r.if || '', placeholder: 'always', autocapitalize: 'off', autocomplete: 'off', oninput: e => { const v = e.target.value.trim(); if (v) r.if = v; else delete r.if; changed(); } })),
+      r.repeat ? null : h('button', { class: 'small', title: 'Run the actions several times: bursts, auto fire', onclick: () => { r.repeat = { times: 3, every_ms: 100 }; changed(); render(); } }, '+ Repeat')),
+    !r.repeat ? null : h('div', { class: 'flds' },
+      fl('Repeat times', h('input', { type: 'number', inputmode: 'numeric', min: 1, value: rep.times ?? '', placeholder: rep.while_held ? '∞' : '1', oninput: e => setRep('times', e.target.value === '' ? '' : +e.target.value) }), { cls: 'narrow' }),
+      fl('every ms', h('input', { type: 'number', inputmode: 'numeric', min: 20, value: rep.every_ms ?? '', placeholder: '100', oninput: e => setRep('every_ms', e.target.value === '' ? '' : +e.target.value) }), { cls: 'narrow' }),
+      h('label', { class: 'chk', title: 'Keep repeating while the button is held (auto fire)' }, h('input', { type: 'checkbox', checked: !!rep.while_held, onchange: e => setRep('while_held', e.target.checked) }), h('span', {}, 'while held')),
+      h('span', { class: 'tools' }, h('button', { title: 'Stop repeating', onclick: () => { delete r.repeat; changed(); render(); } }, '✕'))),
+    actionList(r.do));
+}
+function actionList(list) {
+  const box = h('div', { class: 'acts' });
+  list.forEach((a, i) => box.append(actionRow(list, i)));
+  const add = t => { list.push(ACTION_DEFAULTS[t](S.P)); changed(); render(); };
+  box.append(h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => add('sound') }, '+ Sound'), h('button', { class: 'small', onclick: () => add('light') }, '+ Light'),
+    sel([['', '+ Other…'], ...ACTIONS.filter(t => t !== 'sound' && t !== 'light')], '', v => v && add(v), { style: 'flex:1 1 120px;width:auto;min-height:36px;padding:5px 10px;font-size:14px' })));
+  return box;
+}
+function actionRow(list, i) {
+  const a = list[i], type = actionType(a), f = [];
+  switch (type) {
+    case 'sound':
+      f.push(fText(a, 'sound', 'File', { ph: 'fire.wav, or a.wav, b.wav', list: 'soundList', title: 'Several files separated by commas: one is picked at random',
+        parse: v => (v.includes(',') ? v.split(',').map(s => s.trim()).filter(Boolean) : v), fmt: v => [].concat(v).join(', ') }),
+      fNum(a, 'gain', 'Gain', { ph: '1', step: 0.05, min: 0, max: 1 }), fText(a, 'channel', 'Channel', { title: 'A name, so a later sound on the same channel replaces it and "stop" can end it' }), fBool(a, 'loop', 'loop'));
+      break;
+    case 'stop': f.push(fText(a, 'stop', 'Stop', { ph: 'all, or a channel' })); break;
+    case 'light': {
+      const def = EFFECTS[a.light] || { p: [] };
+      f.push(fl('Effect', sel(Object.keys(EFFECTS).map(k => [k, `${k}: ${EFFECTS[k].help}`]), a.light, v => { a.light = v; changed(); render(); })));
+      for (const p of def.p) {
+        if (p === 'color') f.push(fColor(a, 'color', 'Colour', def.color));
+        else if (p === 'color2') f.push(fColor(a, 'color2', 'Empty', '#000000'));
+        else if (p === 'leds') f.push(fText(a, 'leds', 'LEDs', { ph: 'all', list: 'ledGroups', title: 'A group (Setup), all, or numbers such as 0-2,7' }));
+        else if (p === 'ms') f.push(fNum(a, 'ms', 'ms', { ph: String(def.ms ?? '') }));
+        else if (p === 'period_ms') f.push(fNum(a, 'period_ms', 'Period ms', { ph: String(def.period ?? '') }));
+        else if (p === 'value') f.push(fSel(a, 'value', 'Shows', [['ammo', 'ammo'], ['battery', 'battery']], { def: 'ammo' }));
+      }
+      f.push(fSel(a, 'layer', 'Layer', [['', `default (${def.layer || 'base'})`], ['base', 'base'], ['top', 'top']], { rerender: true }));
+      if ((a.layer || def.layer) === 'top' && !def.p.includes('ms')) f.push(fNum(a, 'ms', 'ms', { ph: '1000' }));
+      break; }
+    case 'ammo': f.push(fText(a, 'ammo', 'Ammo', { ph: '-1, 5 or refill', parse: v => (v === 'refill' ? v : (Number.isFinite(+v) ? +v : v)) })); break;
+    case 'mode': f.push(fl('Go to', sel([['next', 'next'], ['prev', 'previous'], ...(S.P.modes || []).map(m => [m.name, m.name])], a.mode, v => { a.mode = v; changed(); }))); break;
+    case 'wait': f.push(fNum(a, 'wait', 'Wait ms', {})); break;
+    case 'run': f.push(fl('Sequence', sel(Object.keys(S.P.sequences || {}), a.run, v => { a.run = v; changed(); }))); break;
+    case 'power': f.push(fl('', sel([['off', 'turn off']], a.power, v => { a.power = v; changed(); }))); break;
+    default: f.push(h('code', {}, JSON.stringify(a)));
+  }
+  return h('div', { class: 'act' },
+    h('div', { class: 'head' }, fl('', sel(ACTIONS, type || '', v => { list[i] = ACTION_DEFAULTS[v](S.P); changed(); render(); })), listTools(list, i)),
+    h('div', { class: 'flds' }, f));
+}
+function renderMotions() {
+  const mo = S.P.motions, box = h('div');
+  box.append(h('p', { class: 'hint' }, 'Each motion gives an event, ', h('code', {}, 'motion.<name>'), ', for rules. Axes are the blaster\'s: x down the barrel, y to the left, z up. Lower numbers make it easier to set off.'));
+  for (const [name, d] of Object.entries(mo)) {
+    const T = MOTION_TYPES[d.type];
+    box.append(h('div', { class: 'item' },
+      h('div', { class: 'head' },
+        h('div', { class: 'flds', style: 'margin:0' },
+          fl('Name', h('input', { type: 'text', value: name, autocapitalize: 'off', onchange: e => {
+            const nu = safeName(e.target.value);
+            if (!nu || nu === name || mo[nu]) { e.target.value = name; return; }
+            renameKey(mo, name, nu);
+            for (const r of allRules(S.P)) { if (r.when === `motion.${name}`) r.when = `motion.${nu}`; if (r.when === `motion.${name}.end`) r.when = `motion.${nu}.end`; }
+            changed(); render();
+          } })),
+          fl('Type', sel(Object.keys(MOTION_TYPES), d.type, v => { mo[name] = { type: v, ...MOTION_TYPES[v].def }; changed(); render(); }))),
+        h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { if (!confirm(`Delete the motion "${name}"?`)) return; delete mo[name]; changed(); render(); } }, '✕'))),
+      h('div', { class: 'hint' }, T ? T.help : 'Unknown type'),
+      h('div', { class: 'flds' }, ...(T ? T.params.map(([k, kind, label, title]) =>
+        Array.isArray(kind) ? fSel(d, k, label || k, kind, { def: T.def[k] }) : fNum(d, k, label, { ph: String(T.def[k] ?? ''), title })) : []))));
+  }
+  box.append(h('div', { class: 'lbl' }, 'Add'), h('div', { class: 'btns' }, ...Object.keys(MOTION_TYPES).map(t => h('button', { class: 'small', onclick: () => {
+    let n = 1; while (mo[t + (n > 1 ? n : '')]) n++; mo[t + (n > 1 ? n : '')] = { type: t, ...MOTION_TYPES[t].def }; changed(); render(); } }, t))));
+  return box;
+}
+function renderSequences() {
+  const seqs = S.P.sequences, box = h('div');
+  box.append(h('p', { class: 'hint' }, 'A named list of actions that rules share: the "run" action starts one.'));
+  for (const [name, list] of Object.entries(seqs)) {
+    box.append(h('div', { class: 'item' },
+      h('div', { class: 'head' }, fl('Sequence', h('input', { type: 'text', value: name, autocapitalize: 'off', onchange: e => {
+        const nu = e.target.value.trim(); if (!nu || nu === name || seqs[nu]) { e.target.value = name; return; }
+        renameKey(seqs, name, nu); for (const l of allActionLists(S.P)) for (const a of l) if (a.run === name) a.run = nu; changed(); render();
+      } })), h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { if (!confirm(`Delete the sequence "${name}"?`)) return; delete seqs[name]; changed(); render(); } }, '✕'))),
+      actionList(list)));
+  }
+  box.append(h('button', { class: 'small', onclick: () => { let n = 1; while (seqs['sequence' + n]) n++; seqs['sequence' + n] = []; changed(); render(); } }, '+ Sequence'));
+  return box;
+}
+// The sounds the profile names, against the files in its folder on the board.
+function renderSounds() {
+  const refs = soundRefs(S.P), files = new Map(S.pFiles.filter(e => /\.wav$/i.test(e.name)).map(e => [e.name.toLowerCase(), e]));
+  const dir = `profiles/${S.dir}`, rows = [];
+  let missing = 0;
+  const play = name => h('button', { class: 'small idle-only', title: 'Play it on the board', disabled: !S.board || /\s/.test(name), onclick: () => busy('Play', async () => {
+    const r = await S.board.client.exec(`snd.play /data/${dir}/${name}`); if (r.result === 'FAIL') throw new Error((r.text || 'failed').trim());
+  }) }, '▶');
+  for (const [name, n] of refs) {
+    const f = files.get(name.toLowerCase()); if (!f) missing++;
+    rows.push(h('tr', {}, h('td', {}, name, h('div', { class: 'hint', style: 'margin:0' }, `${plural(n, 'use')}${f ? `, ${kb(f.size)}` : ''}`)),
+      h('td', { class: 'r' }, f ? play(f.name) : h('span', { class: 'tag ph' }, 'missing'))));
+  }
+  for (const [k, f] of files) if (![...refs.keys()].some(r => r.toLowerCase() === k)) rows.push(h('tr', {}, h('td', {}, f.name, h('div', { class: 'hint', style: 'margin:0' }, `not used, ${kb(f.size)}`)),
+    h('td', { class: 'r' }, play(f.name), ' ', h('button', { class: 'small idle-only', title: 'Delete it from the board', onclick: () => {
+      if (!confirm(`Delete ${dir}/${f.name} from the board?`)) return;
+      busy('Delete', async () => { await S.board.client.remove(`${dir}/${f.name}`); await listProfileFiles(); render(); });
+    } }, '✕'))));
+  $('#soundList')?.remove();
+  document.body.append(h('datalist', { id: 'soundList' }, [...files.values()].map(f => h('option', { value: f.name }))));
+  const up = h('input', { type: 'file', multiple: true, accept: '.wav,audio/wav,audio/x-wav', hidden: true, onchange: e => { const picked = [...e.target.files]; e.target.value = ''; uploadSounds(picked); } });
+  return section('p-sounds', 'Sounds', missing ? `${missing} missing` : plural(refs.size, 'sound'),
+    h('p', { class: 'hint' }, `The files in ${dir}/ on the board. A missing sound plays nothing. The board plays 16-bit PCM WAV; 22050 Hz mono is best.`),
+    h('table', {}, rows.length ? rows : h('tr', {}, h('td', { class: 'hint' }, 'The profile names no sounds'))),
+    h('div', { class: 'btns' }, up, h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => up.click() }, 'Add sounds from this phone…')));
+}
+async function uploadSounds(files) {
+  if (!files.length || !S.board) return;
+  const total = files.reduce((s, f) => s + f.size, 0), secs = Math.round(total / UP_BPS);
+  for (const f of files) {
+    const b = new Uint8Array(await f.slice(0, 12).arrayBuffer()), tag = String.fromCharCode(...b);
+    if (!tag.startsWith('RIFF') || tag.slice(8, 12) !== 'WAVE') { toast(`${f.name} is not a WAV file. The board plays 16-bit PCM WAV`, 5000); return; }
+  }
+  if (secs > 15 && !confirm(`${kb(total)}: about ${secs} s over Bluetooth. Keep the phone close. Send?`)) return;
+  await busy('Upload', async () => {
+    let done = 0;
+    for (const f of files) {
+      const path = `profiles/${S.dir}/${f.name}`;
+      await S.board.client.put(path, new Uint8Array(await f.arrayBuffer()), a => progress(`Sending ${f.name}: ${Math.round((done + a) / Math.max(1, total) * 100)}%`));
+      done += f.size;
+    }
+    await listProfileFiles();
+    toast(`Sent ${plural(files.length, 'sound')}`);
+  });
+  render();
+}
+
+// ---------- the board's sensor: live angle and calibration, while Setup is open ----------
+// imu.stream sends samples 8 at a time every 40 ms, stamped with the board's clock. They are played into the engine
+// LAG behind the newest, each with its own spacing (as index.html does), so the engine sees them evenly.
+const LAG = 100;   // ms
+function syncStream() {
+  const want = !!S.board && S.tab === 'setup' && !S.imu.unsupported && !document.hidden;
+  if (want !== S.imu.on) setStream(want);
+}
+function setStream(on) {
+  const B = S.imu; B.on = on;
+  if (on) Object.assign(B, { q: [], off: null, lastBt: null, seen: 0 });
+  if (!S.board) return;
+  S.board.client.request('imu.stream', { hz: on ? 200 : 0 }).catch(e => {
+    if (!on) return;
+    B.on = false;
+    if (/unknown op/.test(e.message)) { B.unsupported = true; if (S.tab === 'setup') render(); } else toast(`The board's sensor: ${e.message}`);
+  });
+}
+function onImu(ev) {
+  const B = S.imu, t = ev.t || [], a = ev.a || [], g = ev.g || [];
+  if (!B.on || !t.length) return;
+  for (let i = 0; i < t.length; i++) {
+    const j = 3 * i;
+    B.q.push({ bt: t[i] / 1000, a: [a[j] / 1000, a[j + 1] / 1000, a[j + 2] / 1000], g: [g[j] / 10, g[j + 1] / 10, g[j + 2] / 10] });
+  }
+  if (B.q.length > 2000) B.q.splice(0, B.q.length - 2000);
+  const target = now() - t[t.length - 1] / 1000 + LAG;
+  if (B.off == null || Math.abs(target - B.off) > 500) B.off = target;
+  else B.off = target < B.off ? target : B.off + (target - B.off) * 0.01;
+  B.seen = now();
+}
+function frame() {
+  const t = now(), B = S.imu;
+  if (Eng.f && B.on && B.off != null) {
+    while (B.q.length && B.q[0].bt <= t - B.off) {
+      const s = B.q.shift();
+      const dt = B.lastBt != null && s.bt > B.lastBt ? Math.min(0.05, (s.bt - B.lastBt) / 1000) : 0.005;
+      B.lastBt = s.bt;
+      Eng.f.motion(s.bt + B.off, s.a[0], s.a[1], s.a[2], s.g[0], s.g[1], s.g[2], dt);
+    }
+    Eng.f.advance(t); Eng.f.drain();
+    live(JSON.parse(Eng.f.state()), t);
+  }
+  requestAnimationFrame(frame);
+}
+function live(st, t) {
+  const p = $('#livePitch'); if (!p) return;
+  const fresh = t - S.imu.seen < 500;
+  p.textContent = fresh ? `${st.pitch.toFixed(0)}°` : '–'; $('#liveRoll').textContent = fresh ? `${st.roll.toFixed(0)}°` : '–';
+  $('#liveNote').textContent = fresh ? 'Tip the nose up: the pitch should rise. Roll to the right: the roll should rise.' : 'Waiting for the board\'s sensor…';
+  if (!S.cal) return;
+  const c = st.cal || {};
+  if (c.step === 'done') {
+    S.cal = false; Eng.f.calCancel();
+    S.cfg.imu = c.imu; changed(); recheck(); render();
+    toast(`Calibrated: tipped ${c.tilt_deg}°. Check it: tip the nose up and the pitch should rise. Then save`, 6000);
+    return;
+  }
+  $('#calStep').textContent = c.step === 'tilt' ? 'Step 2 of 2: tip the nose up 30° or more, without rolling it, and hold it still' : 'Step 1 of 2: hold it level and upright, and keep it still';
+  $('#calBar').style.width = `${Math.round((c.progress || 0) * 100)}%`;
+  $('#calMsg').textContent = c.msg || (c.still ? 'still' : 'moving');
+}
+
+// ---------- start-up ----------
+function loadScript(src) { return new Promise((res, rej) => { const s = h('script', { src }); s.onload = res; s.onerror = () => rej(new Error(`${src} did not load`)); document.head.append(s); }); }
+(async function start() {
+  document.querySelectorAll('nav button').forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
+  $('#chip').onclick = () => { if (S.board) setTab('board'); };
+  $('#cBtn').onclick = () => connect();
+  $('#cRe').onclick = () => connect(S.device);
+  window.addEventListener('beforeunload', e => {
+    if (dirty().any) { e.preventDefault(); e.returnValue = ''; }
+    if (S.board) S.board.disconnect();
+  });
+  document.addEventListener('visibilitychange', syncStream);
+  if (DEMO) { try { await loadScript('demo.js'); } catch (e) { toast(e.message); } document.title += ' (demo)'; }
+  renderConnect();
+  try { await Eng.start(); } catch (e) { toast(e.message, 5000); }
+  requestAnimationFrame(frame);
+  const q = new URLSearchParams(location.search);
+  if (DEMO && q.has('auto')) { await connect(); if (q.get('tab')) setTab(q.get('tab')); for (const k of (q.get('open') || '').split(',').filter(Boolean)) S.open.add(k); render(); }
+})();
+</script>
+</body>
+</html>

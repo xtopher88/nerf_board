@@ -21,7 +21,7 @@ prop is calibrated.
 
 ## Using the simulator
 
-Open `web/index.html` in Chrome or Edge. It needs no server and no network, only `engine.js` in the same folder. Firefox works too, except
+Open `web/index.html` in Chrome or Edge. It needs no server and no network, only `engine.js` and `format.js` in the same folder. Firefox works too, except
 that it cannot do Bluetooth later.
 
 1. **Pull the trigger to turn it on:** press Space, or hold the TRIGGER button with the mouse. M is the mode button. As on the board, the pull
@@ -216,7 +216,8 @@ turns, and recordings will show whether it is worth adding.
 
 ## Building the page
 
-`web/index.html` is edited by hand, except for two generated parts:
+`web/index.html` is edited by hand. The format tables the editor is built from (effects, actions, motion types) are in
+`web/format.js`, shared with the phone page, `web/phone.html`. Two parts of the page are generated:
 
 ```powershell
 py -3 tools/web_engine.py --test   # compile the engine to web/engine.js (needs emsdk), then run its Node test

@@ -101,6 +101,23 @@ and counters: requests, errors, bad frames, bytes, dropped bytes and notificatio
   - **Open the board's profile** reads the active profile and its sounds into the page, and the LEDs and mounting
     from `config.json`.
 
+**The phone page,** `web/phone.html` (https://xtopher88.github.io/nerf_board/phone.html), is for changing a board
+from a phone: no simulator, and it works on the board's files directly.
+
+- **Board:** status, restart and a test command. After a restart it reconnects to the same board by itself.
+- **Setup** (`config.json`): the active profile, the LEDs (count, colour order, current limits, groups) and the
+  mounting. **Red, Green, Blue** and each group's **Light** run `led.type`, `led.fill` and `led.set` with the
+  settings as edited, before they are saved. **Calibrate** uses the board's own sensor (`imu.stream`), as on the
+  computer page. When only `"profile"` changes, `config.json` keeps its comments; any other change writes it whole.
+- **Profile:** any profile under `profiles/` on the board: its modes, rules, motions, sequences and ammo, with the
+  profile's sounds against the files in its folder. **▶** plays a sound on the board (`snd.play`). Sounds can be
+  added from the phone.
+- Nothing is written until **Save**. The engine (`engine.js`) checks every change against the setup first.
+  Unsaved changes stay on the page if the board disconnects, until it reconnects.
+- `phone.html?demo` runs it against a pretend board (`web/demo.js`), with no Bluetooth. `web/test/phone_test.html`
+  drives the page against that board in a browser (edit, save, read back, calibrate, restart): see the file for
+  how to run it headless.
+
 Web Bluetooth needs https or localhost, and Chrome or Edge (Chrome on Android too). **The page is published at
 https://xtopher88.github.io/nerf_board/** by `.github/workflows/pages.yml` whenever `web/` changes on `main`, after
 `web/test/link_test.js` and the engine smoke test pass. To try local changes:
@@ -139,3 +156,4 @@ From the rev B board to a Windows 11 PC with a MediaTek adapter, on 2026-12-11:
 | `ble.cpp` | NimBLE: GATT service, advertising, notifications |
 | `../../config/ble.defaults` | NimBLE settings |
 | `web/link.js`, `web/ble.js`, `web/board.js` | The page's side (see [The web page](#the-web-page)) |
+| `web/phone.html`, `web/demo.js` | The phone page, and its pretend board |
