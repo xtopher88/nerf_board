@@ -237,55 +237,62 @@
   }
   // One connection. write(u8) sends bytes and returns a promise; the transport calls receive(u8) with what the board
   // sends and close(reason) when the link drops. Requests go one at a time, each after the last reply (the protocol's
-  // flow control), in the order they were asked for.
+  // flow control), in the order they were asked for. put() alone may have a second file.write in flight (opts.depth).
   class Client {
     constructor(write, opts = {}) {
       this.write = write;
       this.timeoutMs = opts.timeoutMs || 10000;
       this.onEvent = opts.onEvent || (() => {});
       this.onLog = opts.onLog || (() => {});
-      this.seq = 0; this.pending = null; this.queue = Promise.resolve(); this.closed = null;
-      this.hello = null; this.stats = { requests: 0, replies: 0, events: 0, bad: 0, bytesIn: 0, bytesOut: 0 };
+      this.seq = 0; this.pending = new Map(); this.queue = Promise.resolve(); this.writes = Promise.resolve(); this.closed = null;
+      this.hello = null; this.stats = { requests: 0, replies: 0, events: 0, bad: 0, bytesIn: 0, bytesOut: 0, maxPending: 0 };
       this.reader = new FrameReader((t, s, b) => this._frame(t, s, b), why => { this.stats.bad++; this.onLog(`dropped a frame from the board: ${why}`); });
     }
     receive(u8) { this.stats.bytesIn += u8.length; this.reader.feed(u8); }
     close(reason = 'disconnected') {
       if (this.closed) return;
       this.closed = reason;
-      if (this.pending) { const p = this.pending; this.pending = null; clearTimeout(p.timer); p.reject(new LinkError(`${p.op}: ${reason}`)); }
+      for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new LinkError(`${p.op}: ${reason}`)); }
+      this.pending.clear();
     }
     _frame(type, seq, body) {
       let msg;
       try { msg = mpUnpack(body); } catch (e) { this.stats.bad++; this.onLog(`undecodable frame: ${e.message}`); return; }
       if (type === REPLY) {
-        const p = this.pending;
-        if (!p || p.seq !== seq) { this.onLog(`late reply ${seq} ignored`); return; }
-        this.pending = null; clearTimeout(p.timer); this.stats.replies++;
+        const p = this.pending.get(seq);
+        if (!p) { this.onLog(`late reply ${seq} ignored`); return; }
+        this.pending.delete(seq); clearTimeout(p.timer); this.stats.replies++;
         p.resolve(msg);
       } else if (type === EVENT) { this.stats.events++; this.onEvent(msg); }
     }
     // request('file.read', {path, at, len}) resolves to the reply. A reply with ok false rejects with LinkError,
     // unless opts.check is false. opts.timeoutMs overrides the default.
-    request(op, args = {}, opts = {}) {
-      const run = () => this._send(op, args, opts);
-      const p = this.queue.then(run, run);
+    request(op, args = {}, opts = {}) { return this._exclusive(() => this._send(op, args, opts)); }
+    // Runs fn when every request asked for before it is done, and holds back the ones after it until fn is done.
+    _exclusive(fn) {
+      const p = this.queue.then(fn, fn);
       this.queue = p.catch(() => {});
       return p;
     }
-    _send(op, args, opts) {
+    // Sends one request and resolves to its reply. Frames are written whole, one after another, even when two
+    // requests are in flight.
+    _send(op, args, opts = {}) {
       if (this.closed) return Promise.reject(new LinkError(`${op}: ${this.closed}`));
       this.seq = (this.seq % 255) + 1;
       const seq = this.seq, frame = frameEncode(REQUEST, seq, mpPack({ op, ...args })), ms = opts.timeoutMs || this.timeoutMs;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
-          if (this.pending && this.pending.seq === seq) { this.pending = null; reject(new LinkError(`${op}: no reply in ${ms / 1000} s`)); }
+          if (this.pending.get(seq)) { this.pending.delete(seq); reject(new LinkError(`${op}: no reply in ${ms / 1000} s`)); }
         }, ms);
-        this.pending = { seq, op, timer, reject, resolve: msg => {
+        this.pending.set(seq, { op, timer, reject, resolve: msg => {
           if (opts.check !== false && !msg.ok) reject(new LinkError(`${op}: ${msg.error || 'failed'}`, msg)); else resolve(msg);
-        } };
+        } });
+        this.stats.maxPending = Math.max(this.stats.maxPending, this.pending.size);
         this.stats.requests++; this.stats.bytesOut += frame.length;
-        Promise.resolve(this.write(frame)).catch(e => {
-          if (this.pending && this.pending.seq === seq) { this.pending = null; clearTimeout(timer); reject(new LinkError(`${op}: ${e.message || e}`)); }
+        const w = this.writes.then(() => this.write(frame));
+        this.writes = w.catch(() => {});
+        w.catch(e => {
+          if (this.pending.get(seq)) { this.pending.delete(seq); clearTimeout(timer); reject(new LinkError(`${op}: ${e.message || e}`)); }
         });
       });
     }
@@ -297,19 +304,39 @@
     exec(line) { return this.request('exec', { line }, { timeoutMs: 15000 }); }
     async list(path = '') { return (await this.request('file.list', { path })).entries || []; }
     remove(path) { return this.request('file.delete', { path }); }
+    // A file or folder to a new name (file.rename). The board refuses if the new name is taken.
+    rename(path, to) { return this.request('file.rename', { path, to }); }
     reboot() { return this.request('reboot'); }
+    // The motion stream: hz 1 to 200 starts "imu" events, 0 stops them.
+    imuStream(hz) { return this.request('imu.stream', { hz }); }
+    // The sensors stream: true starts "sense" events (both buttons, battery, USB, charger) on each change, false stops
+    // them. The reply holds the state now: {on, t, trigger, side, mv, pct, usb, charge}.
+    senseStream(on) { return this.request('sense.stream', { on: !!on }); }
     // Whole file to the board: chunks to <path>.part, then a commit with the size and CRC-32. The old file stays if
-    // anything goes wrong. progress(sent, total) after each chunk.
-    async put(path, data, progress) {
+    // anything goes wrong. progress(sent, total) after each chunk's reply. opts.depth 2 sends the next chunk before the
+    // last reply is back, so the radio works while the board writes flash: the board handles requests in order from a
+    // 20 KB receive buffer, which holds two (components/link/README.md).
+    put(path, data, progress, opts = {}) {
       if (typeof data === 'string') data = utf8.encode(data);
-      let at = 0;
-      do {
-        const piece = data.subarray(at, at + this.chunk);
-        await this.request('file.write', { path, at, data: piece });
-        at += piece.length;
-        if (progress) progress(at, data.length);
-      } while (at < data.length);
-      return this.request('file.commit', { path, size: data.length, crc32: crc32(data) });
+      const depth = Math.max(1, Math.min(2, opts.depth | 0 || 1));
+      return this._exclusive(async () => {
+        const waiting = [];
+        let at = 0, err = null;
+        const settle = async () => {
+          const r = await waiting.shift().catch(e => ({ ok: false, error: e.message.replace(/^file\.write: /, ''), thrown: e }));
+          if (!r.ok && !err) err = r.thrown || new LinkError(`file.write: ${r.error || 'failed'}`, r);
+          if (progress && !err) progress(Math.min(at, data.length), data.length);
+        };
+        do {
+          const piece = data.subarray(at, at + this.chunk);
+          waiting.push(this._send('file.write', { path, at, data: piece }, { check: false }));
+          at += piece.length;
+          while (waiting.length >= depth || (at >= data.length && waiting.length)) await settle();
+        } while (!err && at < data.length);
+        while (waiting.length) await settle();
+        if (err) throw err;
+        return this._send('file.commit', { path, size: data.length, crc32: crc32(data) });
+      });
     }
     async get(path, progress) {
       const parts = []; let got = 0;

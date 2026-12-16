@@ -8,7 +8,9 @@
     py -3 tools/nerf_link.py get <path> [local]           copy a file from the board
     py -3 tools/nerf_link.py put <local> <path>           copy a file to the board (atomic: .part, then commit)
     py -3 tools/nerf_link.py rm <path>
+    py -3 tools/nerf_link.py mv <path> <to>               rename a file or folder on the board (file.rename)
     py -3 tools/nerf_link.py imu [seconds] [hz] [file]    stream the motion sensor as CSV (imu.stream), default 5 s at 200 Hz
+    py -3 tools/nerf_link.py sense [seconds]              print the buttons, battery, USB and charger on each change (sense.stream)
     py -3 tools/nerf_link.py test [--report FILE]         run the link test suite against a board and write a report
     py -3 tools/nerf_link.py --vectors                    rewrite firmware/test/host/link_vectors.json
     py -3 tools/nerf_link.py --selftest                   check this file's codec against the shared vectors
@@ -283,16 +285,25 @@ VECTOR_INPUTS = [
     ("nested", 4, '{"op":"x","list":[1,"two",[3,{"a":[]}]],"empty":{}}'),
     ("long_string", 5, '{"op":"exec","line":"' + "led.fill 0 0 40 " * 4 + '"}'),
     ("seq_255_zero_rich", 255, '{"op":"\\u0000\\u0000","z":0}'),
+    ("sense_stream", 6, '{"op":"sense.stream","on":true}'),
+    # An event, as the board sends it (type 3, seq 0): test_link.cpp builds the same bytes with write_sense().
+    ("sense_event", 0, '{"ev":"sense","t":123456,"trigger":true,"side":false,"mv":3880,"pct":68,"usb":true,'
+                       '"charge":"charging"}', EVENT),
 ]
 
 
 def make_vectors() -> dict:
     vs = []
-    for name, seq, text in VECTOR_INPUTS:
+    for name, seq, text, *rest in VECTOR_INPUTS:
+        ftype = rest[0] if rest else REQUEST
         mp = mp_pack(json.loads(text))
-        vs.append({"name": name, "json": text, "seq": seq, "msgpack": mp.hex(), "frame": frame_encode(REQUEST, seq, mp).hex()})
+        v = {"name": name, "json": text, "seq": seq, "msgpack": mp.hex(), "frame": frame_encode(ftype, seq, mp).hex()}
+        if ftype != REQUEST:
+            v["type"] = ftype
+        vs.append(v)
     return {"about": "Written by tools/nerf_link.py --vectors. Checked by the host tests (test_link.cpp), "
-                     "web/test/link_test.js and nerf_link.py --selftest.", "vectors": vs}
+                     "web/test/link_test.js and nerf_link.py --selftest. type: 1 request (when left out), 3 event.",
+            "vectors": vs}
 
 
 def selftest() -> int:
@@ -315,9 +326,11 @@ def selftest() -> int:
     for v in doc["vectors"]:
         mp = mp_pack(json.loads(v["json"]))
         check(mp.hex() == v["msgpack"], f"msgpack {v['name']}")
-        check(frame_encode(REQUEST, v["seq"], mp).hex() == v["frame"], f"frame {v['name']}")
+        ftype = v.get("type", REQUEST)
+        check(frame_encode(ftype, v["seq"], mp).hex() == v["frame"], f"frame {v['name']}")
         frames = FrameReader().feed(bytes.fromhex(v["frame"]))
-        check(len(frames) == 1 and mp_unpack(frames[0][2]) == json.loads(v["json"]), f"decode {v['name']}")
+        check(len(frames) == 1 and frames[0][0] == ftype and mp_unpack(frames[0][2]) == json.loads(v["json"]),
+              f"decode {v['name']}")
     # Cut a stream of all frames at every byte.
     stream = b"".join(bytes.fromhex(v["frame"]) for v in doc["vectors"])
     for cut in range(1, len(stream) + 1, 3):
@@ -374,13 +387,21 @@ class Link:
         for i in range(0, len(data), self.write_size):
             await self.client.write_gatt_char(self.rx_char, data[i:i + self.write_size], response=response)
 
-    async def request(self, op: str, timeout: float = 10.0, check: bool = True, **kw) -> dict:
+    async def send_request(self, op: str, **kw) -> tuple[int, asyncio.Future]:
+        """Sends a whole request and returns (seq, future of its reply), without waiting for the reply."""
         self.seq = (self.seq % 255) + 1
         seq = self.seq
         fut = asyncio.get_running_loop().create_future()
         self.pending[seq] = fut
         try:
             await self.send_raw(frame_encode(REQUEST, seq, mp_pack({"op": op, **kw})))
+        except Exception:
+            self.pending.pop(seq, None)
+            raise
+        return seq, fut
+
+    async def wait_reply(self, op: str, seq: int, fut: asyncio.Future, timeout: float = 10.0, check: bool = True) -> dict:
+        try:
             reply = await asyncio.wait_for(fut, timeout)
         except asyncio.TimeoutError:
             raise LinkError(f"{op}: no reply in {timeout} s") from None
@@ -390,19 +411,37 @@ class Link:
             raise LinkError(f"{op}: {reply.get('error')}")
         return reply
 
+    async def request(self, op: str, timeout: float = 10.0, check: bool = True, **kw) -> dict:
+        seq, fut = await self.send_request(op, **kw)
+        return await self.wait_reply(op, seq, fut, timeout, check)
+
     # ---- files ----
 
-    async def put(self, data: bytes, path: str, progress=None) -> dict:
+    async def put(self, data: bytes, path: str, progress=None, depth: int = 1) -> dict:
+        """Chunks to <path>.part, then a commit with the size and CRC-32. depth 2 sends the next chunk before the last
+        reply comes back: the board handles requests in order from its 20 KB receive buffer, which holds two."""
         chunk = int(self.hello.get("chunk", 512)) if hasattr(self, "hello") else 512
+        depth = max(1, min(2, depth))
+        waiting: list[tuple[int, asyncio.Future]] = []
         at = 0
+        error = None
         while True:
             piece = data[at:at + chunk]
-            await self.request("file.write", path=path, at=at, data=piece)
+            waiting.append(await self.send_request("file.write", path=path, at=at, data=piece))
             at += len(piece)
-            if progress:
-                progress(at, len(data))
-            if at >= len(data):
+            while len(waiting) >= depth or (at >= len(data) and waiting):
+                seq, fut = waiting.pop(0)
+                r = await self.wait_reply("file.write", seq, fut, check=False)
+                if not r.get("ok") and error is None:
+                    error = r.get("error")
+                if progress:
+                    progress(min(at, len(data)), len(data))
+            if error is not None or at >= len(data):
                 break
+        for seq, fut in waiting:  # after an error: let the replies to chunks already sent come in
+            await self.wait_reply("file.write", seq, fut, check=False)
+        if error is not None:
+            raise LinkError(f"file.write: {error}")
         return await self.request("file.commit", path=path, size=len(data), crc32=crc32(data))
 
     async def get(self, path: str) -> bytes:
@@ -439,6 +478,35 @@ async def imu_stream(L: Link, seconds: float, hz: int = 200) -> tuple[list[tuple
     return rows, lost[0]
 
 
+async def sense_stream(L: Link, seconds: float, on_state=None) -> list[dict]:
+    """sense.stream for a while: the reply's state, then each "sense" event. Returns them all, the reply first."""
+    got: list[dict] = []
+
+    def on_event(ev):
+        if ev.get("ev") == "sense":
+            got.append(ev)
+            if on_state:
+                on_state(ev)
+
+    L.on_event = on_event
+    try:
+        r = await L.request("sense.stream", on=True)
+        got.insert(0, r)
+        if on_state:
+            on_state(r)
+        await asyncio.sleep(seconds)
+    finally:
+        await L.request("sense.stream", on=False, check=False)
+        await asyncio.sleep(0.1)
+        L.on_event = None
+    return got
+
+
+def sense_line(s: dict) -> str:
+    return (f"{s.get('t', 0) / 1000:9.2f} s  trigger {'DOWN' if s.get('trigger') else 'up  '}  side {'DOWN' if s.get('side') else 'up  '}"
+            f"  battery {s.get('mv', 0)} mV {s.get('pct', 0)} %  USB {'yes' if s.get('usb') else 'no '}  {s.get('charge')}")
+
+
 async def find_board(name: str | None, timeout: float = 8.0):
     from bleak import BleakScanner
 
@@ -464,7 +532,10 @@ class connect:
         from bleak import BleakClient
 
         dev = await find_board(self.name)
-        self.client = BleakClient(dev, timeout=15.0)
+        # Windows keeps a board's services from an earlier connection, and after a firmware change the copy can lack the
+        # config service: read them from the board each time. (2026-12-15: seen once, after an update.)
+        extra = {"winrt": {"use_cached_services": False}} if sys.platform == "win32" else {}
+        self.client = BleakClient(dev, timeout=15.0, **extra)
         t0 = time.monotonic()
         await self.client.connect()
         svc = self.client.services.get_service(SERVICE)
@@ -561,6 +632,19 @@ async def run_tests(name: str | None, report: Path) -> int:
             r = await L.request("imu.stream", hz=500, check=False)
             rec("imu.stream refuses hz 500", r.get("ok") is False, str(r.get("error")))
 
+            # The sensors stream: the reply has every member; then quiet, as nothing changes on the bench.
+            got = await sense_stream(L, 1.0)
+            r = got[0] if got else {}
+            keys = ("on", "t", "trigger", "side", "mv", "pct", "usb", "charge")
+            rec("sense.stream replies with the state", r.get("ok") is True and all(k in r for k in keys) and r.get("on") is True,
+                sense_line(r) if r else "no reply")
+            rec("sense events only on a change", len(got) - 1 <= 2, f"{len(got) - 1} events in 1 s with nothing pressed")
+            extra = []
+            L.on_event = extra.append
+            await asyncio.sleep(0.3)
+            L.on_event = None
+            rec("sense.stream stops", not [e for e in extra if e.get("ev") == "sense"], f"{len(extra)} events after stopping")
+
             # Files: a folder, a write in chunks, read back, commit checks, delete.
             folder = "linktest"
             r = await L.request("file.list", path="/")
@@ -579,6 +663,30 @@ async def run_tests(name: str | None, report: Path) -> int:
             rec("file.list shows it, no .part left", "blob.bin" in names and "blob.bin.part" not in names
                 and names["blob.bin"]["size"] == len(payload), str(list(names)))
 
+            # Two chunks in flight: the same file, faster, and nothing dropped by the board's receive buffer.
+            big = os.urandom(96 * 1024 + 123)
+            before = (await L.request("status"))["status"]["link"]
+            times = {}
+            for depth in (1, 2):
+                t0 = time.monotonic()
+                await L.put(big, f"{folder}/big{depth}.bin", depth=depth)
+                times[depth] = time.monotonic() - t0
+            after = (await L.request("status"))["status"]["link"]
+            back = await L.get(f"{folder}/big2.bin")
+            rec("file.write with 2 chunks in flight", back == big and after["rx_dropped"] == before["rx_dropped"],
+                f"{len(big) // 1024} KB: {len(big) / times[1] / 1024:.1f} KB/s one at a time, "
+                f"{len(big) / times[2] / 1024:.1f} KB/s with 2 in flight; rx_dropped {before['rx_dropped']} -> {after['rx_dropped']}")
+
+            # Rename: to a new name in a new folder, never over a file that is there.
+            r = await L.request("file.rename", path=f"{folder}/big1.bin", to=f"{folder}/sub/moved.bin", check=False)
+            r2 = await L.request("file.list", path=f"{folder}/sub")
+            rec("file.rename into a new folder", r.get("ok") is True and [e["name"] for e in r2.get("entries", [])] == ["moved.bin"],
+                str(r.get("error") or [e["name"] for e in r2.get("entries", [])]))
+            r = await L.request("file.rename", path=f"{folder}/big2.bin", to=f"{folder}/sub/moved.bin", check=False)
+            rec("file.rename refuses to replace a file", r.get("ok") is False and "exists" in str(r.get("error")), str(r.get("error")))
+            r = await L.request("file.rename", path=f"{folder}/nope.bin", to=f"{folder}/x.bin", check=False)
+            rec("file.rename of a missing file fails", r.get("ok") is False, str(r.get("error")))
+
             await L.request("file.write", path=f"{folder}/bad.txt", at=0, data=b"hello")
             r = await L.request("file.commit", path=f"{folder}/bad.txt", size=5, crc32=1234, check=False)
             rec("commit with a wrong CRC is refused", r.get("ok") is False, str(r.get("error")))
@@ -589,7 +697,8 @@ async def run_tests(name: str | None, report: Path) -> int:
             r = await L.request("file.read", path="../etc/passwd", at=0, len=10, check=False)
             rec("paths outside the drive are refused", r.get("ok") is False, str(r.get("error")))
 
-            for p in (f"{folder}/blob.bin", f"{folder}/bad.txt.part", folder):
+            for p in (f"{folder}/blob.bin", f"{folder}/bad.txt.part", f"{folder}/big2.bin", f"{folder}/sub/moved.bin",
+                      f"{folder}/sub", folder):
                 await L.request("file.delete", path=p, check=False)
             r = await L.request("file.list", path="/")
             rec("cleaned up", folder not in [e["name"] for e in r.get("entries", [])])
@@ -634,7 +743,11 @@ async def amain(a) -> int:
     if a.cmd == "test":
         return await run_tests(a.name, Path(a.report))
     async with connect(a.name) as L:
-        if a.cmd == "hello":
+        if a.cmd == "sense":
+            secs = float(a.args[0]) if a.args else 30.0
+            print(f"press the buttons, plug USB in and out ({secs:.0f} s)")
+            await sense_stream(L, secs, on_state=lambda s: print(sense_line(s), flush=True))
+        elif a.cmd == "hello":
             print(json.dumps(L.hello, indent=2))
         elif a.cmd == "status":
             print(json.dumps((await L.request("status"))["status"], indent=2))
@@ -655,10 +768,12 @@ async def amain(a) -> int:
         elif a.cmd == "put":
             data = Path(a.args[0]).read_bytes()
             t0 = time.monotonic()
-            await L.put(data, a.args[1], progress=lambda d, n: print(f"\r{d}/{n}", end="", flush=True))
+            await L.put(data, a.args[1], progress=lambda d, n: print(f"\r{d}/{n}", end="", flush=True), depth=a.depth)
             print(f"\n{len(data)} bytes in {time.monotonic() - t0:.1f} s")
         elif a.cmd == "rm":
             await L.request("file.delete", path=a.args[0])
+        elif a.cmd == "mv":
+            await L.request("file.rename", path=a.args[0], to=a.args[1])
         elif a.cmd == "imu":
             secs = float(a.args[0]) if a.args else 5.0
             hz = int(a.args[1]) if len(a.args) > 1 else 200
@@ -676,10 +791,11 @@ async def amain(a) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", nargs="?", choices=["scan", "hello", "status", "exec", "ls", "get", "put", "rm", "imu", "test"])
+    ap.add_argument("cmd", nargs="?", choices=["scan", "hello", "status", "exec", "ls", "get", "put", "rm", "mv", "imu", "sense", "test"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--name", help="the board's Bluetooth name, e.g. NERF-1A2B (default: the first one found)")
     ap.add_argument("--report", default=str(ROOT / "build" / "link_test_report.md"))
+    ap.add_argument("--depth", type=int, default=1, help="put: file.write chunks in flight, 1 or 2")
     ap.add_argument("--vectors", action="store_true", help="rewrite the shared test vectors")
     ap.add_argument("--selftest", action="store_true", help="check the codec against the shared vectors")
     a = ap.parse_args()

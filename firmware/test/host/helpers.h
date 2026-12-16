@@ -35,33 +35,43 @@ inline engine::BoardConfig example_board() {
     return b;
 }
 
-// Records every output as a line, such as "1000 play fire1.wav" or "1000 event trigger.press [M0#0]".
+// Records every output as a line, such as "1000 play fire1.wav", "1000 event trigger.press [Fire]" or
+// "1000 page Fire start". play() returns ids 1, 2, 3 ... and ids lists them in order.
 struct Recorder : engine::Sink {
     std::vector<std::string> lines;
     std::vector<std::string> sounds;  // file names played, in order
+    std::vector<uint32_t> ids;        // the id given to each
+    const engine::Profile* prof = nullptr;  // for page names
+    uint32_t next_id = 0;
+    bool silent = false;  // play() returns 0: no sound plays
     int offs = 0;
 
-    void play(int64_t t, const engine::SoundCmd& c) override {
+    std::string page_name(int i) const {
+        if (prof && i >= 0 && i < static_cast<int>(prof->pages.size())) return prof->pages[static_cast<size_t>(i)].name;
+        return "#" + std::to_string(i);
+    }
+    uint32_t play(int64_t t, const engine::SoundCmd& c) override {
         std::string s = std::to_string(t) + " play " + c.file;
         if (c.loop) s += " loop";
         if (!c.channel.empty()) s += " ch=" + c.channel;
         lines.push_back(s);
         sounds.push_back(c.file);
+        const uint32_t id = silent ? 0 : ++next_id;
+        ids.push_back(id);
+        return id;
     }
     void stop(int64_t t, const std::string& target) override { lines.push_back(std::to_string(t) + " stop " + target); }
     void power_off(int64_t t) override {
         lines.push_back(std::to_string(t) + " off");
         ++offs;
     }
-    void event(int64_t t, const std::string& name, const engine::EventInfo&,
-               const std::vector<engine::RuleRef>& fired) override {
+    void event(int64_t t, const std::string& name, const std::vector<int>& started) override {
         std::string s = std::to_string(t) + " event " + name + " [";
-        for (size_t i = 0; i < fired.size(); ++i) {
-            if (i) s += ",";
-            s += (fired[i].scope < 0 ? std::string("P") : "M" + std::to_string(fired[i].scope)) + "#" +
-                 std::to_string(fired[i].index);
-        }
+        for (size_t i = 0; i < started.size(); ++i) s += (i ? "," : "") + page_name(started[i]);
         lines.push_back(s + "]");
+    }
+    void page(int64_t t, int page, engine::PageEvent e) override {
+        lines.push_back(std::to_string(t) + " page " + page_name(page) + " " + engine::name(e));
     }
     void motion(int64_t t, const std::string& name) override { lines.push_back(std::to_string(t) + " motion " + name); }
 
@@ -84,5 +94,6 @@ struct Recorder : engine::Sink {
     void clear() {
         lines.clear();
         sounds.clear();
+        ids.clear();
     }
 };

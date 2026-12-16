@@ -208,8 +208,8 @@ To put the ESP32-S3 into bootloader mode, use either method:
 | [pcb/](pcb/) | KiCad 10 project. Its schematic and board files are generated, so [do not edit them by hand](docs/schematic.md#changing-it) |
 | [design.py](design.py) and [board.yaml](board.yaml) | The circuit, and the board's size, placement and design rules |
 | [docs/schematic.md](docs/schematic.md) | Schematic guide and GPIO table |
-| [web/index.html](web/index.html) and [docs/modes.md](docs/modes.md) | Profile builder and PC simulator (prototype): what the lights and sounds do for each button and motion |
-| [web/phone.html](web/phone.html) | Phone page: connect to a board over Bluetooth and change its setup (LEDs, mounting) and profiles. [Published](https://xtopher88.github.io/nerf_board/phone.html); `?demo` runs it with no board |
+| [web/index.html](web/index.html) and [docs/blocks.md](docs/blocks.md) | Profile builder (pages of blocks, in Blockly) and PC simulator (prototype): what the lights and sounds do for each button and motion. [docs/modes.md](docs/modes.md) is the earlier format, modes and rules |
+| [web/phone.html](web/phone.html) | Phone page: connect to a board over Bluetooth and change its setup (LEDs, mounting), sounds and profiles, and watch its sensors. [Published](https://xtopher88.github.io/nerf_board/phone.html); `?demo` runs it with no board |
 | [docs/rev-b.md](docs/rev-b.md) | What changed for the small board, and how small it can go |
 | [docs/part-selection.md](docs/part-selection.md) | Revision A's part choices. They still apply to the parts both revisions use |
 | [docs/rev-a/](docs/rev-a/) | Revision A's status, layout, ordering and to-do notes |

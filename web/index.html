@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blaster FX: mode builder and simulator</title>
+<title>Blaster FX: profile builder and simulator</title>
 <style>
 :root{--bg:#101318;--panel:#181d24;--panel2:#1f252e;--line:#2b333e;--text:#d9dfe7;--muted:#8a96a4;--accent:#4fa3ff;--ok:#4cc38a;--warn:#e3a43a;--err:#ff6262;--x:#ff6b6b;--y:#5fd47f;--z:#62a8ff}
 *{box-sizing:border-box}
@@ -27,22 +27,23 @@ main{display:grid;grid-template-columns:minmax(440px,1.1fr) minmax(420px,1fr);he
 #problems{padding:6px 12px;border-bottom:1px solid var(--line);max-height:110px;overflow:auto;font-size:12px}
 #problems .err{color:var(--err)}#problems .warn{color:var(--warn)}#problems .okm{color:var(--ok)}
 #edBody{flex:1;overflow:auto;padding:10px 12px 40px}
+/* the block editor (blocks.js) */
+#edBlocks{flex:1;display:flex;flex-direction:column;min-height:0}
+#edBlocks[hidden],#edBody[hidden]{display:none}
+.bfx-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 12px;border-bottom:1px solid var(--line)}
+.bfx-bar select{max-width:16em}.bfx-idle{color:var(--muted);font-size:12px;display:inline-flex;gap:4px;align-items:center}
+.bfx-canvas{flex:1;min-height:420px;position:relative}
 #sim{overflow:auto;padding:10px 14px 30px;height:100%}
 .hint{color:var(--muted);font-size:12px;margin:4px 0 8px}
-.subtabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
-.subtabs button.active-mode::after{content:" ●";color:var(--ok)}
-.rule,.mcard,.seq{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 8px;margin:0 0 8px;transition:border-color .15s,box-shadow .15s}
+.mcard{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 8px;margin:0 0 8px;transition:border-color .15s,box-shadow .15s}
 .hit{border-color:var(--ok)!important;box-shadow:0 0 0 2px rgba(76,195,138,.25)}
 .rhead{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .lbl{color:var(--muted);font-size:12px}
-.cond{width:190px}
 .grow{flex:1}
 .tools{margin-left:auto;display:flex;gap:2px}
 .tools button{padding:1px 6px;font-size:12px;background:transparent;border-color:transparent;color:var(--muted)}
 .tools button:hover{color:var(--text);border-color:var(--line)}
-.rep{display:flex;gap:8px;align-items:center;margin:5px 0 2px;flex-wrap:wrap}
 .minibtn{font-size:11px;padding:1px 7px;color:var(--muted);background:transparent}
-.actions{margin:6px 0 0 14px;border-left:2px solid var(--line);padding-left:8px}
 .act{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:3px 0}
 .act>select:first-child{font-weight:600;min-width:72px}
 label.f{display:inline-flex;align-items:center;gap:4px}
@@ -52,7 +53,6 @@ label.chk{cursor:pointer}
 .addrow button,.addrow select{font-size:12px;padding:2px 8px}
 .params{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
 .mname{width:120px;font-weight:600}
-.modehead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:6px 8px;background:var(--panel2);border-radius:8px}
 textarea.json{width:100%;height:calc(100vh - 230px);min-height:300px;font:12px/1.45 ui-monospace,Consolas,monospace;white-space:pre}
 table.snd{border-collapse:collapse;width:100%}
 table.snd td,table.snd th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;font-size:12px}
@@ -81,7 +81,7 @@ summary{cursor:pointer;font-weight:600}
 h3{font-size:13px;margin:12px 0 6px;display:flex;gap:10px;align-items:center}
 h3 label{font-weight:400;color:var(--muted);font-size:12px}
 #log{font:12px/1.5 ui-monospace,Consolas,monospace;background:#0b0e12;border:1px solid var(--line);border-radius:8px;padding:6px 8px;height:220px;overflow:auto}
-#log .t{color:#5d6976}#log .ev{color:#9fd0ff}#log .none{color:#5d6976}#log .sys{color:var(--warn)}#log .fired{color:var(--ok)}
+#log .t{color:#5d6976}#log .ev{color:#9fd0ff}#log .none{color:#5d6976}#log .sys{color:var(--warn)}#log .fired{color:var(--ok)}#log .pg{color:#b59cff}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#24364d;border:1px solid var(--accent);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
 #toast.show{opacity:1}
 #drop{position:fixed;inset:0;background:rgba(79,163,255,.12);border:3px dashed var(--accent);display:none;align-items:center;justify-content:center;font-size:20px;z-index:8;pointer-events:none}
@@ -106,7 +106,7 @@ code{background:#0e1115;border-radius:4px;padding:0 4px}
 <body>
 <div id="phoneTip">On a phone? <a href="phone.html">Open the phone page</a>: connect to a board and change its setup and profile.</div>
 <header>
-  <h1>Blaster FX <small>mode builder and simulator: prototype</small></h1>
+  <h1>Blaster FX <small>profile builder and simulator: prototype</small></h1>
   <select id="exampleSel" title="Load an example profile">
     <option value="">Load example…</option>
     <option value="rifle">Rifle (three fire modes, rack to reload)</option>
@@ -129,21 +129,23 @@ code{background:#0e1115;border-radius:4px;padding:0 4px}
     <div id="tabs"></div>
     <div id="problems"></div>
     <div id="edBody"></div>
+    <div id="edBlocks" hidden></div>
   </section>
   <section id="sim">
     <div class="simtop">
       <button id="pwr" class="pwr">Power on</button>
-      <div class="stat"><span class="k">Mode</span><b id="stMode">–</b></div>
-      <div class="stat"><span class="k">Ammo</span><b id="stAmmo">–</b></div>
+      <div class="stat" title="The state page running now"><span class="k">Page</span><b id="stPage">–</b></div>
+      <div class="stat" title="The profile's variables"><span class="k">Variables</span><b id="stVars">–</b></div>
       <div class="stat"><span class="k">State</span><b id="stState">off</b></div>
+      <div class="stat" title="Pages running, state and background, of 8 at most"><span class="k">Running</span><b id="stRun">–</b></div>
       <div class="stat"><span class="k">Sounds playing</span><b id="stVoices">0 / 4</b></div>
       <div class="stat"><span class="k">Pitch, roll</span><b id="stAtt">0°, 0°</b></div>
     </div>
     <canvas id="ledc"></canvas>
     <div class="ledinfo" id="ledInfo"></div>
     <div class="controls">
-      <button id="btnTrig" class="big">TRIGGER<small>Space</small></button>
-      <button id="btnMode" class="big">MODE<small>M</small></button>
+      <button id="btnTrig" class="big"><span id="btnTrigName">TRIGGER</span><small>Space</small></button>
+      <button id="btnSide" class="big"><span id="btnSideName">SIDE</span><small>S</small></button>
       <div class="col">
         <label class="f"><span>Battery</span><input id="bat" type="range" min="3.0" max="4.2" step="0.01" value="3.90"><output id="batv">3.90 V</output></label>
         <label class="f chk"><input id="usb" type="checkbox"><span>USB connected (lower LED limit)</span></label>
@@ -210,11 +212,11 @@ code{background:#0e1115;border-radius:4px;padding:0 4px}
         <label class="f"><span>Volume</span><input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label>
         <label class="f chk"><input id="spk" type="checkbox" checked><span>Sound like a small speaker</span></label>
       </div>
-      <div class="hint">The rules, lights, button timing and motion detection are the firmware's own code, compiled to WebAssembly (engine.js).
+      <div class="hint">The pages, lights, button timing and motion detection are the firmware's own code, compiled to WebAssembly (engine.js).
         The LED current is estimated as the firmware will: 20 mA per colour channel at full value, plus 1 mA per LED. Over the limit
         (0.4 A, or 0.15 A on USB) the whole frame is scaled down. Up to 4 sounds play at once; a fifth replaces the oldest.</div>
     </details>
-    <h3>Events <label><input type="checkbox" id="logAll"> show events no rule uses</label><button id="logClear">Clear</button></h3>
+    <h3>Events <label><input type="checkbox" id="logAll"> show events no start block uses, and pages ending</label><button id="logClear">Clear</button></h3>
     <div id="log"></div>
   </section>
 </main>
@@ -223,15 +225,18 @@ code{background:#0e1115;border-radius:4px;padding:0 4px}
 <div id="drop">Drop a profile (.json), a pack (.zip) or sound files</div>
 
 <script src="engine.js"></script>
+<script src="vendor/blockly/blockly_compressed.js"></script>
+<script src="vendor/blockly/msg/en.js"></script>
 <script src="format.js"></script>
+<script src="blocks.js"></script>
 <script src="link.js"></script>
 <script src="ble.js"></script>
 <script>
 'use strict';
 /* =====================================================================================================================
    Blaster FX profile prototype. One file, no build step, no network.
-   Sections: helpers, format tables, examples, condition parser, sound, LEDs, motion, inputs, behaviour engine,
-   editor, files and sharing, start-up.
+   Sections: helpers, examples, sound, LEDs, motion, the engine, buttons, event log, editor (the blocks are
+   blocks.js), files and sharing, start-up.
    ===================================================================================================================== */
 
 // ---------- helpers ----------
@@ -283,24 +288,30 @@ function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
 function download(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 
-// The format tables (FORMAT, EFFECTS, ACTIONS, MOTION_TYPES ...) and stripComments are in format.js, shared with phone.html.
+// The format tables (FORMAT, EFFECTS, MOTION_TYPES ...), forEachBlock and stripComments are in format.js, and the block
+// editor is blocks.js; both are shared with phone.html.
 
 // ---------- examples ----------
 // The examples are the files in firmware/examples, copied in by tools/web_embed.py (a page opened from disk cannot
 // fetch them). Edit the files, then run the tool.
 // BEGIN GENERATED by tools/web_embed.py from firmware/examples. Do not edit here.
 const EXAMPLE_FILES = {
-  "charge_pistol": {"format": "blaster-fx-profile/1", "name": "Charge pistol", "author": "example", "description": "Tap the trigger for a shot. Hold it to charge, and release for a big shot that uses 3. Flick the blaster sideways to reload. Shake it for sparkles. Mode switches between Blast and Stun; hold mode to turn off.", "ammo": {"capacity": 12, "low": 3}, "motions": {"recoil": {"type": "spike", "axis": "-x", "g": 2.5, "cooldown_ms": 150}, "flick": {"type": "turn", "axis": "z", "dps": 350, "min_ms": 40, "cooldown_ms": 600}, "shake": {"type": "shake", "g": 1.5, "count": 3, "within_ms": 800, "cooldown_ms": 1000}, "point_down": {"type": "tilt", "angle": "pitch", "op": "below", "deg": -60, "hold_ms": 600}}, "sequences": {"ready": [{"light": "off", "leds": "muzzle"}, {"light": "bar", "color": "#ffa000", "color2": "#100400", "leds": "bar"}, {"sound": "hum.wav", "loop": true, "channel": "hum", "gain": 0.2}]}, "rules": [{"when": "boot", "do": [{"sound": "boot.wav"}, {"light": "sweep", "color": "#ffa000", "ms": 600}, {"wait": 600}, {"run": "ready"}]}, {"when": "shutdown", "do": [{"stop": "all"}, {"sound": "shutdown.wav"}, {"light": "off"}, {"light": "fade", "color": "#ffa000", "ms": 900}]}, {"when": "mode.click", "do": [{"mode": "next"}]}, {"when": "mode.hold", "do": [{"power": "off"}]}, {"when": "mode.enter", "do": [{"sound": "mode.wav"}, {"run": "ready"}]}, {"when": "trigger.press", "if": "ammo == 0", "do": [{"sound": "empty.wav"}, {"light": "flash", "color": "#ff0000", "leds": "bar", "ms": 150}]}, {"when": "motion.flick", "do": [{"sound": "reload.wav"}, {"ammo": "refill"}, {"light": "sweep", "color": "#ffffff", "leds": "bar", "ms": 300}]}, {"when": "motion.recoil", "do": [{"light": "flash", "color": "#ffffff", "ms": 30}]}, {"when": "motion.shake", "do": [{"sound": "sparkle.wav"}, {"light": "sparkle", "color": "#ffe0a0", "ms": 1500, "layer": "top"}]}, {"when": "motion.point_down", "do": [{"stop": "hum"}, {"light": "off"}, {"light": "pulse", "color": "#301000", "period_ms": 3000}]}, {"when": "motion.point_down.end", "do": [{"run": "ready"}]}, {"when": "idle", "do": [{"stop": "hum"}, {"light": "off"}, {"light": "pulse", "color": "#200800", "leds": "muzzle", "period_ms": 4000}]}, {"when": "wake", "do": [{"run": "ready"}]}, {"when": "battery.low", "do": [{"sound": "low_battery.wav"}, {"light": "flash", "color": "#ff0000", "ms": 300}]}], "modes": [{"name": "Blast", "idle_after_s": 20, "rules": [{"when": "trigger.release", "if": "held_ms < 800 and ammo > 0", "do": [{"sound": ["fire1.wav", "fire2.wav", "fire3.wav"]}, {"light": "muzzle", "color": "#ff5000", "leds": "muzzle", "ms": 180}, {"ammo": -1}]}, {"when": "trigger.hold", "if": "ammo >= 3", "do": [{"sound": "charge.wav", "channel": "charge"}, {"light": "ramp", "color": "#ff3000", "leds": "muzzle", "ms": 800}]}, {"when": "trigger.release", "if": "held_ms >= 800 and ammo >= 3", "do": [{"stop": "charge"}, {"sound": "big_shot.wav"}, {"light": "flash", "color": "#ffffff", "ms": 120}, {"light": "muzzle", "color": "#ff2000", "leds": "muzzle", "ms": 500}, {"light": "off", "leds": "muzzle"}, {"ammo": -3}]}]}, {"name": "Stun", "idle_after_s": 20, "rules": [{"when": "trigger.press", "if": "ammo > 0", "do": [{"sound": "stun.wav"}, {"light": "muzzle", "color": "#2080ff", "leds": "muzzle", "ms": 250}, {"ammo": -1}]}]}]},
-  "rifle": {"format": "blaster-fx-profile/1", "name": "Rifle", "author": "example", "description": "Three fire modes on the mode button: single, burst and auto. Rack the blaster, or hold mode, to reload. Aim up to scan. Point it at the floor to go quiet. Spin it for a rainbow.", "ammo": {"capacity": 30, "low": 6}, "timing": {"hold_ms": 800, "double_ms": 300, "repeat_ms": 250}, "motions": {"recoil": {"type": "spike", "axis": "-x", "g": 2.5, "cooldown_ms": 80}, "rack": {"type": "rack", "axis": "x", "g": 1.2, "within_ms": 500, "cooldown_ms": 600}, "aim_up": {"type": "tilt", "angle": "pitch", "op": "above", "deg": 50, "hold_ms": 300}, "holster": {"type": "tilt", "angle": "pitch", "op": "below", "deg": -60, "hold_ms": 800}, "spin": {"type": "turn", "axis": "x", "dps": 500, "min_ms": 150, "cooldown_ms": 1000}}, "sequences": {"ready": [{"light": "pulse", "color": "#0040ff", "leds": "muzzle", "period_ms": 2500}, {"light": "bar", "color": "#00ff40", "color2": "#001004", "leds": "bar"}, {"sound": "hum.wav", "loop": true, "gain": 0.25, "channel": "hum"}], "reload": [{"sound": "reload.wav"}, {"wait": 350}, {"ammo": "refill"}, {"light": "sweep", "color": "#00ff40", "leds": "bar", "ms": 300}, {"run": "ready"}], "fire": [{"sound": ["fire1.wav", "fire2.wav"]}, {"light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150}, {"ammo": -1}]}, "rules": [{"when": "boot", "do": [{"sound": "boot.wav"}, {"light": "sweep", "color": "#00a0ff", "ms": 500}, {"wait": 500}, {"run": "ready"}]}, {"when": "shutdown", "do": [{"stop": "all"}, {"sound": "shutdown.wav"}, {"light": "off"}, {"light": "fade", "color": "#00a0ff", "ms": 900}]}, {"when": "mode.click", "do": [{"mode": "next"}]}, {"when": "mode.enter", "do": [{"sound": "mode.wav"}, {"run": "ready"}]}, {"when": "mode.hold", "do": [{"run": "reload"}]}, {"when": "motion.rack", "do": [{"run": "reload"}]}, {"when": "trigger.press", "if": "ammo == 0", "do": [{"sound": "empty.wav"}, {"light": "flash", "color": "#ff0000", "leds": "bar", "ms": 120}]}, {"when": "ammo.low", "do": [{"sound": "low_ammo.wav", "gain": 0.6}]}, {"when": "ammo.empty", "do": [{"light": "pulse", "color": "#ff0000", "leds": "bar", "period_ms": 700}]}, {"when": "motion.recoil", "do": [{"light": "flash", "color": "#ffffff", "leds": "muzzle", "ms": 40}]}, {"when": "motion.aim_up", "do": [{"sound": "scan.wav"}, {"light": "chase", "color": "#ff8000", "leds": "muzzle", "period_ms": 400}]}, {"when": "motion.aim_up.end", "do": [{"run": "ready"}]}, {"when": "motion.holster", "do": [{"stop": "hum"}, {"light": "off"}, {"light": "pulse", "color": "#001030", "period_ms": 4000}]}, {"when": "motion.holster.end", "do": [{"run": "ready"}]}, {"when": "motion.spin", "do": [{"sound": "spin.wav"}, {"light": "rainbow", "period_ms": 700, "ms": 1200, "layer": "top"}]}, {"when": "idle", "do": [{"stop": "hum"}, {"light": "off"}, {"light": "pulse", "color": "#001030", "period_ms": 4000}]}, {"when": "wake", "do": [{"run": "ready"}]}, {"when": "battery.low", "do": [{"sound": "low_battery.wav"}, {"light": "flash", "color": "#ff0000", "ms": 300}]}], "modes": [{"name": "Single", "idle_after_s": 30, "rules": [{"when": "trigger.press", "if": "ammo > 0", "do": [{"run": "fire"}]}]}, {"name": "Burst", "idle_after_s": 30, "rules": [{"when": "trigger.press", "if": "ammo > 0", "repeat": {"times": 3, "every_ms": 90}, "do": [{"run": "fire"}]}]}, {"name": "Auto", "idle_after_s": 30, "rules": [{"when": "trigger.press", "if": "ammo > 0", "repeat": {"every_ms": 100, "while_held": true}, "do": [{"run": "fire"}]}]}]},
+  "charge_pistol": {"format": "blaster-fx-profile/2", "name": "Charge pistol", "author": "example", "description": "Tap the trigger for a shot. Hold it to charge, and release for a big shot that uses 3. Flick the blaster sideways to reload. Shake it for sparkles. The side button switches between Blast and Stun; hold it to turn off.", "buttons": {"trigger": "Trigger", "side": "Side"}, "vars": {"ammo": {"init": 12, "min": 0, "max": 12}, "mode": {"init": 0, "min": 0, "max": 1}}, "motions": {"recoil": {"type": "spike", "axis": "-x", "g": 2.5, "cooldown_ms": 150}, "flick": {"type": "turn", "axis": "z", "dps": 350, "min_ms": 40, "cooldown_ms": 600}, "shake": {"type": "shake", "g": 1.5, "count": 3, "within_ms": 800, "cooldown_ms": 1000}, "point_down": {"type": "tilt", "angle": "pitch", "op": "below", "deg": -60, "hold_ms": 600}}, "main": {"idle": "Ready", "starts": [{"on": "boot", "page": "Boot"}, {"on": "shutdown", "page": "Shutdown"}, {"on": "trigger.press", "if": ["==", "ammo", 0], "page": "Empty click"}, {"on": "trigger.press", "if": ["and", [">", "ammo", 0], ["==", "mode", 0]], "page": "Blast", "restart": true}, {"on": "trigger.press", "if": ["and", [">", "ammo", 0], ["==", "mode", 1]], "page": "Stun", "restart": true}, {"on": "side.click", "page": "Next mode"}, {"on": "side.held", "ms": 800, "page": "Turn off"}, {"on": "motion.flick", "page": "Reload"}, {"on": "motion.recoil", "page": "Recoil flash", "restart": true}, {"on": "motion.shake", "page": "Sparkle"}, {"on": "motion.point_down", "page": "Pointed down"}, {"on": "idle", "s": 20, "page": "Sleep"}, {"on": "battery.low", "page": "Low battery"}]}, "pages": {"Ready": {"kind": "state", "priority": 1, "do": [{"light": "off", "leds": "muzzle"}, {"light": "bar", "color": "#ffa000", "color2": "#100400", "leds": "bar", "value": "ammo"}, {"sound": "hum.wav", "loop": true, "channel": "hum", "gain": 0.2}]}, "Boot": {"kind": "state", "priority": 5, "do": [{"sound": "boot.wav"}, {"light": "sweep", "color": "#ffa000", "ms": 600}, {"wait": 600}]}, "Blast": {"kind": "state", "priority": 3, "do": [{"wait_for": "trigger.release", "ms": 800}, {"if": ["==", "trigger.down", 0], "then": [{"sound": ["fire1.wav", "fire2.wav", "fire3.wav"]}, {"light": "muzzle", "color": "#ff5000", "leds": "muzzle", "ms": 180}, {"change": "ammo", "by": -1}], "else": [{"if": [">=", "ammo", 3], "then": [{"sound": "charge.wav", "channel": "charge"}, {"light": "ramp", "color": "#ff3000", "leds": "muzzle", "ms": 800}, {"wait_for": "trigger.release"}, {"stop": "charge"}, {"sound": "big_shot.wav"}, {"light": "flash", "color": "#ffffff", "ms": 120}, {"light": "muzzle", "color": "#ff2000", "leds": "muzzle", "ms": 500}, {"light": "off", "leds": "muzzle"}, {"change": "ammo", "by": -3}], "else": [{"wait_for": "trigger.release"}]}]}], "stopped": [{"stop": "charge"}, {"light": "off", "leds": "muzzle"}]}, "Stun": {"kind": "state", "priority": 3, "do": [{"sound": "stun.wav"}, {"light": "muzzle", "color": "#2080ff", "leds": "muzzle", "ms": 250}, {"change": "ammo", "by": -1}]}, "Empty click": {"kind": "background", "priority": 2, "do": [{"sound": "empty.wav"}, {"light": "flash", "color": "#ff0000", "leds": "bar", "ms": 150}]}, "Next mode": {"kind": "background", "priority": 2, "do": [{"change": "mode", "by": 1, "wrap": true}, {"sound": "mode.wav"}]}, "Turn off": {"kind": "state", "priority": 5, "do": [{"power": "off"}]}, "Reload": {"kind": "state", "priority": 4, "do": [{"sound": "reload.wav"}, {"set": "ammo", "to": "ammo.max"}, {"light": "sweep", "color": "#ffffff", "leds": "bar", "ms": 300}, {"wait": 300}]}, "Recoil flash": {"kind": "background", "priority": 1, "do": [{"light": "flash", "color": "#ffffff", "ms": 30}]}, "Sparkle": {"kind": "background", "priority": 2, "do": [{"sound": "sparkle.wav"}, {"light": "sparkle", "color": "#ffe0a0", "ms": 1500, "layer": "top"}]}, "Pointed down": {"kind": "state", "priority": 2, "do": [{"stop": "hum"}, {"light": "off"}, {"light": "pulse", "color": "#301000", "period_ms": 3000}, {"wait_for": "motion.point_down.end"}]}, "Sleep": {"kind": "state", "priority": 2, "do": [{"stop": "hum"}, {"light": "off"}, {"light": "pulse", "color": "#200800", "leds": "muzzle", "period_ms": 4000}, {"wait_for": "side.press"}]}, "Low battery": {"kind": "background", "priority": 3, "do": [{"sound": "low_battery.wav"}, {"light": "flash", "color": "#ff0000", "ms": 300}]}, "Shutdown": {"kind": "state", "priority": 5, "do": [{"stop": "all"}, {"sound": "shutdown.wav"}, {"light": "off"}, {"light": "fade", "color": "#ffa000", "ms": 900}]}}},
+  "rifle": {"format": "blaster-fx-profile/2", "name": "Rifle", "author": "example", "description": "Three fire modes on the side button: single, burst and auto. Rack the blaster, or hold the side button, to reload. Aim up to scan. Point it at the floor to go quiet. Spin it for a rainbow.", "buttons": {"trigger": "Trigger", "side": "Side"}, "timing": {"double_ms": 300}, "vars": {"ammo": {"init": 30, "min": 0, "max": 30}, "mode": {"init": 0, "min": 0, "max": 2}}, "motions": {"recoil": {"type": "spike", "axis": "-x", "g": 2.5, "cooldown_ms": 80}, "rack": {"type": "rack", "axis": "x", "g": 1.2, "within_ms": 500, "cooldown_ms": 600}, "aim_up": {"type": "tilt", "angle": "pitch", "op": "above", "deg": 50, "hold_ms": 300}, "holster": {"type": "tilt", "angle": "pitch", "op": "below", "deg": -60, "hold_ms": 800}, "spin": {"type": "turn", "axis": "x", "dps": 500, "min_ms": 150, "cooldown_ms": 1000}}, "main": {"idle": "Ready", "starts": [{"on": "boot", "page": "Boot"}, {"on": "shutdown", "page": "Shutdown"}, {"on": "trigger.press", "if": [">", "ammo", 0], "page": "Fire", "restart": true}, {"on": "trigger.press", "if": ["==", "ammo", 0], "page": "Empty click"}, {"on": "side.click", "page": "Next mode"}, {"on": "side.held", "ms": 800, "page": "Reload"}, {"on": "motion.rack", "page": "Reload"}, {"on": "motion.recoil", "page": "Recoil flash", "restart": true}, {"on": "motion.aim_up", "page": "Scan"}, {"on": "motion.holster", "page": "Holstered"}, {"on": "motion.spin", "page": "Spin"}, {"on": "becomes", "if": ["<=", "ammo", 6], "page": "Low ammo"}, {"on": "idle", "s": 30, "page": "Sleep"}, {"on": "battery.low", "page": "Low battery"}]}, "pages": {"Ready": {"kind": "state", "priority": 1, "do": [{"light": "pulse", "color": "#0040ff", "leds": "muzzle", "period_ms": 2500}, {"if": [">", "ammo", 0], "then": [{"light": "bar", "color": "#00ff40", "color2": "#001004", "leds": "bar", "value": "ammo"}], "else": [{"light": "pulse", "color": "#ff0000", "leds": "bar", "period_ms": 700}]}, {"sound": "hum.wav", "loop": true, "gain": 0.25, "channel": "hum"}]}, "Boot": {"kind": "state", "priority": 5, "do": [{"sound": "boot.wav"}, {"light": "sweep", "color": "#00a0ff", "ms": 500}, {"wait": 500}]}, "Fire": {"kind": "state", "priority": 3, "do": [{"sound": ["fire1.wav", "fire2.wav"]}, {"light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150}, {"change": "ammo", "by": -1}, {"if": ["==", "mode", 1], "then": [{"repeat": 2, "do": [{"wait": 90}, {"if": [">", "ammo", 0], "then": [{"sound": ["fire1.wav", "fire2.wav"]}, {"light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150}, {"change": "ammo", "by": -1}]}]}]}, {"if": ["==", "mode", 2], "then": [{"wait": 100}, {"repeat_while": ["and", ["==", "trigger.down", 1], [">", "ammo", 0]], "do": [{"sound": ["fire1.wav", "fire2.wav"]}, {"light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150}, {"change": "ammo", "by": -1}, {"wait": 100}]}]}]}, "Empty click": {"kind": "background", "priority": 2, "do": [{"sound": "empty.wav"}, {"light": "flash", "color": "#ff0000", "leds": "bar", "ms": 120}]}, "Next mode": {"kind": "background", "priority": 2, "do": [{"change": "mode", "by": 1, "wrap": true}, {"sound": "mode.wav"}]}, "Reload": {"kind": "state", "priority": 4, "do": [{"sound": "reload.wav"}, {"wait": 350}, {"set": "ammo", "to": "ammo.max"}, {"light": "sweep", "color": "#00ff40", "leds": "bar", "ms": 300}]}, "Recoil flash": {"kind": "background", "priority": 1, "do": [{"light": "flash", "color": "#ffffff", "leds": "muzzle", "ms": 40}]}, "Scan": {"kind": "state", "priority": 2, "do": [{"sound": "scan.wav"}, {"light": "chase", "color": "#ff8000", "leds": "muzzle", "period_ms": 400}, {"wait_for": "motion.aim_up.end"}]}, "Holstered": {"kind": "state", "priority": 2, "do": [{"stop": "hum"}, {"light": "off"}, {"light": "pulse", "color": "#001030", "period_ms": 4000}, {"wait_for": "motion.holster.end"}]}, "Spin": {"kind": "background", "priority": 2, "do": [{"sound": "spin.wav"}, {"light": "rainbow", "period_ms": 700, "ms": 1200, "layer": "top"}]}, "Low ammo": {"kind": "background", "priority": 2, "do": [{"sound": "low_ammo.wav", "gain": 0.6}]}, "Sleep": {"kind": "state", "priority": 2, "do": [{"stop": "hum"}, {"light": "off"}, {"light": "pulse", "color": "#001030", "period_ms": 4000}, {"wait_for": "side.press"}]}, "Low battery": {"kind": "background", "priority": 3, "do": [{"sound": "low_battery.wav"}, {"light": "flash", "color": "#ff0000", "ms": 300}]}, "Shutdown": {"kind": "state", "priority": 5, "do": [{"stop": "all"}, {"sound": "shutdown.wav"}, {"light": "off"}, {"light": "fade", "color": "#00a0ff", "ms": 900}]}}},
 };
 const EXAMPLE_BOARD = {"leds": {"type": "apa102", "count": 10, "order": "BGR", "max_ma": 400, "ma_per_channel": 20, "groups": {"muzzle": "0-2", "bar": "3-9"}}, "sound": {"volume": 1}, "imu": {"mount": {"forward": "+x", "up": "+z"}, "gyro_bias_dps": [0, 0, 0]}, "profile": "rifle"};
 // END GENERATED
 const EXAMPLES = {
   ...EXAMPLE_FILES,
   blank: {
-    format: FORMAT, name: 'New profile', author: '', description: '', ammo: { capacity: 20, low: 5 }, motions: {}, sequences: {},
-    rules: [{ when: 'mode.click', do: [{ mode: 'next' }] }],
-    modes: [{ name: 'Mode 1', idle_after_s: 30, rules: [{ when: 'trigger.press', do: [{ sound: 'fire.wav' }, { light: 'flash', color: '#ffffff', ms: 60 }] }] }],
+    format: FORMAT, name: 'New profile', author: '', description: '', buttons: { trigger: 'Trigger', side: 'Side' },
+    vars: { ammo: { init: 20, min: 0, max: 20 } }, motions: {},
+    main: { idle: 'Ready', starts: [{ on: 'trigger.press', if: ['>', 'ammo', 0], page: 'Fire', restart: true }, { on: 'side.held', ms: 800, page: 'Reload' }] },
+    pages: {
+      Ready: { kind: 'state', priority: 1, do: [{ light: 'off' }] },
+      Fire: { kind: 'state', priority: 3, do: [{ sound: 'fire.wav' }, { light: 'flash', color: '#ffffff', ms: 60 }, { change: 'ammo', by: -1 }] },
+      Reload: { kind: 'state', priority: 4, do: [{ sound: 'reload.wav' }, { set: 'ammo', to: 'ammo.max' }, { wait: 300 }] },
+    },
   },
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -345,8 +356,9 @@ const Snd = {
     const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = !!a.loop;
     const g = this.ctx.createGain(); g.gain.value = clamp(a.gain ?? 1, 0, 1);
     src.connect(g); g.connect(this.master); src.start();
-    const v = { src, g, name, channel: a.channel || null };
-    src.onended = () => { const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); };
+    const v = { src, g, name, channel: a.channel || null, id: a.id || 0 };
+    // However it ends (played out, stopped, or replaced), the engine hears of it: "play ... and wait until done" waits for this.
+    src.onended = () => { const i = this.voices.indexOf(v); if (i >= 0) this.voices.splice(i, 1); if (v.id) Eng.soundDone(v.id); };
     this.voices.push(v);
   },
   kill(v) {
@@ -549,10 +561,10 @@ function setSource(v) {
 }
 
 // ---------- the engine: the firmware's own C++, compiled to WebAssembly (engine.js) ----------
-// It runs the rules, draws the LEDs, times the buttons and detects motions, exactly as the board will. This page
+// It runs the pages, draws the LEDs, times the buttons and detects motions, exactly as the board will. This page
 // supplies what is the board's hardware: the sound mixer, the LED pixels on screen, and motion.
 const Eng = {
-  M: null, f: null, st: null, issues: [], boardIssues: [],
+  M: null, f: null, st: null, issues: [], boardIssues: [], pages: [], vars: [],
   async start() {
     if (typeof BlasterEngine !== 'function') throw new Error('engine.js did not load. It must be in the same folder as this page');
     const Mod = this.M = await BlasterEngine();
@@ -562,7 +574,8 @@ const Eng = {
       motion: w('bfx_motion', null, [N, N, N, N, N, N, N, N]), battery: w('bfx_battery', null, [N, N]), usb: w('bfx_usb', null, [N, N]),
       advance: w('bfx_advance', null, [N]), render: w('bfx_render', N, [N, N]), count: w('bfx_led_count', N, []), state: w('bfx_state', S, []),
       drain: w('bfx_drain', S, []), calStart: w('bfx_cal_start', null, [N]), calCancel: w('bfx_cal_cancel', null, []),
-      selectMode: w('bfx_select_mode', null, [N, N]), view: w('bfx_motion_view', N, []), version: w('bfx_version', S, []),
+      startPage: w('bfx_start_page', null, [N, N]), soundDone: w('bfx_sound_done', null, [N, N]),
+      view: w('bfx_motion_view', N, []), version: w('bfx_version', S, []),
     };
     this.f.seed((Math.random() * 4294967295) >>> 0);
     this.st = JSON.parse(this.f.state());
@@ -570,42 +583,46 @@ const Eng = {
   load() {
     if (!this.f) return;
     const r = JSON.parse(this.f.load(JSON.stringify(P), JSON.stringify(boardJson())));
-    this.issues = r.issues; this.boardIssues = r.board_issues;
+    this.issues = r.issues; this.boardIssues = r.board_issues; this.pages = r.pages || []; this.vars = r.vars || [];
+  },
+  soundDone(id) { if (this.f) { this.f.soundDone(id, now()); pump(); } },
+  // A page started by hand (the ▶ on a page): turns the blaster on first if it is off.
+  startPage(name) {
+    if (!this.f) return;
+    const i = this.pages.indexOf(name);
+    if (i < 0) return toast(`"${name}" is not in the profile the engine has. Fix the problems listed first`);
+    Snd.ensure();
+    if (!ST().on) { power(true); toast('Turned on first. Press ▶ again once it is ready'); return; }
+    this.f.startPage(i, now()); pump();
   },
   motion(t, a, g, dt) { if (this.f) this.f.motion(t, a[0], a[1], a[2], g[0], g[1], g[2], dt); },
   view() { if (!this.f) return M.view; const p = this.f.view() >> 2; return Array.from(this.M.HEAPF32.subarray(p, p + 8)); },
   tick(t) { this.f.advance(t); pump(); this.st = JSON.parse(this.f.state()); },
   render(t) { const p = this.f.render(t, SET.bright), n = this.f.count(); return this.M.HEAPU8.slice(p, p + n * 3); },
 };
-const ST = () => Eng.st || { on: false, stopping: false, idle: false, mode: 0, ammo: 0, capacity: 0, pitch: 0, roll: 0, led: { ma: 0, ceil: 400, scale: 1 }, cal: { step: 'idle' } };
+const ST = () => Eng.st || { on: false, stopping: false, idle: false, vars: {}, state: null, running: [], threads: 0, down: [false, false], battery: 0,
+  pitch: 0, roll: 0, led: { ma: 0, ceil: 400, scale: 1 }, cal: { step: 'idle' } };
 
-// What the engine asked for since the last look: sounds, the event log, motion markers, and turning off.
-const ruleHits = new WeakMap();
-const ruleAt = (scope, i) => scope < 0 ? (P.rules || [])[i] : (((P.modes || [])[scope] || {}).rules || [])[i];
+// What the engine asked for since the last look: sounds, the event log, pages starting and stopping, motion markers,
+// and turning off.
 function pump() {
   if (!Eng.f) return;
   for (const o of JSON.parse(Eng.f.drain())) {
     switch (o.type) {
-      case 'play': Snd.play({ sound: o.file, gain: o.gain, loop: o.loop, channel: o.channel }); break;
+      case 'play': Snd.play({ sound: o.file, gain: o.gain, loop: o.loop, channel: o.channel, id: o.id }); break;
       case 'stop': Snd.stop(o.target); break;
       case 'off': Snd.stop('all'); logSys('off'); break;
       case 'motion': M.markers.push({ t: o.t, name: o.name }); if (M.markers.length > 40) M.markers.shift(); M.lastFire[o.name.replace(/\.end$/, '')] = now(); break;
-      case 'event': {
-        if (o.name === 'boot') logSys('power on');
-        const fired = o.fired.map(([s, i]) => {
-          const r = ruleAt(s, i); if (r) ruleHits.set(r, now());
-          return `${s < 0 ? 'Every mode' : ((P.modes || [])[s]?.name || `Mode ${s + 1}`)} #${i + 1}`;
-        });
-        logEvent(o, fired); break;
-      }
+      case 'event': if (o.name === 'boot') logSys('power on'); logEvent(o, o.started || []); break;
+      case 'page': logPage(o); break;
     }
   }
 }
 
 // ---------- buttons ----------
-// Presses and releases go to the engine, whose button logic (engine/buttons.h) makes click, double, hold and repeat
-// with the board's timing. While off, the trigger turns it on, and that pull is not a shot.
-const BTN = { trigger: false, mode: false };
+// Presses and releases go to the engine, whose button logic (engine/buttons.h) makes click, double and held with the
+// board's timing. While off, the trigger turns it on, and that pull is not a shot.
+const BTN = { trigger: false, side: false };
 function btn(n, down) {
   if (BTN[n] === down) return;
   BTN[n] = down; uiBtn(n, down);
@@ -619,23 +636,59 @@ function btn(n, down) {
 function power(on) { if (!Eng.f) return; Snd.ensure(); Eng.f.power(on ? 1 : 0, now()); pump(); }
 
 // ---------- event log ----------
-function logEvent(o, fired) {
-  if (!fired.length && !$('#logAll').checked) return;
-  const extra = o.held_ms != null ? ` held_ms=${o.held_ms}` : '';
-  pushLog(h('div', {}, h('span', { class: 't' }, ((o.t - T0) / 1000).toFixed(2).padStart(7) + ' '), h('span', { class: 'ev' }, o.name), extra,
-    fired.length ? h('span', { class: 'fired' }, ' → ' + fired.join(', ')) : h('span', { class: 'none' }, ' (no rule)')));
+const logT = t => h('span', { class: 't' }, ((t - T0) / 1000).toFixed(2).padStart(7) + ' ');
+function logEvent(o, started) {
+  if (!started.length && !$('#logAll').checked) return;
+  pushLog(h('div', {}, logT(o.t), h('span', { class: 'ev' }, o.name),
+    started.length ? h('span', { class: 'fired' }, ' → ' + started.join(', ')) : h('span', { class: 'none' }, ' (no start block)')));
+}
+// Pages starting show on their event's line. Here: a page stopped by another, refused (lower priority), no room (8
+// running), and, with "show all", pages ending.
+const PAGE_WHAT = { stop: 'stopped', refused: 'not started: a state page of higher priority is running', 'no room': 'not started: 8 pages are running', end: 'ended' };
+function logPage(o) {
+  if (o.what === 'start' || (o.what === 'end' && !$('#logAll').checked)) return;
+  pushLog(h('div', {}, logT(o.t), h('span', { class: 'pg' }, `${o.page} ${PAGE_WHAT[o.what] || o.what}`)));
 }
 function logSys(msg) { pushLog(h('div', { class: 'sys' }, `${((now() - T0) / 1000).toFixed(2).padStart(7)} — ${msg} —`)); }
 function pushLog(el) { const L = $('#log'); L.prepend(el); while (L.childElementCount > 200) L.lastElementChild.remove(); }
 
 // ---------- editor ----------
-const ED = { tab: 'rules', scope: 'all' };
-const hitEls = [];   // [rule, element] pairs, to light up a rule's card when it fires
+// The Blocks tab is the block editor (blocks.js): the Main page of start blocks, and a canvas for each page. It keeps
+// its own layout in this browser; P is what it compiles to. The other tabs edit the rest of P: name, buttons,
+// variables, motions.
+const ED = { tab: 'blocks', blocks: null };
 let saveT;
-// An edit: the engine reloads the profile (keeping the mode and ammo) shortly after typing stops.
+// An edit: the engine reloads the profile (keeping the variables' values) shortly after typing stops.
 function changed() {
   $('#profName').textContent = P.name || '';
+  buttonNames();
+  if (ED.blocks && ED.tab !== 'blocks') ED.blocks.setSettings(settingsOf(P));
   clearTimeout(saveT); saveT = setTimeout(() => { Eng.load(); refreshProblems(); saveLocal(); }, 150);
+}
+const settingsOf = p => Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'main' && k !== 'pages'));
+// A new profile in P (opened, an example, the JSON tab): the block editor reads it.
+function reloadBlocks() { if (ED.blocks) ED.blocks.load(P); }
+// A motion, variable or LED group renamed: the blocks that name it follow. Settings are already renamed in P.
+function renameRefs(kind, old, nu) {
+  if (ED.blocks) { ED.blocks.rename(kind, old, nu, settingsOf(P)); P = ED.blocks.profile(); }
+  else P = BfxBlocks.renameInProfile(P, kind, old, nu);
+  changed();
+}
+function blocksEditor() {
+  if (!ED.blocks) {
+    ED.blocks = new BfxBlocks.Editor($('#edBlocks'), {
+      phone: false, storeKey: 'bfx.blocks',
+      sounds: () => [...Snd.files.values()].map(f => f.name),
+      onChange: p => { P = p; changed(); },
+      onStartPage: name => Eng.startPage(name),
+    });
+    ED.blocks.load(P);
+  } else ED.blocks.refresh();
+}
+function buttonNames() {
+  const b = P.buttons || {};
+  $('#btnTrigName').textContent = String(b.trigger || 'Trigger').toUpperCase();
+  $('#btnSideName').textContent = String(b.side || 'Side').toUpperCase();
 }
 function fld(label, input, title) { return h('label', { class: 'f', title }, label ? h('span', {}, label) : null, input); }
 function fText(obj, key, label, o = {}) {
@@ -647,182 +700,45 @@ function fNum(obj, key, label, o = {}) {
   return fld(label, h('input', { type: 'number', value: obj[key] ?? '', placeholder: o.ph || '', step: o.step || 'any', style: `width:${o.w || '5.5em'}`,
     oninput: e => { const v = e.target.value; if (v === '') delete obj[key]; else obj[key] = +v; changed(); } }), o.title);
 }
-function fBool(obj, key, label) {
-  return h('label', { class: 'f chk' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: e => { if (e.target.checked) obj[key] = true; else delete obj[key]; changed(); } }), h('span', {}, label));
-}
-function fColor(obj, key, label, def) {
-  return fld(label, h('input', { type: 'color', value: hexNorm(obj[key] || def || '#ffffff'), oninput: e => { obj[key] = e.target.value; changed(); } }));
-}
 function fSel(obj, key, label, options, o = {}) {
   return fld(label, sel(options, obj[key] ?? o.def ?? '', v => { if (v === '') delete obj[key]; else obj[key] = v; changed(); if (o.rerender) renderEditor(); }));
 }
-function listTools(arr, i, what) {
-  const re = () => { changed(what); renderEditor(); };
-  return h('span', { class: 'tools' },
-    h('button', { title: 'Move up', onclick: () => { if (i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; re(); } } }, '↑'),
-    h('button', { title: 'Move down', onclick: () => { if (i < arr.length - 1) { [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; re(); } } }, '↓'),
-    h('button', { title: 'Duplicate', onclick: () => { arr.splice(i + 1, 0, clone(arr[i])); re(); } }, '⧉'),
-    h('button', { title: 'Delete', onclick: () => { arr.splice(i, 1); re(); } }, '✕'));
-}
 function renameKey(obj, old, nu) { const e = Object.entries(obj); for (const k of Object.keys(obj)) delete obj[k]; for (const [k, v] of e) obj[k === old ? nu : k] = v; }
-function allRuleLists() { return [P.rules || [], ...(P.modes || []).map(m => m.rules || [])]; }
-function allActionLists() {
-  const lists = []; for (const rl of allRuleLists()) for (const r of rl) lists.push(r.do || []);
-  for (const l of Object.values(P.sequences || {})) lists.push(l); return lists;
-}
+// Names as the engine takes them: lower case letters, digits and _.
+const cleanName = s => String(s).trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
 
-const TABS = [['rules', 'Modes and rules'], ['motions', 'Motions'], ['sounds', 'Sounds'], ['profile', 'Profile'], ['board', 'Board'], ['json', 'JSON']];
+const TABS = [['blocks', 'Blocks'], ['motions', 'Motions'], ['sounds', 'Sounds'], ['profile', 'Profile'], ['board', 'Board'], ['json', 'JSON']];
 function renderTabsOnly() {
-  const t = $('#tabs'); t.replaceChildren(...TABS.map(([k, l]) => h('button', { class: ED.tab === k ? 'on' : '', onclick: () => { ED.tab = k; renderEditor(); } }, l)));
-  document.querySelectorAll('.subtabs button[data-mode]').forEach(b => b.classList.toggle('active-mode', ST().on && +b.dataset.mode === ST().mode));
+  $('#tabs').replaceChildren(...TABS.map(([k, l]) => h('button', { class: ED.tab === k ? 'on' : '', onclick: () => { ED.tab = k; renderEditor(); } }, l)));
 }
 function renderEditor() {
-  renderTabsOnly(); hitEls.length = 0;
-  const root = $('#edBody'); root.replaceChildren();
-  ({ rules: renderRules, motions: renderMotions, sounds: renderSounds, profile: renderProfile, board: renderBoard, json: renderJson })[ED.tab](root);
+  renderTabsOnly();
+  const blocks = ED.tab === 'blocks', root = $('#edBody');
+  if (!blocks && ED.blocks && ED.blocks.dirty) ED.blocks.emit();   // a block edit still waiting: into P before another tab shows P
+  root.hidden = blocks; $('#edBlocks').hidden = !blocks;
+  root.replaceChildren();
+  if (blocks) blocksEditor();
+  else ({ motions: renderMotions, sounds: renderSounds, profile: renderProfile, board: renderBoard, json: renderJson })[ED.tab](root);
   $('#ledGroupList').replaceChildren(...['all', ...Object.keys(BOARD.leds.groups)].map(g => h('option', { value: g })));
-  refreshProblems(); renderTabsOnly(); $('#profName').textContent = P.name || '';
+  refreshProblems(); $('#profName').textContent = P.name || ''; buttonNames();
 }
-
-function renderRules(root) {
-  P.modes ||= []; P.rules ||= [];
-  if (typeof ED.scope === 'number' && !P.modes[ED.scope]) ED.scope = 'all';
-  const bar = h('div', { class: 'subtabs' });
-  const tab = (label, key, extra = {}) => bar.append(h('button', { class: key === ED.scope ? 'on' : '', onclick: () => { ED.scope = key; renderEditor(); }, ...extra }, label));
-  tab('Every mode', 'all');
-  P.modes.forEach((m, i) => tab(m.name || `Mode ${i + 1}`, i, { 'data-mode': String(i), title: 'Mode ' + (i + 1) }));
-  bar.append(h('button', { title: 'Add a mode', onclick: () => { P.modes.push({ name: `Mode ${P.modes.length + 1}`, idle_after_s: 30, rules: [] }); ED.scope = P.modes.length - 1; changed(); renderEditor(); } }, '+ Mode'));
-  tab('Sequences', 'seq');
-  root.append(bar);
-  if (ED.scope === 'all') {
-    root.append(h('p', { class: 'hint' }, 'A mode is a set of rules: when an event happens, and a condition holds, do these actions. Rules here apply in every mode; rules in a mode\'s tab apply only while that mode is active. Every matching rule runs. The MODE button moves between modes if a rule says so (mode.click → mode next).'));
-    root.append(rulesList(P.rules));
-  } else if (ED.scope === 'seq') {
-    renderSequences(root);
-  } else {
-    const i = ED.scope, m = P.modes[i]; m.rules ||= [];
-    let oldName = m.name;
-    root.append(h('div', { class: 'modehead' },
-      fld('Name', h('input', { type: 'text', value: m.name || '', style: 'width:10em', onfocus: () => { oldName = m.name; },
-        oninput: e => { m.name = e.target.value; changed(); },
-        onchange: () => { renameModeRefs(oldName, m.name); renderEditor(); } })),
-      fNum(m, 'idle_after_s', 'Idle after s', { ph: '30', title: 'Seconds with no button and no motion before the idle event. 0: never' }),
-      h('span', { class: 'grow' }),
-      h('button', { title: 'Make this the active mode in the simulator', onclick: () => { if (!Eng.f) return; if (!ST().on) power(true); Eng.f.selectMode(i, now()); pump(); } }, 'Try it'),
-      h('button', { title: 'Move left', onclick: () => { if (i > 0) { [P.modes[i - 1], P.modes[i]] = [P.modes[i], P.modes[i - 1]]; ED.scope = i - 1; changed(); renderEditor(); } } }, '◀'),
-      h('button', { title: 'Move right', onclick: () => { if (i < P.modes.length - 1) { [P.modes[i + 1], P.modes[i]] = [P.modes[i], P.modes[i + 1]]; ED.scope = i + 1; changed(); renderEditor(); } } }, '▶'),
-      h('button', { onclick: () => { const c = clone(m); c.name = (m.name || 'Mode') + ' copy'; P.modes.splice(i + 1, 0, c); ED.scope = i + 1; changed(); renderEditor(); } }, 'Duplicate'),
-      h('button', { onclick: () => { if (P.modes.length < 2) return toast('A profile needs at least one mode'); if (!confirm(`Delete mode "${m.name}"?`)) return; P.modes.splice(i, 1); ED.scope = 'all'; changed(); renderEditor(); } }, 'Delete')));
-    root.append(rulesList(m.rules));
-  }
-  root.append(h('p', { class: 'hint' }, 'In "if", compare ', ...COND_VARS.flatMap((v, j) => [j ? ', ' : '', h('code', {}, v)]),
-    ' with a number, joined by and/or. For example ', h('code', {}, 'ammo > 0'), ' or ', h('code', {}, 'held_ms >= 800 and ammo >= 3'), '. LEDs: a group from the Board tab such as ', h('code', {}, 'muzzle'), ', or ', h('code', {}, 'all'), ', ', h('code', {}, '3'), ', ', h('code', {}, '0-2,7'),
-    '. Base lights stay until something replaces them; top lights play over them for ms.'));
-}
-function rulesList(arr) {
-  const box = h('div');
-  arr.forEach((r, i) => box.append(ruleCard(arr, i)));
-  box.append(h('div', { class: 'addrow' }, h('button', { onclick: () => { arr.push({ when: 'trigger.press', do: [{ sound: 'fire.wav' }] }); changed(); renderEditor(); } }, '+ Rule')));
-  return box;
-}
-function ruleCard(arr, i) {
-  const r = arr[i]; r.do ||= [];
-  const rep = r.repeat || {};
-  const setRep = (k, v) => { const R = r.repeat || {}; if (v === '' || v === false || v == null) delete R[k]; else R[k] = v; if (Object.keys(R).length) r.repeat = R; else delete r.repeat; changed(); };
-  const card = h('div', { class: 'rule' },
-    h('div', { class: 'rhead' },
-      h('span', { class: 'lbl' }, 'When'), sel(eventGroups(P), r.when, v => { r.when = v; changed(); }),
-      h('span', { class: 'lbl' }, 'if'), h('input', { type: 'text', class: 'cond', value: r.if || '', placeholder: 'always',
-        oninput: e => { const v = e.target.value.trim(); if (v) r.if = v; else delete r.if; changed(); } }),
-      r.repeat ? null : h('button', { class: 'minibtn', title: 'Run the actions several times: bursts, auto fire', onclick: () => { r.repeat = { times: 3, every_ms: 100 }; changed(); renderEditor(); } }, '+ Repeat'),
-      listTools(arr, i)),
-    !r.repeat ? null : h('div', { class: 'rep' },
-      h('span', { class: 'lbl' }, 'Repeat'),
-      fld('', h('input', { type: 'number', min: 1, value: rep.times ?? '', placeholder: rep.while_held ? '∞' : '1', title: 'Empty with "while held": until released', style: 'width:4.5em', oninput: e => setRep('times', e.target.value === '' ? '' : +e.target.value) })), h('span', { class: 'lbl' }, 'times, every'),
-      fld('', h('input', { type: 'number', min: 20, value: rep.every_ms ?? '', placeholder: '100', style: 'width:5em', oninput: e => setRep('every_ms', e.target.value === '' ? '' : +e.target.value) })), h('span', { class: 'lbl' }, 'ms'),
-      h('label', { class: 'f chk', title: 'Keep repeating while the button that started it is held (auto fire). The if is checked before each repeat' },
-        h('input', { type: 'checkbox', checked: !!rep.while_held, onchange: e => setRep('while_held', e.target.checked) }), h('span', {}, 'while held')),
-      h('span', { class: 'tools' }, h('button', { title: 'Stop repeating', onclick: () => { delete r.repeat; changed(); renderEditor(); } }, '✕'))),
-    actionList(r.do));
-  hitEls.push([r, card]);
-  return card;
-}
-function actionList(list) {
-  const box = h('div', { class: 'actions' });
-  list.forEach((a, i) => box.append(actionRow(list, i)));
-  const add = t => { list.push(ACTION_DEFAULTS[t](P)); changed(); renderEditor(); };
-  box.append(h('div', { class: 'addrow' }, h('button', { onclick: () => add('sound') }, '+ Sound'), h('button', { onclick: () => add('light') }, '+ Light'),
-    sel([['', '+ Other…'], ...ACTIONS.filter(t => t !== 'sound' && t !== 'light')], '', v => v && add(v))));
-  return box;
-}
-function actionRow(list, i) {
-  const a = list[i], type = actionType(a);
-  const row = h('div', { class: 'act' }, sel(ACTIONS, type || '', v => { list[i] = ACTION_DEFAULTS[v](P); changed(); renderEditor(); }));
-  switch (type) {
-    case 'sound':
-      row.append(fText(a, 'sound', '', { ph: 'fire.wav, or several: a.wav, b.wav', w: '15em', title: 'Several files separated by commas: one is picked at random',
-        parse: v => v.includes(',') ? v.split(',').map(s => s.trim()).filter(Boolean) : v, fmt: v => [].concat(v).join(', ') }),
-      fNum(a, 'gain', 'gain', { ph: '1', w: '4.5em', step: 0.05 }), fBool(a, 'loop', 'loop'),
-      fText(a, 'channel', 'channel', { w: '6em', title: 'A name, so a later sound on the same channel replaces it and "stop" can end it' }));
-      break;
-    case 'stop': row.append(fText(a, 'stop', '', { ph: 'all, or a channel', w: '10em' })); break;
-    case 'light': {
-      const def = EFFECTS[a.light] || { p: [] };
-      row.append(fld('', sel(Object.keys(EFFECTS).map(k => [k, k, EFFECTS[k].help]), a.light, v => { a.light = v; changed(); renderEditor(); }), def.help));
-      for (const p of def.p) {
-        if (p === 'color') row.append(fColor(a, 'color', '', def.color));
-        else if (p === 'color2') row.append(fld('empty', h('input', { type: 'color', value: hexNorm(a.color2 || '#000000'), oninput: e => { a.color2 = e.target.value; changed(); } })));
-        else if (p === 'leds') row.append(fText(a, 'leds', 'LEDs', { ph: 'all', w: '6em', list: 'ledGroupList', title: 'A group (Board tab), all, or numbers such as 0-2,7' }));
-        else if (p === 'ms') row.append(fNum(a, 'ms', 'ms', { ph: String(def.ms ?? '') }));
-        else if (p === 'period_ms') row.append(fNum(a, 'period_ms', 'period ms', { ph: String(def.period ?? '') }));
-        else if (p === 'value') row.append(fSel(a, 'value', 'shows', [['ammo', 'ammo'], ['battery', 'battery']], { def: 'ammo' }));
-      }
-      row.append(fSel(a, 'layer', 'layer', [['', `default (${def.layer || 'base'})`], ['base', 'base'], ['top', 'top']]));
-      if ((a.layer || def.layer) === 'top' && !def.p.includes('ms')) row.append(fNum(a, 'ms', 'ms', { ph: '1000' }));
-      break; }
-    case 'ammo': row.append(fText(a, 'ammo', '', { ph: '-1, 5 or refill', w: '7em', parse: v => (v === 'refill' ? v : (Number.isFinite(+v) ? +v : v)) })); break;
-    case 'mode': row.append(fld('', sel([['next', 'next'], ['prev', 'previous'], ...(P.modes || []).map(m => [m.name, m.name])], a.mode, v => { a.mode = v; changed(); }))); break;
-    case 'wait': row.append(fNum(a, 'wait', 'ms', {})); break;
-    case 'run': row.append(fld('', sel(Object.keys(P.sequences || {}), a.run, v => { a.run = v; changed(); }))); break;
-    case 'power': row.append(fld('', sel([['off', 'turn off']], a.power, v => { a.power = v; changed(); }))); break;
-    default: row.append(h('span', { class: 'hint' }, JSON.stringify(a)));
-  }
-  row.append(listTools(list, i));
-  return row;
-}
-function renderSequences(root) {
-  const seqs = P.sequences ||= {};
-  root.append(h('p', { class: 'hint' }, 'A sequence is a named list of actions that rules share: "run" starts it. Use one for anything several rules do, such as putting the lights back after a reload.'));
-  for (const [name, list] of Object.entries(seqs)) {
-    root.append(h('div', { class: 'seq' }, h('div', { class: 'rhead' }, h('span', { class: 'lbl' }, 'Sequence'),
-      h('input', { type: 'text', value: name, class: 'mname', onchange: e => {
-        const nu = e.target.value.trim(); if (!nu || nu === name || seqs[nu]) { e.target.value = name; return; }
-        renameKey(seqs, name, nu); for (const l of allActionLists()) for (const a of l) if (a.run === name) a.run = nu; changed(); renderEditor(); } }),
-      h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { delete seqs[name]; changed(); renderEditor(); } }, '✕'))),
-    actionList(list)));
-  }
-  root.append(h('div', { class: 'addrow' }, h('button', { onclick: () => { let n = 1; while (seqs['sequence' + n]) n++; seqs['sequence' + n] = []; changed(); renderEditor(); } }, '+ Sequence')));
-}
-function renameModeRefs(old, nu) { if (!old || old === nu) return; for (const l of allActionLists()) for (const a of l) if (a.mode === old) a.mode = nu; changed(); }
 
 function renderMotions(root) {
   const mo = P.motions ||= {};
-  root.append(h('p', { class: 'hint' }, 'A motion turns the motion sensor\'s readings into an event, ', h('code', {}, 'motion.<name>'), ', for rules to use. Axes are the blaster\'s: x down the barrel, y to the left, z up. Recoil pushes the blaster back, along -x. Try each one with the gesture buttons and the pitch and roll sliders: its card lights up when it is detected, and the graph shows its threshold.'));
+  root.append(h('p', { class: 'hint' }, 'A motion turns the motion sensor\'s readings into an event, ', h('code', {}, 'motion.<name>'), ', for start blocks and "wait for" blocks. Axes are the blaster\'s: x down the barrel, y to the left, z up. Recoil pushes the blaster back, along -x. Try each one with the gesture buttons and the pitch and roll sliders: its card lights up when it is detected, and the graph shows its threshold.'));
   for (const [name, d] of Object.entries(mo)) {
     const T = MOTION_TYPES[d.type];
     const card = h('div', { class: 'mcard', 'data-motion': name },
       h('div', { class: 'rhead' },
         h('input', { type: 'text', value: name, class: 'mname', onchange: e => {
-          const nu = e.target.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+          const nu = cleanName(e.target.value);
           if (!nu || nu === name || mo[nu]) { e.target.value = name; return; }
-          renameKey(mo, name, nu);
-          for (const rl of allRuleLists()) for (const r of rl) { if (r.when === `motion.${name}`) r.when = `motion.${nu}`; if (r.when === `motion.${name}.end`) r.when = `motion.${nu}.end`; }
-          changed(); renderEditor(); } }),
+          renameKey(mo, name, nu); renameRefs('motion', name, nu); renderEditor(); } }),
         sel(Object.keys(MOTION_TYPES), d.type, v => { mo[name] = { type: v, ...MOTION_TYPES[v].def }; changed(); renderEditor(); }),
         h('span', { class: 'hint grow', style: 'margin:0' }, T ? T.help : 'Unknown type'),
         h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { delete mo[name]; changed(); renderEditor(); } }, '✕'))),
       h('div', { class: 'params' }, ...(T ? T.params.map(([k, kind, label, title]) =>
-        Array.isArray(kind) ? fSel(d, k, label, kind, { what: 'motions', def: T.def[k] }) : fNum(d, k, label, { what: 'motions', ph: String(T.def[k] ?? ''), title })) : [])));
+        Array.isArray(kind) ? fSel(d, k, label, kind, { def: T.def[k] }) : fNum(d, k, label, { ph: String(T.def[k] ?? ''), title })) : [])));
     root.append(card);
   }
   root.append(h('div', { class: 'addrow' }, h('span', { class: 'lbl' }, 'Add'), ...Object.keys(MOTION_TYPES).map(t => h('button', { onclick: () => {
@@ -843,12 +759,10 @@ function renderBoard(root) {
   const groups = h('div');
   const groupRows = () => groups.replaceChildren(...Object.entries(L.groups).map(([name, spec]) => h('div', { class: 'act' },
     h('input', { type: 'text', class: 'mname', value: name, title: 'The name profiles use', onchange: e => {
-      const nu = e.target.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
+      const nu = cleanName(e.target.value);
       if (!nu || nu === name || L.groups[nu] || nu === 'all') { e.target.value = name; return; }
-      renameKey(L.groups, name, nu);
-      for (const l of allActionLists()) for (const a of l) if (actionType(a) === 'light' && typeof a.leds === 'string')
-        a.leds = a.leds.split(',').map(s => (s.trim() === name ? nu : s.trim())).join(',');
-      changed(); boardChanged(); groupRows();
+      renameKey(L.groups, name, nu); renameRefs('group', name, nu);
+      boardChanged(); groupRows();
     } }),
     fld('LEDs', h('input', { type: 'text', value: spec, style: 'width:7em', placeholder: '0-2', oninput: e => { L.groups[name] = e.target.value.replace(/\s/g, ''); boardChanged(); } })),
     h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { delete L.groups[name]; boardChanged(); groupRows(); } }, '✕')))));
@@ -911,11 +825,7 @@ function updateBoardLive(s) {
   }
 }
 
-function soundRefs() {
-  const m = new Map();
-  for (const l of allActionLists()) for (const a of l) if (actionType(a) === 'sound') for (const s of [].concat(a.sound)) if (s) m.set(s, (m.get(s) || 0) + 1);
-  return m;
-}
+const soundRefs = () => profileSounds(P);
 function renderSounds(root) {
   const refs = soundRefs();
   root.append(h('p', { class: 'hint' }, 'The sounds this profile names. Drop sound files anywhere on the page, or use Open. A sound with no file plays a made-up placeholder, so a profile can be tried before it has sounds. The board plays 16-bit PCM WAV; 22050 Hz mono is best. Files are kept only until the page is reloaded: export a pack to keep them with the profile.'));
@@ -936,14 +846,33 @@ function renderSounds(root) {
   root.append(h('div', { class: 'addrow' }, h('button', { onclick: () => $('#openIn').click() }, 'Load sounds…')));
 }
 function renderProfile(root) {
-  P.ammo ||= {}; P.timing ||= {};
+  P.timing ||= {}; P.buttons ||= {};
+  const vars = P.vars ||= {};
   const row = (label, el) => [h('span', {}, label), el];
   root.append(h('div', { class: 'form' },
     row('Name', h('input', { type: 'text', value: P.name || '', oninput: e => { P.name = e.target.value; changed(); } })),
     row('Author', h('input', { type: 'text', value: P.author || '', oninput: e => { P.author = e.target.value; changed(); } })),
     row('Description', h('textarea', { rows: 3, value: P.description || '', oninput: e => { P.description = e.target.value; changed(); } })),
-    row('Ammo', h('div', { class: 'row', style: 'margin:0' }, fNum(P.ammo, 'capacity', 'capacity', { ph: '0', title: '0: no ammo counting' }), fNum(P.ammo, 'low', 'low at', { title: 'ammo.low happens when ammo falls to this' }))),
-    row('Button timing', h('div', { class: 'row', style: 'margin:0' }, fNum(P.timing, 'hold_ms', 'hold ms', { ph: '800' }), fNum(P.timing, 'double_ms', 'double ms', { ph: '300' }), fNum(P.timing, 'repeat_ms', 'repeat ms', { ph: '250' })))));
+    row('Button names', h('div', { class: 'row', style: 'margin:0' }, fText(P.buttons, 'trigger', 'trigger', { ph: 'Trigger', w: '8em' }), fText(P.buttons, 'side', 'side', { ph: 'Side', w: '8em' }))),
+    row('Button timing', h('div', { class: 'row', style: 'margin:0' },
+      fNum(P.timing, 'double_ms', 'double ms', { ph: '300', title: 'The most time between the two clicks of a double click' }),
+      fNum(P.timing, 'hold_ms', 'held ms', { ph: '800', title: 'For an "is held" start block that gives no time' })))));
+  root.append(h('p', { class: 'hint' }, 'The buttons have no meaning of their own: start blocks give them one. Their names are only what the blocks and this page show.'));
+  root.append(h('h3', {}, 'Variables'));
+  root.append(h('p', { class: 'hint' }, 'Whole numbers that blocks set, change and test: ammo, a fire mode, a counter. Each starts at its start value when the blaster turns on, and stays between its least and most. A light bar can show one.'));
+  const box = h('div');
+  for (const [name, d0] of Object.entries(vars)) {
+    const d = vars[name] = d0 && typeof d0 === 'object' ? d0 : { init: +d0 || 0 };
+    box.append(h('div', { class: 'act' },
+      h('input', { type: 'text', class: 'mname', value: name, title: 'The name blocks use', onchange: e => {
+        const nu = cleanName(e.target.value);
+        if (!nu || nu === name || vars[nu]) { e.target.value = name; return; }
+        renameKey(vars, name, nu); renameRefs('var', name, nu); renderEditor();
+      } }),
+      fNum(d, 'init', 'start', { ph: '0', w: '5em', step: 1 }), fNum(d, 'min', 'least', { w: '5em', step: 1 }), fNum(d, 'max', 'most', { w: '5em', step: 1 }),
+      h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { delete vars[name]; changed(); renderEditor(); } }, '✕'))));
+  }
+  root.append(box, h('div', { class: 'addrow' }, h('button', { onclick: () => { let n = 1; while (vars['var' + n]) n++; vars['var' + n] = { init: 0, min: 0, max: 10 }; changed(); renderEditor(); } }, '+ Variable')));
   root.append(h('p', { class: 'hint' }, 'The LED type, count and colour order belong to the board (config.json), not the profile, so a shared profile works on any build. The simulator\'s LED count is under Simulator settings.'));
 }
 function renderJson(root) {
@@ -969,13 +898,14 @@ function refreshProblems() {
 
 // ---------- files, packs and sharing ----------
 function setProfile(obj) {
-  if (!obj || typeof obj !== 'object') throw new Error('not a profile');
-  if (!Array.isArray(obj.modes)) throw new Error('a profile needs a "modes" list');
-  obj.format ||= FORMAT; obj.rules ||= []; obj.motions ||= {}; obj.sequences ||= {};
-  for (const m of obj.modes) m.rules ||= [];
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('not a profile');
+  if (obj.format === 'blaster-fx-profile/1' || Array.isArray(obj.modes))
+    throw new Error('this is a format 1 profile (modes and rules). This page reads format 2 (pages and blocks) only: see docs/blocks.md');
+  obj.format ||= FORMAT; obj.motions ||= {}; obj.vars ||= {}; obj.main ||= { idle: '', starts: [] }; obj.pages ||= {};
   delete obj.$schema;
-  P = obj; ED.scope = 'all';
-  Eng.load(); renderEditor(); saveLocal();
+  P = obj;
+  Snd.stop('all');   // the last profile's sounds: nothing in this one may stop them
+  reloadBlocks(); Eng.load(); renderEditor(); saveLocal();
 }
 // A config.json opened or dropped: its LEDs and mounting become the simulated board's.
 function setBoardConfig(c) {
@@ -1054,12 +984,13 @@ async function importFiles(fileList) {
         for (const e of entries) if (/\.(wav|mp3|ogg)$/i.test(e.name)) { await addSound(e.name, e.data); sounds++; }
       } else if (n.endsWith('.json')) {
         const j = JSON.parse(stripComments(new TextDecoder().decode(data)));
-        if (!Array.isArray(j.modes) && (j.leds || j.imu || 'profile' in j)) board = j; else prof = j;   // config.json, or a profile
+        if (!j.pages && !j.main && !j.modes && (j.leds || j.imu || 'profile' in j)) board = j; else prof = j;   // config.json, or a profile
       }
       else if (/\.(wav|mp3|ogg|m4a|flac)$/i.test(n) || f.type.startsWith('audio/')) { await addSound(f.name, data); sounds++; }
     } catch (e) { toast(`${f.name}: ${e.message}`); }
   }
   if (board) setBoardConfig(board);
+  if (ED.blocks) ED.blocks.syncCtx();   // new sound files for the blocks' lists
   if (prof) { try { setProfile(prof); } catch (e) { toast('Profile: ' + e.message); } }
   else renderEditor();
   toast([board ? 'config.json' : '', prof ? `Loaded "${P.name}"` : '', sounds ? `${sounds} sound${sounds > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') || 'Nothing to load');
@@ -1090,7 +1021,7 @@ function saveLocal() { try { localStorage.setItem('bfx.profile', JSON.stringify(
 
 // ---------- simulator view ----------
 const SET = { bright: 1, volume: 0.7, speaker: true, strength: 1 };
-function uiBtn(n, down) { $(n === 'trigger' ? '#btnTrig' : '#btnMode').classList.toggle('down', down); }
+function uiBtn(n, down) { $(n === 'trigger' ? '#btnTrig' : '#btnSide').classList.toggle('down', down); }
 function uiPower() { const s = ST(), b = $('#pwr'); b.textContent = s.stopping ? 'Turning off…' : s.on ? 'Turn off' : 'Power on'; b.classList.toggle('live', s.on); }
 function sizeCanvas(c) { const r = c.getBoundingClientRect(); const w = Math.round(r.width * dpr()), hh = Math.round(r.height * dpr()); if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; } }
 function drawLeds(px) {
@@ -1137,17 +1068,17 @@ function frame() {
   if (Eng.f) { stepMotion(); Eng.tick(t); }
   const s = ST();
   drawLeds(Eng.f ? Eng.render(t) : new Uint8Array(BOARD.leds.count * 3)); drawPlot();
-  const cap = s.capacity, m = (P.modes || [])[s.mode];
-  $('#stMode').textContent = s.on && m ? `${m.name} (${s.mode + 1}/${P.modes.length})` : '–';
-  $('#stAmmo').textContent = s.on ? (cap ? `${s.ammo} / ${cap}` : 'not counted') : '–';
+  $('#stPage').textContent = s.on && s.state ? s.state : '–';
+  const vs = Object.entries(s.vars || {});
+  $('#stVars').textContent = s.on && vs.length ? vs.map(([k, v]) => `${k} ${v}`).join(', ') : '–';
+  $('#stRun').textContent = s.on ? `${(s.running || []).join(', ') || 'none'} (${s.threads || 0})` : '–';
   $('#stState').textContent = s.stopping ? 'turning off' : !s.on ? 'off' : s.idle ? 'idle' : 'on';
   $('#stVoices').textContent = `${Snd.voices.length} / ${Snd.MAX}`;
   $('#stAtt').textContent = `${s.pitch.toFixed(0)}°, ${s.roll.toFixed(0)}°`;
-  const shown = `${s.on}|${s.stopping}|${s.mode}`; if (shown !== lastShown) { lastShown = shown; uiPower(); renderTabsOnly(); }
+  const shown = `${s.on}|${s.stopping}`; if (shown !== lastShown) { lastShown = shown; uiPower(); }
   const I = s.led, li = $('#ledInfo');
   li.textContent = `LED current ≈ ${Math.round(I.ma)} mA, limit ${I.ceil} mA${$('#usb').checked ? ' (USB)' : ''}` + (I.scale < 0.995 ? `. Over the limit: scaled to ${Math.round(I.scale * 100)} %` : '');
   li.classList.toggle('lim', I.scale < 0.995);
-  for (const [r, el] of hitEls) el.classList.toggle('hit', t - (ruleHits.get(r) || -1e9) < 350);
   document.querySelectorAll('.mcard').forEach(el => el.classList.toggle('hit', t - (M.lastFire[el.dataset.motion] || -1e9) < 500));
   if (M.src === 'phone' && M.phoneWait && t - M.phoneWait > 2000 && !M.phoneSeen) { M.phoneWait = 0; toast('No motion data. This needs a phone or tablet, and the page served over https'); }
   if (ED.tab === 'board') updateBoardLive(s);
@@ -1158,7 +1089,7 @@ function frame() {
 function wire() {
   const keyTarget = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   document.addEventListener('pointerdown', () => Snd.ensure(), { once: true });
-  for (const [id, n] of [['#btnTrig', 'trigger'], ['#btnMode', 'mode']]) {
+  for (const [id, n] of [['#btnTrig', 'trigger'], ['#btnSide', 'side']]) {
     const el = $(id);
     el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); btn(n, true); });
     el.addEventListener('pointerup', () => btn(n, false)); el.addEventListener('pointercancel', () => btn(n, false));
@@ -1167,10 +1098,11 @@ function wire() {
   document.addEventListener('keydown', e => {
     if (keyTarget(e) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space') { e.preventDefault(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); btn('trigger', true); }
-    else if (e.key === 'm' || e.key === 'M') btn('mode', true);
+    else if (e.key === 's' || e.key === 'S') btn('side', true);
   });
-  document.addEventListener('keyup', e => { if (e.code === 'Space') { e.preventDefault(); btn('trigger', false); } else if (e.key === 'm' || e.key === 'M') btn('mode', false); });
-  window.addEventListener('blur', () => { btn('trigger', false); btn('mode', false); });
+  document.addEventListener('keyup', e => { if (e.code === 'Space') { e.preventDefault(); btn('trigger', false); } else if (e.key === 's' || e.key === 'S') btn('side', false); });
+  window.addEventListener('blur', () => { btn('trigger', false); btn('side', false); });
+  window.addEventListener('resize', () => { if (ED.blocks && ED.tab === 'blocks') ED.blocks.resize(); });
   $('#pwr').onclick = () => power(!ST().on);
   $('#bat').oninput = e => { const v = +e.target.value; $('#batv').textContent = v.toFixed(2) + ' V'; if (Eng.f) { Eng.f.battery(v, now()); pump(); } };
   $('#usb').onchange = e => { if (Eng.f) { Eng.f.usb(e.target.checked ? 1 : 0, now()); pump(); } };
@@ -1229,7 +1161,8 @@ function wire() {
   wire();
   try { await Eng.start(); } catch (e) { toast(e.message); }
   let loaded = false;
-  try { const s = localStorage.getItem('bfx.profile'); if (s) { setProfile(JSON.parse(s)); loaded = true; } } catch (e) { /* fall back to the example */ }
+  try { const s = localStorage.getItem('bfx.profile'); if (s) { setProfile(JSON.parse(s)); loaded = true; } }
+  catch (e) { toast('The profile kept in this browser could not be opened (' + e.message + '). Showing the rifle example'); }
   if (!(await loadFromHash()) && !loaded) setProfile(clone(EXAMPLES.rifle));
   uiPower(); logSys('pull the trigger (Space) to turn on');
   requestAnimationFrame(frame);

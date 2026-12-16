@@ -1,5 +1,10 @@
 # Modes, profiles and the simulator
 
+> [!NOTE]
+> **2026-12-15: the modes and rules here (profile format 1) are superseded by [blocks.md](blocks.md)** (format 2: pages of blocks, start
+> blocks, state and background pages). The parts that carry over unchanged are the simulator, the light effects and layers, the motions,
+> `config.json` and the mounting. The rest is kept as the record of format 1.
+
 Started 2026-12-07. **This is a proposal with a working prototype, [`web/index.html`](../web/index.html).** Only what
 [Decisions](#decisions-for-the-owner) marks as decided is settled. It makes [firmware-plan.md](firmware-plan.md) section 5 (behaviour) concrete.
 
@@ -46,6 +51,8 @@ firmware's own code, so they behave as on the board. The page supplies what is h
 replaced), the LEDs on screen, and the motion.
 
 ## The profile format
+
+*Format 1, superseded: see [blocks.md](blocks.md#the-format) for format 2.*
 
 JSON, with comments allowed. The examples in the page are complete profiles, from [`firmware/examples`](../firmware/examples). Use *JSON* to see
 one. [`schema/profile.schema.json`](../schema/profile.schema.json) lets an editor such as VS Code complete and check a profile; the engine's own
@@ -225,6 +232,8 @@ py -3 tools/web_embed.py           # copy firmware/examples into the page; --che
 ```
 
 ## Decisions for the owner
+
+M1 and M2 (modes and rules) are replaced by [blocks.md](blocks.md#decisions) B1 to B7. M3 to M7 still stand.
 
 | # | Decision | Recommendation |
 |---|---|---|

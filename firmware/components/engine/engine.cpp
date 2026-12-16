@@ -2,7 +2,7 @@
 #include "engine/engine.h"
 
 #include <algorithm>
-#include <climits>
+#include <cctype>
 #include <cmath>
 
 namespace engine {
@@ -11,22 +11,51 @@ namespace {
 
 constexpr int64_t kShutdownMs = 1500;  // sounds and lights have this long after "shutdown"
 constexpr float kBatteryLowV = 3.5f;   // firmware-plan.md section 9: warning
-constexpr int kMaxSequenceDepth = 8;
-constexpr int kMaxChainedEvents = 64;  // events caused by events, per input: stops a mode.enter that changes mode
+constexpr float kBatteryEmptyV = 3.3f; // 0 %, as the link's battery_percent
+constexpr float kBatteryFullV = 4.15f; // 100 %
+constexpr int64_t kPollMs = 10;        // a wait until is checked after every input, and at least this often
 
-bool starts_with(const std::string& s, const char* p) { return s.compare(0, std::char_traits<char>::length(p), p) == 0; }
+bool truthy(double v) { return v != 0.0; }
 
-// Button and motion events end idle (mode.enter is not a button event).
-bool is_activity(const std::string& n) {
-    if (starts_with(n, "motion.")) return true;
-    if (!starts_with(n, "trigger.") && !starts_with(n, "mode.")) return false;
-    const std::string e = n.substr(n.find('.') + 1);
-    return e == "press" || e == "release" || e == "click" || e == "double" || e == "hold" || e == "repeat";
+std::string lower(std::string s) {
+    for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// A button or motion event matches a start block or a wait if it is the same event of the same button or motion,
+// and for held and idle, the same time.
+bool matches(const EventRef& want, const EventRef& got) {
+    if (want.ev != got.ev) return false;
+    switch (want.ev) {
+        case Ev::Press:
+        case Ev::Release:
+        case Ev::Click:
+        case Ev::Double:
+        case Ev::Motion:
+        case Ev::MotionEnd: return want.arg == got.arg;
+        case Ev::Held: return want.arg == got.arg && want.ms == got.ms;
+        case Ev::Idle: return want.ms == got.ms;
+        default: return true;
+    }
 }
 
 }  // namespace
 
-Engine::Engine(Sink& sink) : sink_(sink) { lights_.configure(board_); }
+const char* name(PageEvent e) {
+    switch (e) {
+        case PageEvent::Start: return "start";
+        case PageEvent::End: return "end";
+        case PageEvent::Stop: return "stop";
+        case PageEvent::Refused: return "refused";
+        case PageEvent::NoRoom: return "no room";
+    }
+    return "?";
+}
+
+Engine::Engine(Sink& sink) : sink_(sink) {
+    lights_.configure(board_);
+    sounds_.reserve(kMaxSounds);
+}
 
 void Engine::set_board(const BoardConfig& board) {
     board_ = board;
@@ -34,19 +63,51 @@ void Engine::set_board(const BoardConfig& board) {
 }
 
 void Engine::set_profile(const Profile& p) {
+    kill_all();  // threads point into the old profile
+    std::vector<std::pair<std::string, int32_t>> old;
+    for (size_t i = 0; i < p_.vars.size() && i < vars_.size(); ++i) old.emplace_back(p_.vars[i].name, vars_[i]);
     p_ = p;
-    // Waits and repeats point into the old profile: drop them.
-    timers_.erase(std::remove_if(timers_.begin(), timers_.end(), [](const Timer& t) { return t.kind != Timer::Kind::Off; }),
-                  timers_.end());
-    pending_.clear();
-    ++mode_gen_;
+    reset_vars();
+    if (on_)
+        for (const auto& o : old) {
+            const int i = p_.find_var(o.first);
+            if (i < 0) continue;
+            const VarDef& d = p_.vars[static_cast<size_t>(i)];
+            vars_[static_cast<size_t>(i)] = std::max(d.min, std::min(d.max, o.second));
+        }
+    state_page_ = state_thread_ = -1;
     det_.configure(p_.motions);
     sink_.timing(p_.timing);
-    if (on_) {
-        const int n = static_cast<int>(p_.modes.size());
-        mode_ = n ? std::min(mode_, n - 1) : 0;
-        ammo_ = std::min(ammo_, p_.capacity);
+    prepare();
+}
+
+void Engine::reset_vars() {
+    vars_.assign(p_.vars.size(), 0);
+    for (size_t i = 0; i < p_.vars.size(); ++i) vars_[i] = p_.vars[i].init;
+    fracs_.assign(p_.vars.size(), 0.0f);
+}
+
+void Engine::prepare() {
+    for (auto& h : held_ms_) h.clear();
+    idle_ms_.clear();
+    for (const auto& s : p_.starts) {
+        if (s.event.ev == Ev::Held) held_ms_[s.event.arg & 1].push_back(s.event.ms);
+        if (s.event.ev == Ev::Idle) idle_ms_.push_back(s.event.ms);
     }
+    auto tidy = [](std::vector<uint32_t>& v) {
+        std::sort(v.begin(), v.end());
+        v.erase(std::unique(v.begin(), v.end()), v.end());
+    };
+    tidy(held_ms_[0]);
+    tidy(held_ms_[1]);
+    tidy(idle_ms_);
+    // A held time already passed (on a new profile) is not fired again.
+    for (int b = 0; b < 2; ++b) held_next_[b] = down_[b] ? held_ms_[b].size() : 0;
+    idle_next_ = idle_ ? idle_ms_.size() : 0;
+    becomes_.assign(p_.starts.size(), 0);
+    const Ctx c{last_act_, last_act_};
+    for (size_t i = 0; i < p_.starts.size(); ++i)
+        if (p_.starts[i].event.ev == Ev::Becomes) becomes_[i] = truthy(eval(p_.starts[i].cond, c));
 }
 
 uint32_t Engine::rand() {
@@ -57,226 +118,591 @@ uint32_t Engine::rand() {
     return rng_ = x;
 }
 
-float Engine::ammo_frac() const { return p_.capacity ? static_cast<float>(ammo_) / static_cast<float>(p_.capacity) : 1.0f; }
-
-float Engine::battery_frac() const { return std::max(0.0f, std::min(1.0f, (battery_ - 3.3f) / 0.9f)); }
-
-Vars Engine::vars(const EventInfo& info) const {
-    Vars v;
-    v[Var::Ammo] = p_.capacity ? ammo_ : 1e9;
-    v[Var::Capacity] = p_.capacity;
-    v[Var::HeldMs] = info.held_ms;
-    v[Var::Repeat] = info.repeat;
-    v[Var::Pitch] = att_.pitch();
-    v[Var::Roll] = att_.roll();
-    v[Var::Battery] = battery_;
-    return v;
+float Engine::battery_frac() const {
+    return std::max(0.0f, std::min(1.0f, (battery_ - kBatteryEmptyV) / (kBatteryFullV - kBatteryEmptyV)));
 }
 
-const Rule* Engine::rule_at(int scope, int index) const {
-    const std::vector<Rule>* list = nullptr;
-    if (scope < 0) list = &p_.rules;
-    else if (scope < static_cast<int>(p_.modes.size())) list = &p_.modes[static_cast<size_t>(scope)].rules;
-    if (!list || index < 0 || index >= static_cast<int>(list->size())) return nullptr;
-    return &(*list)[static_cast<size_t>(index)];
+int Engine::battery_percent() const { return static_cast<int>(std::lround(battery_frac() * 100.0f)); }
+
+// ---- Values ----
+
+double Engine::eval(const Expr& e, const Ctx& c) {
+    auto arg = [&](size_t i) { return i < e.args.size() ? eval(e.args[i], c) : 0.0; };
+    switch (e.op) {
+        case Op::Num: return e.num;
+        case Op::Var: return var(e.index);
+        case Op::VarMin: return e.index >= 0 && e.index < static_cast<int>(p_.vars.size()) ? p_.vars[e.index].min : 0;
+        case Op::VarMax: return e.index >= 0 && e.index < static_cast<int>(p_.vars.size()) ? p_.vars[e.index].max : 0;
+        case Op::Pitch: return att_.pitch();
+        case Op::Roll: return att_.roll();
+        case Op::Battery: return battery_percent();
+        case Op::Usb: return usb_ ? 1 : 0;
+        case Op::Down: return down_[e.index & 1] ? 1 : 0;
+        case Op::HeldMs: {
+            const int b = e.index & 1;
+            return down_[b] ? static_cast<double>(c.now - press_t_[b]) : last_held_[b];
+        }
+        case Op::PageMs: return static_cast<double>(c.now - c.t0);
+        case Op::Add: {
+            double s = 0;
+            for (size_t i = 0; i < e.args.size(); ++i) s += arg(i);
+            return s;
+        }
+        case Op::Mul: {
+            double s = 1;
+            for (size_t i = 0; i < e.args.size(); ++i) s *= arg(i);
+            return s;
+        }
+        case Op::Sub: return arg(0) - arg(1);
+        case Op::Div: {
+            const double b = arg(1);
+            return b == 0 ? 0 : arg(0) / b;
+        }
+        case Op::Mod: {
+            const double b = arg(1);
+            return b == 0 ? 0 : std::fmod(arg(0), b);
+        }
+        case Op::Min:
+        case Op::Max: {
+            double s = arg(0);
+            for (size_t i = 1; i < e.args.size(); ++i) s = e.op == Op::Min ? std::min(s, arg(i)) : std::max(s, arg(i));
+            return s;
+        }
+        case Op::Random: {
+            double a = std::round(arg(0)), b = std::round(arg(1));
+            if (b < a) std::swap(a, b);
+            const double span = b - a + 1;
+            return a + std::floor(span * (rand() / 4294967296.0));
+        }
+        case Op::Eq: return arg(0) == arg(1);
+        case Op::Ne: return arg(0) != arg(1);
+        case Op::Lt: return arg(0) < arg(1);
+        case Op::Le: return arg(0) <= arg(1);
+        case Op::Gt: return arg(0) > arg(1);
+        case Op::Ge: return arg(0) >= arg(1);
+        case Op::And:
+            for (size_t i = 0; i < e.args.size(); ++i)
+                if (!truthy(arg(i))) return 0;
+            return 1;
+        case Op::Or:
+            for (size_t i = 0; i < e.args.size(); ++i)
+                if (truthy(arg(i))) return 1;
+            return 0;
+        case Op::Not: return truthy(arg(0)) ? 0 : 1;
+    }
+    return 0;
 }
 
-void Engine::schedule(Timer tm) {
-    tm.order = order_++;
-    timers_.push_back(tm);
+void Engine::assign(const Block& b, const Ctx& c) {
+    if (b.var < 0 || b.var >= static_cast<int>(vars_.size())) return;
+    const VarDef& d = p_.vars[static_cast<size_t>(b.var)];
+    int32_t& v = vars_[static_cast<size_t>(b.var)];
+    double x = eval(b.value, c);
+    if (b.kind == BlockKind::Change) x += v;
+    long long n = std::llround(std::max(-2e9, std::min(2e9, x)));
+    if (b.wrap && d.has_min && d.has_max) {
+        const long long span = static_cast<long long>(d.max) - d.min + 1;
+        n = d.min + (((n - d.min) % span) + span) % span;
+    }
+    v = static_cast<int32_t>(std::max<long long>(d.min, std::min<long long>(d.max, n)));
 }
 
-// ---- Power ----
+// ---- Sounds ----
+
+uint32_t Engine::play(const Block& b, int64_t t) {
+    if (b.files.empty()) return 0;
+    const std::string& file = b.files.size() == 1 ? b.files[0] : b.files[rand() % b.files.size()];
+    if (!b.channel.empty()) {
+        for (size_t i = 0; i < sounds_.size(); ++i) {
+            const ActiveSound& s = sounds_[i];
+            // A loop already playing the same file on the channel keeps going.
+            if (b.loop && s.loop && s.channel == b.channel && s.file == file) return s.id;
+        }
+        // The sink replaces the sound on the channel; it ends now.
+        for (size_t i = sounds_.size(); i-- > 0;)
+            if (sounds_[i].channel == b.channel) release_sound(i);
+    }
+    SoundCmd c;
+    c.file = file;
+    c.gain = b.gain;
+    c.loop = b.loop;
+    c.channel = b.channel;
+    const uint32_t id = sink_.play(t, c);
+    if (id) {
+        if (sounds_.size() >= static_cast<size_t>(kMaxSounds)) release_sound(0);
+        sounds_.push_back({id, b.loop, file, b.channel});
+    }
+    return id;
+}
+
+void Engine::release_sound(size_t i) {
+    const uint32_t id = sounds_[i].id;
+    sounds_.erase(sounds_.begin() + static_cast<long>(i));
+    for (int k = 0; k < kMaxThreads; ++k) {
+        Thread& th = threads_[k];
+        if (th.used && th.wait == Wait::Sound && th.sound == id) ready(k);
+    }
+}
+
+void Engine::stop_sounds(const std::string& target, int64_t t) {
+    sink_.stop(t, target);
+    const std::string lt = lower(target);
+    for (size_t i = sounds_.size(); i-- > 0;) {
+        const ActiveSound& s = sounds_[i];
+        if (lt == "all" || s.channel == target || lower(s.file) == lt) release_sound(i);
+    }
+}
+
+void Engine::sound_done(uint32_t id, int64_t now) {
+    advance(now);
+    for (size_t i = 0; i < sounds_.size(); ++i)
+        if (sounds_[i].id == id) {
+            release_sound(i);
+            break;
+        }
+    settle(now);
+}
+
+// ---- Threads ----
+
+int Engine::new_thread(int page, int parent, const std::vector<Block>& list, int64_t t0) {
+    for (int i = 0; i < kMaxThreads; ++i) {
+        Thread& th = threads_[i];
+        if (th.used) continue;
+        const uint32_t gen = th.gen + 1;
+        th = Thread();
+        th.used = true;
+        th.gen = gen;
+        th.page = static_cast<int16_t>(page);
+        th.parent = static_cast<int8_t>(parent);
+        th.t0 = t0;
+        th.stack[0] = {nullptr, &list, 0, 0};
+        th.depth = 1;
+        ready(i);
+        return i;
+    }
+    return -1;
+}
+
+void Engine::ready(int ti) {
+    Thread& th = threads_[ti];
+    th.wait = Wait::Ready;
+    th.due = -1;
+    th.block = nullptr;
+    th.order = ++order_;
+}
+
+void Engine::kill(int ti) {
+    for (int k = 0; k < kMaxThreads; ++k)
+        if (threads_[k].used && threads_[k].parent == ti) kill(k);
+    threads_[ti].used = false;
+    ++threads_[ti].gen;
+}
+
+void Engine::kill_all() {
+    for (int k = 0; k < kMaxThreads; ++k)
+        if (threads_[k].used) {
+            threads_[k].used = false;
+            ++threads_[k].gen;
+        }
+    state_thread_ = -1;
+}
+
+int Engine::root_of(int ti) const {
+    for (int guard = 0; guard < kMaxThreads && threads_[ti].parent >= 0; ++guard) ti = threads_[ti].parent;
+    return ti;
+}
+
+int Engine::thread_of_page(int page) const {
+    for (int k = 0; k < kMaxThreads; ++k)
+        if (threads_[k].used && threads_[k].parent < 0 && threads_[k].page == page) return k;
+    return -1;
+}
+
+int Engine::threads() const {
+    int n = 0;
+    for (const auto& th : threads_) n += th.used;
+    return n;
+}
+
+std::vector<int> Engine::running() const {
+    std::vector<int> out;
+    if (state_thread_ >= 0) out.push_back(threads_[state_thread_].page);
+    for (int k = 0; k < kMaxThreads; ++k)
+        if (threads_[k].used && threads_[k].parent < 0 && k != state_thread_) out.push_back(threads_[k].page);
+    return out;
+}
+
+// The rules of docs/blocks.md "Interruption".
+bool Engine::begin_page(int pi, bool restart, int64_t t, bool force) {
+    if (pi < 0 || pi >= static_cast<int>(p_.pages.size()) || !on_) return false;
+    const Page& pg = p_.pages[static_cast<size_t>(pi)];
+    if (pg.state) {
+        if (state_page_ >= 0) {
+            const Page& cur = p_.pages[static_cast<size_t>(state_page_)];
+            if (!force && (pg.priority < cur.priority || (pg.priority == cur.priority && !restart))) {
+                sink_.page(t, pi, PageEvent::Refused);
+                return false;
+            }
+            const int old = state_page_, ot = state_thread_;
+            state_page_ = state_thread_ = -1;
+            stop_page(old, ot, t);
+        }
+    } else {
+        const int ot = thread_of_page(pi);
+        if (ot >= 0) {
+            if (!restart) {
+                sink_.page(t, pi, PageEvent::Refused);
+                return false;
+            }
+            stop_page(pi, ot, t);
+        }
+    }
+    const int ti = new_thread(pi, -1, pg.blocks, t);
+    if (ti < 0) {
+        sink_.page(t, pi, PageEvent::NoRoom);
+        return false;
+    }
+    if (pg.state) {
+        state_page_ = pi;
+        state_thread_ = ti;
+    }
+    sink_.page(t, pi, PageEvent::Start);
+    return true;
+}
+
+// Interrupted: the thread goes, then the page's stopped blocks run at once.
+void Engine::stop_page(int pi, int ti, int64_t t) {
+    const int64_t t0 = ti >= 0 ? threads_[ti].t0 : t;
+    if (ti >= 0) kill(ti);
+    int budget = kBudget;
+    run_instant(p_.pages[static_cast<size_t>(pi)].stopped, Ctx{t, t0}, budget);
+    sink_.page(t, pi, PageEvent::Stop);
+}
+
+void Engine::end_root(int root, int64_t t, PageEvent why) {
+    const int page = threads_[root].page;
+    kill(root);
+    sink_.page(t, page, why);
+    if (state_thread_ == root) {
+        state_thread_ = -1;
+        // The Idle page stays the state after its blocks end; any other state page hands over to it (settle()).
+        if (page != p_.idle_page || why == PageEvent::Stop) state_page_ = -1;
+    }
+}
+
+// A thread came to the end of its blocks.
+void Engine::finish(int ti, int64_t t) {
+    const int parent = threads_[ti].parent;
+    if (parent < 0) {
+        end_root(ti, t, PageEvent::End);
+        return;
+    }
+    kill(ti);
+    Thread& pt = threads_[parent];
+    if (!pt.used || pt.wait != Wait::Children) return;
+    if (pt.any || --pt.children <= 0) {
+        for (int k = 0; k < kMaxThreads; ++k)
+            if (threads_[k].used && threads_[k].parent == parent) kill(k);
+        ready(parent);
+    }
+}
+
+void Engine::pump(int64_t t) {
+    if (pumping_) return;
+    pumping_ = true;
+    for (int guard = 0; guard < 10000; ++guard) {
+        int best = -1;
+        for (int k = 0; k < kMaxThreads; ++k) {
+            const Thread& th = threads_[k];
+            if (th.used && th.wait == Wait::Ready && (best < 0 || th.order < threads_[best].order)) best = k;
+        }
+        if (best < 0) break;
+        run_thread(best, t);
+    }
+    pumping_ = false;
+}
+
+void Engine::run_thread(int ti, int64_t t) {
+    Thread& th = threads_[ti];
+    const uint32_t gen = th.gen;
+    th.wait = Wait::Ready;
+    th.due = -1;
+    th.block = nullptr;
+    const Ctx c{t, th.t0};
+    auto alive = [&] { return th.used && th.gen == gen; };
+    auto wait = [&](Wait w, int64_t due, const Block* b) {
+        th.wait = w;
+        th.due = due;
+        th.block = b;
+        th.order = ++order_;
+    };
+    for (int budget = kBudget;; --budget) {
+        if (budget <= 0) {
+            wait(Wait::Time, t + 1, nullptr);
+            return;
+        }
+        Frame& f = th.stack[th.depth - 1];
+        if (f.pc >= f.list->size()) {
+            if (f.owner && f.owner->kind == BlockKind::Repeat && --f.left > 0) {
+                f.pc = 0;
+                continue;
+            }
+            if (f.owner && f.owner->kind == BlockKind::RepeatWhile && truthy(eval(f.owner->value, c))) {
+                f.pc = 0;
+                continue;
+            }
+            if (--th.depth == 0) {
+                finish(ti, t);
+                return;
+            }
+            continue;
+        }
+        const Block& b = (*f.list)[f.pc++];
+        auto push = [&](const Block* owner, const std::vector<Block>& list, int32_t left) {
+            if (list.empty() || th.depth > kMaxNesting) return;
+            th.stack[th.depth++] = {owner, &list, 0, left};
+        };
+        switch (b.kind) {
+            case BlockKind::Sound: {
+                const uint32_t id = play(b, t);
+                if (b.wait && id) {
+                    wait(Wait::Sound, -1, &b);
+                    th.sound = id;
+                }
+                break;
+            }
+            case BlockKind::Stop: stop_sounds(b.stop, t); break;
+            case BlockKind::Light: lights_.apply(b.light, t, rand()); break;
+            case BlockKind::Wait: {
+                const double ms = eval(b.value, c);
+                if (ms >= 1) wait(Wait::Time, t + static_cast<int64_t>(std::llround(std::min(ms, 86400000.0))), &b);
+                break;
+            }
+            case BlockKind::WaitFor: wait(Wait::Event, b.ms ? t + b.ms : -1, &b); break;
+            case BlockKind::WaitUntil:
+                if (!truthy(eval(b.value, c))) {
+                    wait(Wait::Cond, b.ms ? t + b.ms : -1, &b);
+                    th.poll = t + kPollMs;
+                }
+                break;
+            case BlockKind::Set:
+            case BlockKind::Change: assign(b, c); break;
+            case BlockKind::If: push(nullptr, truthy(eval(b.value, c)) ? b.body : b.other, 0); break;
+            case BlockKind::Repeat: {
+                const double n = eval(b.value, c);
+                if (n >= 1) push(&b, b.body, static_cast<int32_t>(std::min(n, 1e6)));
+                break;
+            }
+            case BlockKind::RepeatWhile:
+                if (truthy(eval(b.value, c))) {
+                    if (b.body.empty()) {  // nothing inside: check again 1 ms later
+                        --f.pc;
+                        wait(Wait::Time, t + 1, nullptr);
+                    } else {
+                        push(&b, b.body, 0);
+                    }
+                }
+                break;
+            case BlockKind::Together: {
+                int free = 0, need = 0;
+                for (const auto& x : threads_) free += !x.used;
+                for (const auto& br : b.branches) need += !br.empty();
+                if (need > free) {
+                    sink_.page(t, th.page, PageEvent::NoRoom);
+                    break;
+                }
+                th.children = 0;
+                th.any = b.any;
+                for (const auto& br : b.branches)
+                    if (!br.empty() && new_thread(th.page, ti, br, th.t0) >= 0) ++th.children;
+                if (th.children) wait(Wait::Children, -1, &b);
+                break;
+            }
+            case BlockKind::Goto: {
+                const int root = root_of(ti);
+                end_root(root, t, PageEvent::Stop);
+                begin_page(b.page, true, t);
+                return;
+            }
+            case BlockKind::Start: begin_page(b.page, b.restart, t); break;
+            case BlockKind::End: end_root(root_of(ti), t, PageEvent::End); return;
+            case BlockKind::Power:
+                off_pending_ = true;
+                end_root(root_of(ti), t, PageEvent::End);
+                return;
+        }
+        if (!alive() || th.wait != Wait::Ready) return;
+    }
+}
+
+// The stopped blocks: everything at once. Waits are skipped, and so are blocks that start or end pages.
+void Engine::run_instant(const std::vector<Block>& list, const Ctx& c, int& budget) {
+    for (const Block& b : list) {
+        if (--budget < 0) return;
+        switch (b.kind) {
+            case BlockKind::Sound: play(b, c.now); break;
+            case BlockKind::Stop: stop_sounds(b.stop, c.now); break;
+            case BlockKind::Light: lights_.apply(b.light, c.now, rand()); break;
+            case BlockKind::Set:
+            case BlockKind::Change: assign(b, c); break;
+            case BlockKind::If: run_instant(truthy(eval(b.value, c)) ? b.body : b.other, c, budget); break;
+            case BlockKind::Repeat:
+                for (double n = eval(b.value, c); n >= 1 && budget > 0; --n) run_instant(b.body, c, budget);
+                break;
+            case BlockKind::RepeatWhile:
+                while (budget > 0 && truthy(eval(b.value, c))) {
+                    --budget;
+                    run_instant(b.body, c, budget);
+                }
+                break;
+            case BlockKind::Together:
+                for (const auto& br : b.branches) run_instant(br, c, budget);
+                break;
+            default: break;
+        }
+    }
+}
+
+// After anything happens: run what is ready, then "becomes" start blocks and wait-until conditions, and make sure a
+// state page runs.
+void Engine::settle(int64_t t) {
+    if (settling_) return;
+    settling_ = true;
+    bool idle_tried = false;
+    for (int round = 0; round < kMaxChained; ++round) {
+        pump(t);
+        if (off_pending_) {
+            off_pending_ = false;
+            shutdown(t);
+            continue;
+        }
+        if (!on_) break;
+        bool more = false;
+        for (size_t i = 0; i < p_.starts.size() && !stopping_; ++i) {
+            const Start& s = p_.starts[i];
+            if (s.event.ev != Ev::Becomes) continue;
+            const bool v = truthy(eval(s.cond, Ctx{t, t}));
+            const bool was = becomes_[i] != 0;
+            becomes_[i] = v;
+            if (v && !was) {
+                std::vector<int> started;
+                if (begin_page(s.page, s.restart, t)) started.push_back(s.page);
+                sink_.event(t, "becomes", started);
+                more = true;
+            }
+        }
+        for (int k = 0; k < kMaxThreads; ++k) {
+            Thread& th = threads_[k];
+            if (th.used && th.wait == Wait::Cond && th.block && truthy(eval(th.block->value, Ctx{t, th.t0}))) {
+                ready(k);
+                more = true;
+            }
+        }
+        if (!stopping_ && state_page_ < 0 && p_.idle_page >= 0 && !idle_tried) {
+            idle_tried = true;
+            begin_page(p_.idle_page, true, t);
+            more = true;
+        }
+        if (!more) break;
+    }
+    settling_ = false;
+}
+
+// ---- Events ----
+
+void Engine::fire(const EventRef& e, int64_t t) {
+    if (!on_ || (stopping_ && e.ev != Ev::Shutdown)) return;
+    const uint64_t before = order_;
+    for (int k = 0; k < kMaxThreads; ++k) {
+        Thread& th = threads_[k];
+        if (th.used && th.wait == Wait::Event && th.order <= before && th.block && matches(th.block->event, e)) ready(k);
+    }
+    std::vector<int> started;
+    for (const auto& s : p_.starts) {
+        if (!matches(s.event, e)) continue;
+        if (s.has_cond && !truthy(eval(s.cond, Ctx{t, t}))) continue;
+        if (begin_page(s.page, s.restart, t)) started.push_back(s.page);
+    }
+    std::string n = event_name(p_, e);
+    if (e.ev == Ev::Held || e.ev == Ev::Idle) n += " " + std::to_string(e.ms) + "ms";
+    sink_.event(t, n, started);
+    settle(t);
+}
+
+void Engine::activity(int64_t t) {
+    last_act_ = t;
+    idle_ = false;
+    idle_next_ = 0;
+}
 
 void Engine::power_on(int64_t now) {
     if (on_) return;
     on_ = true;
     stopping_ = false;
     idle_ = false;
-    mode_ = 0;
-    ammo_ = p_.capacity;
-    last_act_ = now;
-    ++gen_;
-    ++mode_gen_;
-    timers_.clear();
-    pending_.clear();
+    off_pending_ = false;
+    off_at_ = -1;
+    kill_all();
+    state_page_ = -1;
+    reset_vars();
+    sounds_.clear();
     lights_.clear();
     det_.reset();
-    dispatch("boot", now);
+    last_act_ = now;
+    prepare();
+    fire(EventRef{Ev::Boot, 0, 0}, now);
 }
 
 void Engine::request_off(int64_t now) {
     advance(now);
     shutdown(now);
+    settle(now);
 }
 
 void Engine::shutdown(int64_t t) {
     if (!on_ || stopping_) return;
-    dispatch("shutdown", t);
+    kill_all();
+    state_page_ = -1;
     stopping_ = true;
-    Timer tm{};
-    tm.due = t + kShutdownMs;
-    tm.kind = Timer::Kind::Off;
-    tm.gen = gen_;
-    schedule(tm);
+    off_at_ = t + kShutdownMs;
+    fire(EventRef{Ev::Shutdown, 0, 0}, t);
 }
 
-// ---- Events ----
-
-void Engine::activity(int64_t t) {
-    last_act_ = t;
-    if (idle_) {
-        idle_ = false;
-        dispatch("wake", t);
-    }
-}
-
-void Engine::queue_event(const std::string& name) { pending_.push_back(name); }
-
-void Engine::drain(int64_t t) {
-    if (draining_) return;
-    draining_ = true;
-    int n = 0;
-    while (!pending_.empty()) {
-        if (++n > kMaxChainedEvents) {  // e.g. a mode.enter rule that changes mode: stop the loop
-            pending_.clear();
-            break;
-        }
-        std::string name = pending_.front();
-        pending_.erase(pending_.begin());
-        dispatch(name, t);
-    }
-    draining_ = false;
-}
-
-void Engine::dispatch(const std::string& name, int64_t t, const EventInfo& info) {
-    if (!on_ || (stopping_ && name != "shutdown")) return;
-    if (is_activity(name)) activity(t);
-    std::vector<RuleRef> fired;
-    // The scopes are fixed when the event starts: a mode change by one rule does not run the new mode's rules for
-    // this event (the new mode gets mode.enter).
-    const int scopes[2] = {-1, p_.modes.empty() ? INT_MIN : mode_};
-    for (int scope : scopes) {
-        if (scope == INT_MIN) continue;
-        const std::vector<Rule>& rules = scope < 0 ? p_.rules : p_.modes[static_cast<size_t>(scope)].rules;
-        for (size_t i = 0; i < rules.size(); ++i) {
-            if (rules[i].when != name) continue;
-            if (run_rule(scope, static_cast<int>(i), 0, info, t)) fired.push_back({scope, rules[i].source_index});
-            if (!on_) break;  // cannot happen today; guards against a future synchronous turn-off
-        }
-    }
-    sink_.event(t, name, info, fired);
-    drain(t);
-}
-
-bool Engine::run_rule(int scope, int index, int iter, const EventInfo& info, int64_t t) {
-    const Rule* r = rule_at(scope, index);
-    if (!r || stopping_) return false;
-    const Repeat& rep = r->repeat;
-    if (iter > 0 && rep.while_held) {
-        const bool trig = starts_with(r->when, "trigger.");
-        const bool mode = starts_with(r->when, "mode.");
-        if ((trig && !down_[0]) || (mode && !down_[1])) return false;
-    }
-    if (!r->cond.eval(vars(info))) return false;
-    run_actions(r->actions, 0, 0, t);
-    const int times = rep.times > 0 ? rep.times : (rep.while_held ? INT_MAX : 1);
-    if (iter + 1 < times) {
-        Timer tm{};
-        tm.due = t + std::max<uint32_t>(20, rep.every_ms);
-        tm.kind = Timer::Kind::Repeat;
-        tm.scope = scope;
-        tm.rule = index;
-        tm.iter = iter + 1;
-        tm.info = info;
-        tm.gen = gen_;
-        tm.mode_gen = mode_gen_;
-        schedule(tm);
-    }
-    return true;
-}
-
-void Engine::run_actions(const std::vector<Action>& list, size_t i, int depth, int64_t t) {
-    for (; i < list.size(); ++i) {
-        const Action& a = list[i];
-        if (a.kind == ActionKind::Wait) {
-            Timer tm{};
-            tm.due = t + a.wait_ms;
-            tm.kind = Timer::Kind::Actions;
-            tm.list = &list;
-            tm.index = i + 1;
-            tm.depth = depth;
-            tm.gen = gen_;
-            schedule(tm);
-            return;
-        }
-        do_action(a, depth, t);
-    }
-}
-
-void Engine::do_action(const Action& a, int depth, int64_t t) {
-    switch (a.kind) {
-        case ActionKind::Sound: {
-            if (a.files.empty()) break;
-            SoundCmd c;
-            c.file = a.files.size() == 1 ? a.files[0] : a.files[rand() % a.files.size()];
-            c.gain = a.gain;
-            c.loop = a.loop;
-            c.channel = a.channel;
-            sink_.play(t, c);
-            break;
-        }
-        case ActionKind::Stop: sink_.stop(t, a.stop.empty() ? "all" : a.stop); break;
-        case ActionKind::Light: lights_.apply(a.light, t, rand()); break;
-        case ActionKind::Ammo: change_ammo(a); break;
-        case ActionKind::Mode: {
-            const int n = static_cast<int>(p_.modes.size());
-            if (!n) break;
-            int i = a.mode_to == ModeTo::Next ? (mode_ + 1) % n
-                  : a.mode_to == ModeTo::Prev ? (mode_ - 1 + n) % n
-                                              : a.mode_index;
-            if (i >= 0 && i < n) set_mode(i, t);
-            break;
-        }
-        case ActionKind::Wait: break;  // handled by run_actions
-        case ActionKind::Run:
-            if (a.sequence >= 0 && a.sequence < static_cast<int>(p_.sequences.size()) && depth < kMaxSequenceDepth)
-                run_actions(p_.sequences[static_cast<size_t>(a.sequence)].actions, 0, depth + 1, t);
-            break;
-        case ActionKind::Power: shutdown(t); break;
-    }
-}
-
-void Engine::change_ammo(const Action& a) {
-    const int cap = p_.capacity;
-    if (!cap) return;
-    const int old = ammo_;
-    const int n = std::max(0, std::min(cap, a.refill ? cap : old + a.delta));
-    ammo_ = n;
-    if (old > 0 && n == 0) queue_event("ammo.empty");
-    else if (p_.low > 0 && old > p_.low && n <= p_.low) queue_event("ammo.low");
-    if (old < cap && n == cap) queue_event("ammo.full");
-}
-
-void Engine::set_mode(int i, int64_t /*t*/) {
-    if (i == mode_) return;
-    mode_ = i;
-    ++mode_gen_;  // stops the old mode's repeats
+void Engine::power_down(int64_t t) {
+    on_ = false;
+    stopping_ = false;
+    idle_ = false;
+    off_at_ = -1;
+    kill_all();
+    state_page_ = -1;
     lights_.clear();
-    queue_event("mode.enter");
+    sounds_.clear();
+    sink_.stop(t, "all");
+    sink_.power_off(t);
 }
 
 // ---- Inputs ----
 
-void Engine::button(Button b, ButtonEvent e, int64_t now, uint32_t held_ms, uint16_t repeat) {
+void Engine::button(Button b, ButtonEvent e, int64_t now, uint32_t held_ms, uint16_t /*repeat*/) {
     advance(now);
-    if (e == ButtonEvent::Press) down_[static_cast<int>(b)] = true;
-    if (e == ButtonEvent::Release) down_[static_cast<int>(b)] = false;
-    if (!on_) return;
-    EventInfo info;
-    info.held_ms = held_ms;
-    info.repeat = repeat;
-    dispatch(std::string(b == Button::Trigger ? "trigger." : "mode.") + name(e), now, info);
+    const int bi = static_cast<int>(b);
+    if (e == ButtonEvent::Press) {
+        down_[bi] = true;
+        press_t_[bi] = now;
+        held_next_[bi] = 0;
+    }
+    if (e == ButtonEvent::Release) {
+        if (down_[bi]) last_held_[bi] = held_ms ? held_ms : static_cast<uint32_t>(now - press_t_[bi]);
+        down_[bi] = false;
+    }
+    if (!on_ || stopping_ || e == ButtonEvent::Hold || e == ButtonEvent::Repeat) return;
+    activity(now);
+    const Ev ev = e == ButtonEvent::Press     ? Ev::Press
+                : e == ButtonEvent::Release   ? Ev::Release
+                : e == ButtonEvent::Click     ? Ev::Click
+                                              : Ev::Double;
+    fire(EventRef{ev, static_cast<int16_t>(bi), 0}, now);
 }
 
 void Engine::motion_sample(int64_t now, const float a_s[3], const float g_s[3], float dt_s) {
@@ -293,98 +719,108 @@ void Engine::motion_sample(int64_t now, const float a_s[3], const float g_s[3], 
         if (lm > 0.3f || gm > 40.0f) activity(now);
     }
     det_.step(now, lin, gyr_, att_.pitch(), att_.roll(), [&](int idx, bool end, int64_t t) {
-        const std::string n = p_.motions[static_cast<size_t>(idx)].name + (end ? ".end" : "");
-        sink_.motion(t, n);
-        if (on_ && !stopping_) dispatch("motion." + n, t);
+        sink_.motion(t, p_.motions[static_cast<size_t>(idx)].name + (end ? ".end" : ""));
+        if (on_ && !stopping_) {
+            activity(t);
+            fire(EventRef{end ? Ev::MotionEnd : Ev::Motion, static_cast<int16_t>(idx), 0}, t);
+        }
     });
+    if (on_) settle(now);
 }
 
 void Engine::set_battery(float volts, int64_t now) {
     advance(now);
     const float old = battery_;
     battery_ = volts;
-    if (on_ && old >= kBatteryLowV && volts < kBatteryLowV) dispatch("battery.low", now);
+    if (on_ && old >= kBatteryLowV && volts < kBatteryLowV) fire(EventRef{Ev::BatteryLow, 0, 0}, now);
+    if (on_) settle(now);
 }
 
 void Engine::set_usb(bool present, int64_t now) {
     advance(now);
     if (present == usb_) return;
     usb_ = present;
-    dispatch(present ? "usb.in" : "usb.out", now);
+    fire(EventRef{present ? Ev::UsbIn : Ev::UsbOut, 0, 0}, now);
 }
 
-void Engine::select_mode(int i, int64_t now) {
+void Engine::start_page(int i, int64_t now) {
     advance(now);
-    if (!on_ || stopping_ || i < 0 || i >= static_cast<int>(p_.modes.size())) return;
-    set_mode(i, now);
-    drain(now);
+    if (!on_ || stopping_) return;
+    begin_page(i, true, now, true);
+    settle(now);
 }
 
 // ---- Time ----
 
 int64_t Engine::next_due() const {
     int64_t due = -1;
-    for (const auto& t : timers_)
-        if (due < 0 || t.due < due) due = t.due;
-    if (on_ && !stopping_ && !idle_) {
-        const double s = p_.modes.empty() ? 30.0 : p_.modes[static_cast<size_t>(mode_)].idle_after_s;
-        if (s > 0) {
-            const int64_t idle_at = last_act_ + static_cast<int64_t>(s * 1000.0);
-            if (due < 0 || idle_at < due) due = idle_at;
-        }
+    auto take = [&](int64_t d) {
+        if (d >= 0 && (due < 0 || d < due)) due = d;
+    };
+    for (const auto& th : threads_) {
+        if (th.used && th.wait != Wait::Ready && th.wait != Wait::Children) take(th.due);
+        if (th.used && th.wait == Wait::Cond) take(th.poll);
     }
+    if (on_ && !stopping_) {
+        for (int b = 0; b < 2; ++b)
+            if (down_[b] && held_next_[b] < held_ms_[b].size()) take(press_t_[b] + held_ms_[b][held_next_[b]]);
+        if (idle_next_ < idle_ms_.size()) take(last_act_ + idle_ms_[idle_next_]);
+    }
+    take(off_at_);
     return due;
 }
 
 void Engine::advance(int64_t now) {
     for (int guard = 0; guard < 100000; ++guard) {
-        // The earliest timer (ties: the one scheduled first), or idle, whichever is first.
-        int best = -1;
-        for (size_t i = 0; i < timers_.size(); ++i) {
-            const Timer& t = timers_[i];
-            if (t.due > now) continue;
-            if (best < 0 || t.due < timers_[static_cast<size_t>(best)].due ||
-                (t.due == timers_[static_cast<size_t>(best)].due && t.order < timers_[static_cast<size_t>(best)].order))
-                best = static_cast<int>(i);
+        // The earliest thing due. Ties: threads (in the order they started waiting), held buttons, idle, the turn-off,
+        // then wait-until checks.
+        int64_t best = -1;
+        int kind = -1, which = -1;
+        auto offer = [&](int64_t d, int k, int w, uint64_t order) {
+            if (d < 0 || d > now) return;
+            if (best < 0 || d < best || (d == best && (k < kind || (k == kind && k == 0 && order < threads_[which].order)))) {
+                best = d;
+                kind = k;
+                which = w;
+            }
+        };
+        for (int k = 0; k < kMaxThreads; ++k) {
+            const Thread& th = threads_[k];
+            if (th.used && th.wait != Wait::Ready && th.wait != Wait::Children) offer(th.due, 0, k, th.order);
+            if (th.used && th.wait == Wait::Cond) offer(th.poll, 4, k, th.order);
         }
-        int64_t idle_at = -1;
-        if (on_ && !stopping_ && !idle_) {
-            const double s = p_.modes.empty() ? 30.0 : p_.modes[static_cast<size_t>(mode_)].idle_after_s;
-            if (s > 0) idle_at = last_act_ + static_cast<int64_t>(s * 1000.0);
-            if (idle_at > now) idle_at = -1;
+        if (on_ && !stopping_) {
+            for (int b = 0; b < 2; ++b)
+                if (down_[b] && held_next_[b] < held_ms_[b].size()) offer(press_t_[b] + held_ms_[b][held_next_[b]], 1, b, 0);
+            if (idle_next_ < idle_ms_.size()) offer(last_act_ + idle_ms_[idle_next_], 2, 0, 0);
         }
-        if (best < 0 && idle_at < 0) return;
-        if (idle_at >= 0 && (best < 0 || idle_at < timers_[static_cast<size_t>(best)].due)) {
-            idle_ = true;
-            dispatch("idle", idle_at);
-            continue;
-        }
-        const Timer tm = timers_[static_cast<size_t>(best)];
-        timers_.erase(timers_.begin() + best);
-        if (tm.gen != gen_) continue;
-        switch (tm.kind) {
-            case Timer::Kind::Actions:
-                run_actions(*tm.list, tm.index, tm.depth, tm.due);
-                drain(tm.due);
+        offer(off_at_, 3, 0, 0);
+        if (best < 0) break;
+        switch (kind) {
+            case 0: ready(which); break;  // a wait ended, or gave up
+            case 1: {
+                const uint32_t ms = held_ms_[which][held_next_[which]++];
+                activity(best);
+                fire(EventRef{Ev::Held, static_cast<int16_t>(which), ms}, best);
                 break;
-            case Timer::Kind::Repeat:
-                if (tm.mode_gen != mode_gen_) break;
-                run_rule(tm.scope, tm.rule, tm.iter, tm.info, tm.due);
-                drain(tm.due);
+            }
+            case 2: {
+                const uint32_t ms = idle_ms_[idle_next_++];
+                idle_ = true;
+                fire(EventRef{Ev::Idle, 0, ms}, best);
                 break;
-            case Timer::Kind::Off:
-                on_ = false;
-                stopping_ = false;
-                idle_ = false;
-                ++gen_;
-                timers_.clear();
-                pending_.clear();
-                lights_.clear();
-                sink_.stop(tm.due, "all");
-                sink_.power_off(tm.due);
+            }
+            case 3: power_down(best); break;
+            case 4: {
+                Thread& th = threads_[which];
+                if (truthy(eval(th.block->value, Ctx{best, th.t0}))) ready(which);
+                else th.poll = best + kPollMs;
                 break;
+            }
         }
+        settle(best);
     }
+    if (on_) settle(now);
 }
 
 void Engine::render(int64_t now, uint8_t* rgb) {
@@ -392,7 +828,12 @@ void Engine::render(int64_t now, uint8_t* rgb) {
         std::fill(rgb, rgb + board_.led_count * 3, 0);
         return;
     }
-    lights_.render(now, ammo_frac(), battery_frac(), rgb);
+    for (size_t i = 0; i < vars_.size() && i < fracs_.size(); ++i) {
+        const VarDef& d = p_.vars[i];
+        fracs_[i] = d.max > d.min && d.has_max ? static_cast<float>(vars_[i] - d.min) / static_cast<float>(d.max - d.min)
+                                               : (vars_[i] > 0 ? 1.0f : 0.0f);
+    }
+    lights_.render(now, fracs_.data(), battery_frac(), rgb);
 }
 
 }  // namespace engine

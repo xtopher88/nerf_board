@@ -30,10 +30,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Test the page's link code and engine
+      - name: Test the page's link code, engine and block editor
         run: |
           node web/test/link_test.js
           node web/engine/smoke_test.js
+          node web/test/blocks_test.js
 
       # The page and its scripts only: not the tests or the engine's C++ source.
       - name: Collect the site

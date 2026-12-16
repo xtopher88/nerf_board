@@ -36,21 +36,21 @@ TEST(lights_base_replaces_top_stacks) {
     uint8_t px[30];
     L.apply(light(Fx::Solid, "#ff0000", ""), 0, 1);
     L.apply(light(Fx::Solid, "#0000ff", "muzzle"), 0, 1);
-    L.render(10, 1, 1, px);
+    L.render(10, nullptr, 1, px);
     CHECK_EQ(px[0], 0);
     CHECK_EQ(px[2], 255);   // LED 0 blue
     CHECK_EQ(px[9], 255);   // LED 3 red
     CHECK_EQ(L.active(), static_cast<size_t>(2));
     // A top flash on the bar: brighter channel wins, then it ends.
     L.apply(light(Fx::Flash, "#00ff00", "bar", 60), 100, 1);
-    L.render(120, 1, 1, px);
+    L.render(120, nullptr, 1, px);
     CHECK_EQ(px[9], 255);
     CHECK_EQ(px[10], 255);
-    L.render(170, 1, 1, px);
+    L.render(170, nullptr, 1, px);
     CHECK_EQ(px[10], 0);
     // "off" clears the base under it.
     L.apply(light(Fx::Off, "#000000", "0-1"), 200, 1);
-    L.render(210, 1, 1, px);
+    L.render(210, nullptr, 1, px);
     CHECK_EQ(px[2], 0);
     CHECK_EQ(px[8], 255);  // LED 2 still blue
 }
@@ -61,26 +61,28 @@ TEST(lights_effect_shapes) {
     uint8_t px[30];
     // Muzzle: white at first, the colour at a quarter, dark at the end.
     L.apply(light(Fx::Muzzle, "#ff6000", "muzzle", 200), 0, 1);
-    L.render(0, 1, 1, px);
+    L.render(0, nullptr, 1, px);
     CHECK_EQ(px[1], 255);
-    L.render(50, 1, 1, px);
+    L.render(50, nullptr, 1, px);
     CHECK_EQ(px[0], 255);
     CHECK_EQ(px[1], 96);
     CHECK_EQ(px[2], 0);
-    L.render(199, 1, 1, px);
+    L.render(199, nullptr, 1, px);
     CHECK(px[0] < 5);
-    // Bar: 7 LEDs at 50 % ammo: 3.5 lit.
+    // Bar: 7 LEDs at 50 % of its variable: 3.5 lit.
     L.clear();
     LightAction bar = light(Fx::Bar, "#00ff00", "bar");
+    bar.value = 0;
     L.apply(bar, 0, 1);
-    L.render(0, 0.5f, 1, px);
+    const float half[1] = {0.5f};
+    L.render(0, half, 1, px);
     CHECK_EQ(px[3 * 3 + 1], 255);
     CHECK_EQ(px[3 * 6 + 1], 134);  // half-lit: 5 % of the colour plus half the rest
     CHECK_EQ(px[3 * 9 + 1], 13);   // 5 % of the colour
     // Sweep fills along the LEDs.
     L.clear();
     L.apply(light(Fx::Sweep, "#ffffff", "", 1000), 0, 1);
-    L.render(500, 1, 1, px);
+    L.render(500, nullptr, 1, px);
     CHECK_EQ(px[0], 255);
     CHECK_EQ(px[27], 0);
 }

@@ -105,7 +105,27 @@ nav button .dot{position:absolute;margin:-18px 0 0 22px;width:8px;height:8px;bor
 #progress{position:fixed;left:0;right:0;top:0;z-index:9;background:var(--accent);color:#04111f;font-size:13px;font-weight:600;padding:4px 12px;padding-top:calc(4px + env(safe-area-inset-top,0px));text-align:center}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(var(--nav) + var(--safe) + 76px);z-index:10;background:#24364d;border:1px solid var(--accent);padding:10px 14px;border-radius:12px;opacity:0;transition:opacity .25s;pointer-events:none;font-size:14px;text-align:center}
 #toast.show{opacity:1}
+/* sensors */
+.btnlamps{display:flex;gap:10px}.btnlamps>div{flex:1;border:1px solid var(--line);border-radius:12px;padding:12px 8px;text-align:center;background:var(--panel2);transition:background .05s}
+.btnlamps>div.down{background:#1d5a3c;border-color:var(--ok)}.btnlamps b{display:block;font-size:18px}.btnlamps .k{font-size:12px;color:var(--muted)}
+canvas.plot{display:block;width:100%;height:130px;background:#0b0e12;border:1px solid var(--line);border-radius:8px;touch-action:pan-y}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--muted);margin:4px 0 10px}.legend i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:3px}
 body.busy .idle-only{opacity:.45;pointer-events:none}
+/* the block editor (blocks.js) */
+.blocks{display:flex;flex-direction:column;margin:0 -6px}
+.bfx-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.bfx-bar select{width:auto;flex:1 1 140px}.bfx-bar button{min-height:40px;padding:5px 10px;font-size:14px}
+.bfx-idle{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;flex:1 1 100%}
+.bfx-canvas{height:68vh;min-height:360px;border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:none}
+/* the strip picture (Setup) */
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{border-color:var(--c)}.chip.on{background:var(--c);color:#04111f;font-weight:600}.chip small{opacity:.7}
+.strip{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.strip .led{width:44px;height:44px;min-height:44px;border-radius:50%;padding:0;font-size:13px;position:relative;background:#0e1115;border:2px solid var(--line)}
+.strip .led.in{border-color:var(--c);color:var(--c);font-weight:700;background:#16202c}
+.strip .led .dots{position:absolute;left:0;right:0;bottom:3px;display:flex;gap:2px;justify-content:center}
+.strip .led .dots i{width:6px;height:6px;border-radius:50%}
+.blocks .blocklyTreeLabel,.blocks .blocklyToolboxCategoryLabel{font-size:13px}
 </style>
 </head>
 <body>
@@ -134,13 +154,18 @@ body.busy .idle-only{opacity:.45;pointer-events:none}
 <nav id="nav" hidden>
   <button data-tab="board"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h3M8 14h5M17 3v3M7 3v3M17 18v3M7 18v3"/></svg>Board</button>
   <button data-tab="setup"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Setup</button>
+  <button data-tab="sensors"><svg viewBox="0 0 24 24"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>Sensors</button>
+  <button data-tab="sounds"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>Sounds</button>
   <button data-tab="profile"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Profile</button>
 </nav>
 <div id="toast"></div>
 <datalist id="ledGroups"></datalist>
 
 <script src="engine.js"></script>
+<script src="vendor/blockly/blockly_compressed.js"></script>
+<script src="vendor/blockly/msg/en.js"></script>
 <script src="format.js"></script>
+<script src="blocks.js"></script>
 <script src="link.js"></script>
 <script src="ble.js"></script>
 <script>
@@ -149,8 +174,8 @@ body.busy .idle-only{opacity:.45;pointer-events:none}
    Blaster FX on a phone: connect to a board over Bluetooth and change its setup (config.json) and its profiles,
    straight on the board's drive. The same formats and engine as index.html (format.js, engine.js): the engine checks
    every change as the board will read it. No simulator here: index.html has that.
-   Sections: helpers, state, engine, connecting, reading, changes and saving, the Board, Setup and Profile tabs, the
-   live sensor and calibration, start-up.
+   Sections: helpers, state, engine, connecting, reading, changes and saving, the Board, Setup, Sensors, Sounds and
+   Profile tabs, the live sensor and calibration, start-up.
    ===================================================================================================================== */
 
 // ---------- helpers ----------
@@ -161,7 +186,6 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const kb = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const UP_BPS = 11000;   // upload speed over Bluetooth, for estimates (components/link/README.md)
 const DEMO = new URLSearchParams(location.search).has('demo');
 
 function h(tag, props, ...kids) {
@@ -211,6 +235,12 @@ const S = {
   tab: 'board', busy: false, check: null, saved: false,
   open: new Set(['p-about', 's-leds', 's-mount']),                       // which sections are open
   imu: { on: false, q: [], off: null, lastBt: null, seen: 0, unsupported: false }, cal: false, hist: [],
+  // The Sensors tab: the sensors stream (sense.stream), and the last 5 s of motion for the graphs.
+  sense: { on: false, st: null, unsupported: false, presses: { trigger: 0, side: 0 }, at: 0 },
+  plot: { buf: [], axes: 'sensor' },
+  // The Sounds tab: the folder shown, its .wav files and their headers, and sounds converted here but not sent yet.
+  // upBps: the upload speed, for estimates; the last upload measures it (components/link/README.md, "Measured").
+  snd: { folder: null, read: null, files: [], infos: {}, pending: [], upBps: 16000 },
 };
 const Transport = () => (DEMO ? window.NerfDemo : NerfBle);
 
@@ -222,7 +252,7 @@ async function busy(label, fn) {
 }
 
 // ---------- engine: checks a profile and config.json as the board will, and runs the calibration ----------
-const STUB = { format: FORMAT, name: '-', modes: [{ name: '-', rules: [] }] };
+const STUB = { format: FORMAT, name: '-', main: { idle: 'Idle', starts: [] }, pages: { Idle: { kind: 'state', do: [] } } };
 const Eng = {
   f: null,
   async start() {
@@ -231,7 +261,10 @@ const Eng = {
     this.f = {
       load: w('bfx_load', Str, [Str, Str]), motion: w('bfx_motion', null, [N, N, N, N, N, N, N, N]), advance: w('bfx_advance', null, [N]),
       state: w('bfx_state', Str, []), drain: w('bfx_drain', Str, []), calStart: w('bfx_cal_start', null, [N]), calCancel: w('bfx_cal_cancel', null, []),
+      viewPtr: w('bfx_motion_view', N, []),
     };
+    // After each sample: acceleration without gravity (g) and rate (deg/s) in the prop's axes, then pitch and roll.
+    this.view = () => { const p = this.f.viewPtr() >> 2; return M.HEAPF32.subarray(p, p + 8); };
   },
   check() {
     if (!this.f) return null;
@@ -246,7 +279,7 @@ async function connect(device, quiet) {
   $('#cBtn').disabled = true; $('#cBtn').textContent = 'Connecting…';
   let b;
   try {
-    b = await T.connect({ device, onDisconnect: gone, onEvent: ev => (ev.ev === 'imu' ? onImu(ev) : console.log('board event', ev)), onLog: m => console.log(m) });
+    b = await T.connect({ device, onDisconnect: gone, onEvent: ev => (ev.ev === 'imu' ? onImu(ev) : ev.ev === 'sense' ? onSense(ev) : console.log('board event', ev)), onLog: m => console.log(m) });
   } catch (e) {
     $('#cBtn').disabled = false; $('#cBtn').textContent = 'Connect to a board';
     if (!quiet && !/cancel/i.test(e.message)) toast(`Bluetooth: ${e.message}`, 5000);
@@ -278,7 +311,7 @@ async function connect(device, quiet) {
 }
 function gone() {
   const name = S.board ? S.board.name : 'The board';
-  S.board = null; clearInterval(S.statusT); S.imu.on = false;
+  S.board = null; clearInterval(S.statusT); S.imu.on = false; S.sense.on = false; S.ledLive = false;
   if (S.cal) { S.cal = false; if (Eng.f) Eng.f.calCancel(); }
   showApp(false);
   if (S.rebooting) autoReconnect(); else toast(`${name} disconnected`);
@@ -348,10 +381,10 @@ async function readProfileList() {
   S.profiles = e.filter(x => x.dir).map(x => x.name).sort((a, b) => a.localeCompare(b));
 }
 function normProfile(p) {
-  if (!p || typeof p !== 'object' || !Array.isArray(p.modes)) throw new Error('not a profile: it needs a "modes" list');
-  p.rules ||= []; p.motions ||= {}; p.sequences ||= {}; p.ammo ||= {}; p.timing ||= {};
-  for (const m of p.modes) m.rules ||= [];
-  for (const r of allRules(p)) r.do ||= [];
+  if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('not a profile');
+  if (p.format === 'blaster-fx-profile/1' || Array.isArray(p.modes))
+    throw new Error('a format 1 profile (modes and rules), which this page and the board no longer read. Open it in the full editor to start again in format 2');
+  p.main ||= { idle: '', starts: [] }; p.pages ||= {}; p.vars ||= {}; p.motions ||= {};
   return p;
 }
 async function readProfile(dir) {
@@ -392,12 +425,15 @@ async function listProfileFiles() {
 
 // ---------- changes, checks and saving ----------
 function dirty() {
-  const c = !!S.cfg && JSON.stringify(S.cfg) !== S.cfgSnap, p = !!S.P && JSON.stringify(S.P) !== S.pSnap;
+  // The block editor writes the profile's keys in its own order: the same profile in another order is no change.
+  const c = !!S.cfg && JSON.stringify(S.cfg) !== S.cfgSnap,
+    p = !!S.P && JSON.stringify(S.P) !== S.pSnap && !(typeof BfxBlocks === 'object' && BfxBlocks.same(S.P, JSON.parse(S.pSnap || 'null')));
   return { c, p, any: c || p };
 }
 let changeT = 0;
 // An edit: the save bar now, the engine's check shortly after typing stops.
 function changed() {
+  if (PE.ed && S.P && PE.for === S.P) PE.ed.setSettings(settingsOf(S.P));   // name, variables ... edited beside the blocks
   S.saved = false; updateSaveBar(); renderNav();
   clearTimeout(changeT); changeT = setTimeout(recheck, 250);
 }
@@ -515,7 +551,7 @@ function render() {
   if (!S.cfg) return;
   const y = window.scrollY, v = $('#view'), focusId = document.activeElement && document.activeElement.id;
   v.replaceChildren();
-  ({ board: renderBoard, setup: renderSetup, profile: renderProfile })[S.tab](v);
+  ({ board: renderBoard, setup: renderSetup, sensors: renderSensors, sounds: renderSoundTab, profile: renderProfile })[S.tab](v);
   $('#ledGroups').replaceChildren(...['all', ...Object.keys(S.cfg.leds.groups || {})].map(g => h('option', { value: g })));
   renderNav();
   window.scrollTo(0, y);
@@ -536,21 +572,8 @@ function fNum(obj, key, label, o = {}) {
   return fl(label, h('input', { type: 'number', inputmode: 'decimal', value: obj[key] ?? '', placeholder: o.ph ?? '', step: o.step || 'any', min: o.min, max: o.max,
     oninput: e => { const v = e.target.value; if (v === '' || !Number.isFinite(+v)) delete obj[key]; else obj[key] = +v; changed(); } }), { cls: 'narrow', ...o });
 }
-function fBool(obj, key, label) {
-  return h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!obj[key], onchange: e => { if (e.target.checked) obj[key] = true; else delete obj[key]; changed(); } }), h('span', {}, label));
-}
-function fColor(obj, key, label, def) {
-  return fl(label, h('input', { type: 'color', value: hexNorm(obj[key] || def || '#ffffff'), oninput: e => { obj[key] = e.target.value; changed(); } }), { cls: 'color' });
-}
 function fSel(obj, key, label, options, o = {}) {
   return fl(label, sel(options, obj[key] ?? o.def ?? '', v => { if (v === '') delete obj[key]; else obj[key] = v; changed(); if (o.rerender) render(); }), o);
-}
-function listTools(arr, i, o = {}) {
-  const re = () => { changed(); render(); };
-  return h('span', { class: 'tools' },
-    i > 0 ? h('button', { title: 'Move up', onclick: () => { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; re(); } }, '↑') : null,
-    o.dup === false ? null : h('button', { title: 'Duplicate', onclick: () => { arr.splice(i + 1, 0, clone(arr[i])); re(); } }, '⧉'),
-    h('button', { title: 'Delete', onclick: () => { if (o.confirm && !confirm(o.confirm)) return; arr.splice(i, 1); re(); } }, '✕'));
 }
 
 // ---------- the Board tab ----------
@@ -613,8 +636,114 @@ function ledIndices(spec, count) {
   }
   return out;
 }
+// ---------- the strip picture: tap LEDs to put them in a group, and try an effect on it ----------
+// LED numbers to a group, as short as ranges make it: [0, 1, 2, 7] -> "0-2,7".
+function ledSpec(idx) {
+  const s = [...new Set(idx)].sort((a, b) => a - b), out = [];
+  for (let i = 0; i < s.length; i++) {
+    let j = i;
+    while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++;
+    out.push(j > i ? `${s[i]}-${s[j]}` : `${s[i]}`);
+    i = j;
+  }
+  return out.join(',');
+}
+const GROUP_COLOURS = ['#4fa3ff', '#ff9f43', '#4cc38a', '#e05cff', '#ffd23f', '#ff6262', '#3fd5d5', '#b0b8c4'];
+const groupColour = (names, g) => GROUP_COLOURS[Math.max(0, names.indexOf(g)) % GROUP_COLOURS.length];
+const rgbOf = (hex, max = 90) => { const x = parseInt(hexNorm(hex).slice(1), 16), c = [x >> 16, (x >> 8) & 255, x & 255], m = Math.max(1, ...c); return c.map(v => Math.round(v * max / m)); };
+// Taps while "Show on the board" is on: one led.set each, in order, without blocking the page.
+const LedLive = { chain: Promise.resolve() };
+function ledLive(line) {
+  if (!S.board) return;
+  LedLive.chain = LedLive.chain.then(() => S.board.client.exec(line)).catch(e => console.log(line, e.message));
+}
+function stripCard(L, G) {
+  const n = clamp(Math.round(+L.count || 10), 1, 300), names = Object.keys(G);
+  if (!names.includes(S.ledSel)) S.ledSel = names[0] || null;
+  const grp = S.ledSel, colour = g => groupColour(names, g);
+  const sets = Object.fromEntries(names.map(g => [g, new Set(ledIndices(G[g], 300))]));
+  const toggle = i => {
+    if (!grp) { toast('Add a group first'); return; }
+    const set = sets[grp], on = !set.has(i);
+    if (on) set.add(i); else set.delete(i);
+    G[grp] = ledSpec([...set]);
+    if (S.ledLive) ledLive(on ? `led.set ${i} ${rgbOf(colour(grp)).join(' ')}` : `led.set ${i} 0 0 0`);
+    changed(); render();
+    if (Fx.on) fxPreview(true);
+  };
+  const leds = [];
+  for (let i = 0; i < n; i++) {
+    const others = names.filter(g => g !== grp && sets[g].has(i));
+    leds.push(h('button', { class: `led${grp && sets[grp].has(i) ? ' in' : ''}`, 'data-led': i, style: `--c:${grp ? colour(grp) : 'var(--accent)'}`,
+      title: [`LED ${i}`, ...names.filter(g => sets[g].has(i))].join(': '), onclick: () => toggle(i) },
+    String(i), others.length ? h('span', { class: 'dots' }, others.map(g => h('i', { style: `background:${colour(g)}` }))) : null));
+  }
+  const fxNames = Object.keys(EFFECTS).filter(k => k !== 'bar' && k !== 'off');
+  S.fx ||= { effect: 'pulse', color: '#ff6000' };
+  return h('div', {},
+    h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Tap the LEDs of a group'),
+    names.length ? h('div', { class: 'chips' }, names.map(g => h('button', { class: `small chip${g === grp ? ' on' : ''}`, style: `--c:${colour(g)}`,
+      onclick: () => { S.ledSel = g; render(); if (S.ledLive && G[g]) ledTest('group', G[g], rgbOf(colour(g))); if (Fx.on) fxPreview(true); } }, g, h('small', {}, ` ${sets[g].size}`))))
+      : h('p', { class: 'hint' }, 'Add a group below, then tap its LEDs here.'),
+    h('div', { class: 'strip' }, leds),
+    h('p', { class: 'hint' }, grp ? `Tapping adds an LED to "${grp}", or takes it out. Dots show the other groups an LED is in.` : ''),
+    h('div', { class: 'flds' },
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!S.ledLive, disabled: !S.board || !grp, onchange: e => {
+        S.ledLive = e.target.checked;
+        if (S.ledLive) ledTest(G[grp] ? 'group' : 'fill', G[grp] || [0, 0, 0], rgbOf(colour(grp))); else ledTest('off');
+      } }), h('span', {}, 'Show the group on the board as I tap'))),
+    h('div', { class: 'lbl', style: 'margin-top:8px' }, 'Try an effect on the group, in the picture'),
+    h('div', { class: 'flds' },
+      fl('Effect', sel(fxNames.map(k => [k, `${k}: ${EFFECTS[k].help}`]), S.fx.effect, v => { S.fx.effect = v; if (Fx.on) fxPreview(true); })),
+      fl('Colour', h('input', { type: 'color', value: hexNorm(S.fx.color), oninput: e => { S.fx.color = e.target.value; if (Fx.on) fxPreview(true); } }), { cls: 'color' }),
+      h('button', { class: 'small', disabled: !grp || !Eng.f, onclick: () => fxPreview(!Fx.on) }, Fx.on ? '■ Stop' : '▶ Try it')),
+    h('p', { class: 'hint' }, 'The picture runs the firmware\'s own effect code (engine.js) with this setup. The board shows effects once it runs profiles.'));
+}
+// The effect preview: a second engine, so the profile check and the calibration keep theirs. Its profile is one page
+// that runs the effect on the group, again and again for a one-shot effect.
+const Fx = { M: null, f: null, on: false, raf: 0 };
+async function fxPreview(on) {
+  cancelAnimationFrame(Fx.raf);
+  const was = Fx.on;
+  Fx.on = false;
+  if (!on) { if (was) render(); return; }
+  try {
+    if (!Fx.f) {
+      const M = await BlasterEngine(), w = (nm, r, a) => M.cwrap(nm, r, a), N = 'number', Str = 'string';
+      Fx.M = M;
+      Fx.f = { load: w('bfx_load', Str, [Str, Str]), power: w('bfx_power', null, [N, N]), advance: w('bfx_advance', null, [N]),
+        render: w('bfx_render', N, [N, N]), count: w('bfx_led_count', N, []) };
+    }
+  } catch (e) { toast(`The effect preview needs engine.js: ${e.message}`); return; }
+  const def = EFFECTS[S.fx.effect] || {}, light = { light: S.fx.effect, leds: S.ledSel };
+  if ((def.p || []).includes('color')) light.color = hexNorm(S.fx.color);
+  const once = def.layer === 'top' || (def.p || []).includes('ms');
+  const P = { format: FORMAT, name: 'preview', main: { idle: 'Show', starts: [] },
+    pages: { Show: { kind: 'state', priority: 1, do: once ? [{ repeat_while: 1, do: [light, { wait: (def.ms || 400) + 500 }] }] : [light] } } };
+  const r = JSON.parse(Fx.f.load(JSON.stringify(P), JSON.stringify(S.cfg || {})));
+  if (!r.ok) { toast(`Cannot try it: ${(r.issues.find(i => i.level === 'error') || {}).msg || 'the setup has a problem'}`); render(); return; }
+  Fx.f.power(1, now());
+  Fx.on = true;
+  if (!was) render();
+  const gamma = v => Math.round(255 * Math.pow(v / 255, 0.6));   // the eye sees dim LEDs brighter than linear
+  const step = () => {
+    if (!Fx.on || S.tab !== 'setup' || !document.querySelector('.strip')) { Fx.on = false; return; }
+    const t = now();
+    Fx.f.advance(t);
+    const p = Fx.f.render(t, 1), n = Fx.f.count(), px = Fx.M.HEAPU8;
+    for (const el of document.querySelectorAll('.strip .led')) {
+      const i = +el.dataset.led;
+      if (i >= n) continue;
+      const [R, G, B] = [px[p + i * 3], px[p + i * 3 + 1], px[p + i * 3 + 2]];
+      el.style.boxShadow = R + G + B ? `inset 0 0 0 22px rgb(${gamma(R)},${gamma(G)},${gamma(B)})` : '';
+    }
+    Fx.raf = requestAnimationFrame(step);
+  };
+  step();
+}
 // The board's test commands light its LEDs, with the setup as edited here (not yet saved): type, count and order.
-async function ledTest(what, arg) {
+// A group lights in rgb (default green).
+async function ledTest(what, arg, rgb = [0, 90, 30]) {
   if (!S.board) return;
   await busy('LED test', async () => {
     const L = S.cfg.leds, cl = S.board.client;
@@ -627,7 +756,7 @@ async function ledTest(what, arg) {
     const idx = ledIndices(arg, n || 300);
     if (!idx.length) throw new Error('no LEDs in that group, within the count');
     await run('led.fill 0 0 0');
-    for (const i of idx) { progress(`Lighting LED ${i}…`); await run(`led.set ${i} 0 90 30`); }
+    for (const i of idx) { progress(`Lighting LED ${i}…`); await run(`led.set ${i} ${rgb.join(' ')}`); }
   });
 }
 // config.json "sound": { "volume": 0..1 }. The board multiplies it by its own ceiling. Moving the slider changes the
@@ -642,18 +771,12 @@ function soundCard(c) {
     await run(`snd.vol ${vol().toFixed(2)}`);
     await run('snd.tone 880 400 1');
   });
-  const rows = S.shared.map(f => h('tr', {}, h('td', {}, f.name, h('div', { class: 'hint', style: 'margin:0' }, kb(f.size))),
-    h('td', { class: 'r' }, h('button', { class: 'small idle-only', title: 'Play it on the board', disabled: !S.board, onclick: () => playOnBoard(`sounds/${f.name}`) }, '▶'))));
-  return h('div', { class: 'card' }, h('h2', {}, 'Sound'),
-    h('div', { class: 'row', style: 'display:flex;align-items:center;gap:10px' }, h('span', {}, 'Volume'), slider, pct),
+  return h('div', { class: 'card' }, h('h2', {}, 'Volume'),
+    h('div', { class: 'row', style: 'display:flex;align-items:center;gap:10px' }, h('span', {}, 'Overall'), slider, pct),
     h('div', { class: 'btns' },
       h('button', { class: 'small idle-only', disabled: !S.board, onclick: test }, 'Test tone'),
       h('button', { class: 'small', disabled: !S.board, onclick: stopOnBoard }, '■ Stop')),
-    h('p', { class: 'hint' }, 'The board\'s volume follows the slider. Save to keep it; Undo puts the saved volume back. 100% is the loudest the firmware allows.'),
-    h('div', { class: 'lbl', style: 'margin-top:10px' }, 'Play on the board: sounds/'),
-    rows.length ? h('table', {}, rows) : h('p', { class: 'hint' }, 'No .wav files in sounds/ on the board.'),
-    h('p', { class: 'hint' }, 'The profile\'s own sounds are on the Profile tab, each with ▶.'),
-    h('div', { class: 'btns' }, h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => busy('Read', async () => { await listShared(); render(); }) }, 'Read the list again')));
+    h('p', { class: 'hint' }, 'The board\'s volume follows the slider. Save to keep it (in config.json); Undo puts the saved volume back. 100% is the loudest the firmware allows.'));
 }
 function renderSetup(root) {
   const c = S.cfg, L = c.leds, G = L.groups;
@@ -668,18 +791,13 @@ function renderSetup(root) {
       : h('p', { class: 'hint' }, 'No profiles on the board yet. Send one from the full editor, or copy one to its drive under profiles/.'),
     h('p', { class: 'hint' }, 'The folder under profiles/ the board loads when it turns on.')));
 
-  // Sound
-  root.append(soundCard(c));
-
   // LEDs
   const groupRows = Object.entries(G).map(([name, spec]) => h('div', { class: 'item' },
     h('div', { class: 'flds' },
       fl('Name', h('input', { type: 'text', value: name, autocapitalize: 'off', autocomplete: 'off', onchange: e => {
         const nu = safeName(e.target.value);
         if (!nu || nu === name || G[nu] || nu === 'all') { e.target.value = name; if (nu === 'all') toast('"all" already means every LED'); return; }
-        renameKey(G, name, nu);
-        if (S.P) for (const l of allActionLists(S.P)) for (const a of l) if (actionType(a) === 'light' && typeof a.leds === 'string')
-          a.leds = a.leds.split(',').map(s => (s.trim() === name ? nu : s.trim())).join(',');
+        renameKey(G, name, nu); renameRefs('group', name, nu);
         changed(); render();
       } })),
       fl('LEDs', h('input', { type: 'text', value: spec, placeholder: '0-2', inputmode: 'text', autocapitalize: 'off', oninput: e => { G[name] = e.target.value.replace(/\s/g, ''); changed(); } })),
@@ -703,6 +821,7 @@ function renderSetup(root) {
     h('p', { class: 'hint' }, 'If Red lights another colour, the colour order is wrong. If the strip ends early or late, check the count.'),
     h('h2', { style: 'font-size:14px;margin:14px 0 6px' }, 'Groups'),
     h('p', { class: 'hint' }, 'Names for sets of LEDs, which profiles use, such as ', h('code', {}, 'muzzle'), ' = ', h('code', {}, '0-2'), '. "Light" shows which LEDs a group is. Numbers start at 0.'),
+    stripCard(L, G),
     groupRows,
     h('button', { class: 'small', onclick: () => { let n = 1; while (G['group' + n]) n++; G['group' + n] = '0'; changed(); render(); } }, '+ Group')));
 
@@ -749,12 +868,35 @@ function renderSetup(root) {
 }
 
 // ---------- the Profile tab ----------
-function allRules(p) { return [...(p.rules || []), ...(p.modes || []).flatMap(m => m.rules || [])]; }
-function allActionLists(p) { return [...allRules(p).map(r => r.do || []), ...Object.values(p.sequences || {})]; }
-function soundRefs(p) {
-  const m = new Map();
-  for (const l of allActionLists(p)) for (const a of l) if (actionType(a) === 'sound') for (const s of [].concat(a.sound)) if (s) m.set(s, (m.get(s) || 0) + 1);
-  return m;
+// The pages and start blocks are edited as blocks (blocks.js), the same editor as index.html's, made for touch. The
+// editor keeps its layout in this browser; S.P is what it compiles to, which is what is saved. The cards around it
+// edit the rest: name, buttons, variables, motions.
+const soundRefs = p => profileSounds(p);
+const settingsOf = p => Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'main' && k !== 'pages'));
+const PE = { ed: null, host: null, for: null };   // the block editor, its element (kept between renders), and the profile it holds
+function blocksEditor() {
+  if (!PE.host) PE.host = h('div', { class: 'blocks' });
+  if (!PE.ed && typeof BfxBlocks === 'object') {
+    PE.ed = new BfxBlocks.Editor(PE.host, {
+      phone: true, storeKey: 'bfx.phone.blocks',
+      sounds: () => S.pFiles.filter(e => /\.wav$/i.test(e.name)).map(e => e.name),
+      onChange: p => { S.P = PE.for = p; changed(); },
+    });
+  }
+  return PE.host;
+}
+// After the Profile tab is drawn: the editor shows S.P (a profile just read or undone is loaded into it).
+function blocksShown() {
+  if (!PE.ed || !S.P) return;
+  if (PE.for !== S.P) { PE.ed.load(S.P); PE.for = S.P; }
+  PE.ed.refresh();
+}
+// A motion, variable, LED group or sound renamed: the blocks that name it follow. Settings are already renamed in S.P.
+function renameRefs(kind, old, nu) {
+  if (!S.P) return;
+  if (PE.ed && PE.for === S.P) { PE.ed.rename(kind, old, nu, settingsOf(S.P)); S.P = PE.for = PE.ed.profile(); }
+  else S.P = BfxBlocks.renameInProfile(S.P, kind, old, nu);
+  changed();
 }
 async function switchProfile(dir) {
   if (dir === S.dir) return;
@@ -780,34 +922,40 @@ function renderProfile(root) {
   }
   root.append(problemsBox('profile'));
 
-  const modes = P.modes;
+  P.buttons ||= {}; P.timing ||= {}; P.vars ||= {}; P.motions ||= {};
   root.append(section('p-about', 'About', P.name || '',
     h('div', { class: 'flds' }, fText(P, 'name', 'Name', { caps: true }), fText(P, 'author', 'Author', { caps: true })),
-    fl('Description', h('textarea', { rows: 3, style: 'white-space:pre-wrap;font:inherit', value: P.description || '', oninput: e => { if (e.target.value) P.description = e.target.value; else delete P.description; changed(); } }))));
-  root.append(section('p-ammo', 'Ammo and buttons', P.ammo.capacity ? `${P.ammo.capacity} shots` : 'no ammo',
-    h('div', { class: 'flds' }, fNum(P.ammo, 'capacity', 'Capacity', { ph: '0', step: 1, title: '0: no ammo counting' }), fNum(P.ammo, 'low', 'Low at', { step: 1, title: 'ammo.low happens when ammo falls to this' })),
-    h('div', { class: 'flds' }, fNum(P.timing, 'hold_ms', 'Hold ms', { ph: '800' }), fNum(P.timing, 'double_ms', 'Double ms', { ph: '300' }), fNum(P.timing, 'repeat_ms', 'Repeat ms', { ph: '250' })),
-    h('p', { class: 'hint' }, 'Hold: how long a press is before it counts as held. Double: the window for a double press. Repeat: how often a held button repeats.')));
+    fl('Description', h('textarea', { rows: 3, style: 'white-space:pre-wrap;font:inherit', value: P.description || '', oninput: e => { if (e.target.value) P.description = e.target.value; else delete P.description; changed(); } })),
+    h('div', { class: 'flds' }, fText(P.buttons, 'trigger', 'Trigger button\'s name', { ph: 'Trigger', caps: true }), fText(P.buttons, 'side', 'Side button\'s name', { ph: 'Side', caps: true })),
+    h('div', { class: 'flds' }, fNum(P.timing, 'double_ms', 'Double ms', { ph: '300' }), fNum(P.timing, 'hold_ms', 'Held ms', { ph: '800' })),
+    h('p', { class: 'hint' }, 'The buttons mean nothing by themselves: start blocks give them a meaning. Double: the most time between the clicks of a double click. Held: for an "is held" start block that gives no time.')));
 
-  root.append(section('p-all', 'Every mode', plural(P.rules.length, 'rule'),
-    h('p', { class: 'hint' }, 'Rules here apply in every mode. When an event happens and the condition holds, the actions run.'), rulesList(P.rules)));
-  modes.forEach((m, i) => {
-    let oldName = m.name;
-    root.append(section(`p-mode-${i}`, `Mode ${i + 1}: ${m.name || ''}`, plural(m.rules.length, 'rule'),
+  // The blocks
+  const ed = blocksEditor();
+  root.append(h('div', { class: 'card' }, h('h2', {}, 'Blocks'),
+    h('p', { class: 'hint' }, 'Main holds the start blocks: when something happens, start a page. Pick a page in the list to edit its blocks. Drag blocks from the left; drag one onto the bin to delete it. Pinch to zoom.'),
+    PE.ed ? ed : h('p', { class: 'hint' }, 'The block editor (vendor/blockly) did not load. Edit profile.json as text below.')));
+
+  // Variables
+  const vars = P.vars;
+  const varRows = Object.entries(vars).map(([name, d0]) => {
+    const d = vars[name] = d0 && typeof d0 === 'object' ? d0 : { init: +d0 || 0 };
+    return h('div', { class: 'item' },
       h('div', { class: 'flds' },
-        fl('Name', h('input', { type: 'text', value: m.name || '', onfocus: () => { oldName = m.name; }, oninput: e => { m.name = e.target.value; changed(); },
-          onchange: () => { renameModeRefs(oldName, m.name); render(); } })),
-        fNum(m, 'idle_after_s', 'Idle after s', { ph: '30', title: 'Seconds with no button and no motion before the idle event. 0: never' })),
-      h('div', { class: 'btns' },
-        i > 0 ? h('button', { class: 'small', onclick: () => { [modes[i - 1], modes[i]] = [modes[i], modes[i - 1]]; changed(); render(); } }, 'Move up') : null,
-        h('button', { class: 'small', onclick: () => { const cp = clone(m); cp.name = `${m.name || 'Mode'} copy`; modes.splice(i + 1, 0, cp); changed(); render(); } }, 'Duplicate'),
-        h('button', { class: 'small danger', onclick: () => { if (modes.length < 2) return toast('A profile needs at least one mode'); if (!confirm(`Delete mode "${m.name}"?`)) return; modes.splice(i, 1); changed(); render(); } }, 'Delete')),
-      rulesList(m.rules)));
+        fl('Name', h('input', { type: 'text', value: name, autocapitalize: 'off', autocomplete: 'off', onchange: e => {
+          const nu = safeName(e.target.value);
+          if (!nu || nu === name || vars[nu]) { e.target.value = name; return; }
+          renameKey(vars, name, nu); renameRefs('var', name, nu); render();
+        } })),
+        fNum(d, 'init', 'Start', { ph: '0', step: 1 }), fNum(d, 'min', 'Least', { step: 1 }), fNum(d, 'max', 'Most', { step: 1 }),
+        h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { if (!confirm(`Delete the variable "${name}"?`)) return; delete vars[name]; changed(); render(); } }, '✕'))));
   });
-  root.append(h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => { modes.push({ name: `Mode ${modes.length + 1}`, idle_after_s: 30, rules: [] }); S.open.add(`p-mode-${modes.length - 1}`); changed(); render(); } }, '+ Mode')));
+  root.append(section('p-vars', 'Variables', plural(Object.keys(vars).length, 'variable'),
+    h('p', { class: 'hint' }, 'Whole numbers that blocks set, change and test: ammo, a fire mode, a counter. Each starts at its start value when the blaster turns on, and stays between its least and most.'),
+    varRows,
+    h('button', { class: 'small', onclick: () => { let n = 1; while (vars['var' + n]) n++; vars['var' + n] = { init: 0, min: 0, max: 10 }; changed(); render(); } }, '+ Variable')));
 
   root.append(section('p-motions', 'Motions', plural(Object.keys(P.motions).length, 'motion'), renderMotions()));
-  root.append(section('p-seq', 'Sequences', plural(Object.keys(P.sequences).length, 'sequence'), renderSequences()));
   root.append(renderSounds());
 
   const ta = h('textarea', { rows: 16, spellcheck: 'false', autocapitalize: 'off', value: JSON.stringify(P, null, 2) });
@@ -815,77 +963,12 @@ function renderProfile(root) {
     h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => {
       try { S.P = normProfile(JSON.parse(stripComments(ta.value))); changed(); render(); toast('Applied. Save to write it to the board'); } catch (e) { toast(`Not valid: ${e.message}`, 5000); }
     } }, 'Apply'))));
-  root.append(h('p', { class: 'hint' }, 'In "if", compare ', ...COND_VARS.flatMap((v, j) => [j ? ', ' : '', h('code', {}, v)]), ' with a number, joined by and/or, such as ', h('code', {}, 'ammo > 0'),
-    '. LEDs: a group from Setup, ', h('code', {}, 'all'), ', or numbers such as ', h('code', {}, '0-2,7'), '. Base lights stay until replaced; top lights play over them for ms.'));
-}
-function renameModeRefs(old, nu) { if (!old || old === nu) return; for (const l of allActionLists(S.P)) for (const a of l) if (a.mode === old) a.mode = nu; changed(); }
-function rulesList(arr) {
-  const box = h('div');
-  arr.forEach((r, i) => box.append(ruleCard(arr, i)));
-  box.append(h('button', { class: 'small', onclick: () => { arr.push({ when: 'trigger.press', do: [{ sound: 'fire.wav' }] }); changed(); render(); } }, '+ Rule'));
-  return box;
-}
-function ruleCard(arr, i) {
-  const r = arr[i]; r.do ||= [];
-  const rep = r.repeat || {};
-  const setRep = (k, v) => { const R = r.repeat || {}; if (v === '' || v === false || v == null) delete R[k]; else R[k] = v; if (Object.keys(R).length) r.repeat = R; else delete r.repeat; changed(); };
-  return h('div', { class: 'item' },
-    h('div', { class: 'head' }, fl('When', sel(eventGroups(S.P), r.when, v => { r.when = v; changed(); })), listTools(arr, i)),
-    h('div', { class: 'flds' },
-      fl('If', h('input', { type: 'text', value: r.if || '', placeholder: 'always', autocapitalize: 'off', autocomplete: 'off', oninput: e => { const v = e.target.value.trim(); if (v) r.if = v; else delete r.if; changed(); } })),
-      r.repeat ? null : h('button', { class: 'small', title: 'Run the actions several times: bursts, auto fire', onclick: () => { r.repeat = { times: 3, every_ms: 100 }; changed(); render(); } }, '+ Repeat')),
-    !r.repeat ? null : h('div', { class: 'flds' },
-      fl('Repeat times', h('input', { type: 'number', inputmode: 'numeric', min: 1, value: rep.times ?? '', placeholder: rep.while_held ? '∞' : '1', oninput: e => setRep('times', e.target.value === '' ? '' : +e.target.value) }), { cls: 'narrow' }),
-      fl('every ms', h('input', { type: 'number', inputmode: 'numeric', min: 20, value: rep.every_ms ?? '', placeholder: '100', oninput: e => setRep('every_ms', e.target.value === '' ? '' : +e.target.value) }), { cls: 'narrow' }),
-      h('label', { class: 'chk', title: 'Keep repeating while the button is held (auto fire)' }, h('input', { type: 'checkbox', checked: !!rep.while_held, onchange: e => setRep('while_held', e.target.checked) }), h('span', {}, 'while held')),
-      h('span', { class: 'tools' }, h('button', { title: 'Stop repeating', onclick: () => { delete r.repeat; changed(); render(); } }, '✕'))),
-    actionList(r.do));
-}
-function actionList(list) {
-  const box = h('div', { class: 'acts' });
-  list.forEach((a, i) => box.append(actionRow(list, i)));
-  const add = t => { list.push(ACTION_DEFAULTS[t](S.P)); changed(); render(); };
-  box.append(h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => add('sound') }, '+ Sound'), h('button', { class: 'small', onclick: () => add('light') }, '+ Light'),
-    sel([['', '+ Other…'], ...ACTIONS.filter(t => t !== 'sound' && t !== 'light')], '', v => v && add(v), { style: 'flex:1 1 120px;width:auto;min-height:36px;padding:5px 10px;font-size:14px' })));
-  return box;
-}
-function actionRow(list, i) {
-  const a = list[i], type = actionType(a), f = [];
-  switch (type) {
-    case 'sound':
-      f.push(fText(a, 'sound', 'File', { ph: 'fire.wav, or a.wav, b.wav', list: 'soundList', title: 'Several files separated by commas: one is picked at random',
-        parse: v => (v.includes(',') ? v.split(',').map(s => s.trim()).filter(Boolean) : v), fmt: v => [].concat(v).join(', ') }),
-      fNum(a, 'gain', 'Gain', { ph: '1', step: 0.05, min: 0, max: 1 }), fText(a, 'channel', 'Channel', { title: 'A name, so a later sound on the same channel replaces it and "stop" can end it' }), fBool(a, 'loop', 'loop'));
-      break;
-    case 'stop': f.push(fText(a, 'stop', 'Stop', { ph: 'all, or a channel' })); break;
-    case 'light': {
-      const def = EFFECTS[a.light] || { p: [] };
-      f.push(fl('Effect', sel(Object.keys(EFFECTS).map(k => [k, `${k}: ${EFFECTS[k].help}`]), a.light, v => { a.light = v; changed(); render(); })));
-      for (const p of def.p) {
-        if (p === 'color') f.push(fColor(a, 'color', 'Colour', def.color));
-        else if (p === 'color2') f.push(fColor(a, 'color2', 'Empty', '#000000'));
-        else if (p === 'leds') f.push(fText(a, 'leds', 'LEDs', { ph: 'all', list: 'ledGroups', title: 'A group (Setup), all, or numbers such as 0-2,7' }));
-        else if (p === 'ms') f.push(fNum(a, 'ms', 'ms', { ph: String(def.ms ?? '') }));
-        else if (p === 'period_ms') f.push(fNum(a, 'period_ms', 'Period ms', { ph: String(def.period ?? '') }));
-        else if (p === 'value') f.push(fSel(a, 'value', 'Shows', [['ammo', 'ammo'], ['battery', 'battery']], { def: 'ammo' }));
-      }
-      f.push(fSel(a, 'layer', 'Layer', [['', `default (${def.layer || 'base'})`], ['base', 'base'], ['top', 'top']], { rerender: true }));
-      if ((a.layer || def.layer) === 'top' && !def.p.includes('ms')) f.push(fNum(a, 'ms', 'ms', { ph: '1000' }));
-      break; }
-    case 'ammo': f.push(fText(a, 'ammo', 'Ammo', { ph: '-1, 5 or refill', parse: v => (v === 'refill' ? v : (Number.isFinite(+v) ? +v : v)) })); break;
-    case 'mode': f.push(fl('Go to', sel([['next', 'next'], ['prev', 'previous'], ...(S.P.modes || []).map(m => [m.name, m.name])], a.mode, v => { a.mode = v; changed(); }))); break;
-    case 'wait': f.push(fNum(a, 'wait', 'Wait ms', {})); break;
-    case 'run': f.push(fl('Sequence', sel(Object.keys(S.P.sequences || {}), a.run, v => { a.run = v; changed(); }))); break;
-    case 'power': f.push(fl('', sel([['off', 'turn off']], a.power, v => { a.power = v; changed(); }))); break;
-    default: f.push(h('code', {}, JSON.stringify(a)));
-  }
-  return h('div', { class: 'act' },
-    h('div', { class: 'head' }, fl('', sel(ACTIONS, type || '', v => { list[i] = ACTION_DEFAULTS[v](S.P); changed(); render(); })), listTools(list, i)),
-    h('div', { class: 'flds' }, f));
+  root.append(h('p', { class: 'hint' }, 'LEDs in a light block: a group from Setup, ', h('code', {}, 'all'), ', or numbers such as ', h('code', {}, '0-2,7'), '. The format is in docs/blocks.md.'));
+  setTimeout(blocksShown, 0);
 }
 function renderMotions() {
   const mo = S.P.motions, box = h('div');
-  box.append(h('p', { class: 'hint' }, 'Each motion gives an event, ', h('code', {}, 'motion.<name>'), ', for rules. Axes are the blaster\'s: x down the barrel, y to the left, z up. Lower numbers make it easier to set off.'));
+  box.append(h('p', { class: 'hint' }, 'Each motion gives an event, ', h('code', {}, 'motion.<name>'), ', for start blocks and "wait for" blocks. Axes are the blaster\'s: x down the barrel, y to the left, z up. Lower numbers make it easier to set off.'));
   for (const [name, d] of Object.entries(mo)) {
     const T = MOTION_TYPES[d.type];
     box.append(h('div', { class: 'item' },
@@ -894,9 +977,7 @@ function renderMotions() {
           fl('Name', h('input', { type: 'text', value: name, autocapitalize: 'off', onchange: e => {
             const nu = safeName(e.target.value);
             if (!nu || nu === name || mo[nu]) { e.target.value = name; return; }
-            renameKey(mo, name, nu);
-            for (const r of allRules(S.P)) { if (r.when === `motion.${name}`) r.when = `motion.${nu}`; if (r.when === `motion.${name}.end`) r.when = `motion.${nu}.end`; }
-            changed(); render();
+            renameKey(mo, name, nu); renameRefs('motion', name, nu); render();
           } })),
           fl('Type', sel(Object.keys(MOTION_TYPES), d.type, v => { mo[name] = { type: v, ...MOTION_TYPES[v].def }; changed(); render(); }))),
         h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { if (!confirm(`Delete the motion "${name}"?`)) return; delete mo[name]; changed(); render(); } }, '✕'))),
@@ -906,20 +987,6 @@ function renderMotions() {
   }
   box.append(h('div', { class: 'lbl' }, 'Add'), h('div', { class: 'btns' }, ...Object.keys(MOTION_TYPES).map(t => h('button', { class: 'small', onclick: () => {
     let n = 1; while (mo[t + (n > 1 ? n : '')]) n++; mo[t + (n > 1 ? n : '')] = { type: t, ...MOTION_TYPES[t].def }; changed(); render(); } }, t))));
-  return box;
-}
-function renderSequences() {
-  const seqs = S.P.sequences, box = h('div');
-  box.append(h('p', { class: 'hint' }, 'A named list of actions that rules share: the "run" action starts one.'));
-  for (const [name, list] of Object.entries(seqs)) {
-    box.append(h('div', { class: 'item' },
-      h('div', { class: 'head' }, fl('Sequence', h('input', { type: 'text', value: name, autocapitalize: 'off', onchange: e => {
-        const nu = e.target.value.trim(); if (!nu || nu === name || seqs[nu]) { e.target.value = name; return; }
-        renameKey(seqs, name, nu); for (const l of allActionLists(S.P)) for (const a of l) if (a.run === name) a.run = nu; changed(); render();
-      } })), h('span', { class: 'tools' }, h('button', { title: 'Delete', onclick: () => { if (!confirm(`Delete the sequence "${name}"?`)) return; delete seqs[name]; changed(); render(); } }, '✕'))),
-      actionList(list)));
-  }
-  box.append(h('button', { class: 'small', onclick: () => { let n = 1; while (seqs['sequence' + n]) n++; seqs['sequence' + n] = []; changed(); render(); } }, '+ Sequence'));
   return box;
 }
 // The sounds the profile names, against the files in its folder on the board.
@@ -940,31 +1007,345 @@ function renderSounds() {
     } }, '✕'))));
   $('#soundList')?.remove();
   document.body.append(h('datalist', { id: 'soundList' }, [...files.values()].map(f => h('option', { value: f.name }))));
-  const up = h('input', { type: 'file', multiple: true, accept: '.wav,audio/wav,audio/x-wav', hidden: true, onchange: e => { const picked = [...e.target.files]; e.target.value = ''; uploadSounds(picked); } });
   return section('p-sounds', 'Sounds', missing ? `${missing} missing` : plural(refs.size, 'sound'),
-    h('p', { class: 'hint' }, `The files in ${dir}/ on the board. A missing sound plays nothing. The board plays 16-bit PCM WAV; 22050 Hz mono is best.`),
+    h('p', { class: 'hint' }, `The files in ${dir}/ on the board. A missing sound plays nothing.`),
     h('table', {}, rows.length ? rows : h('tr', {}, h('td', { class: 'hint' }, 'The profile names no sounds'))),
-    h('div', { class: 'btns' }, up, h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => up.click() }, 'Add sounds from this phone…')));
+    h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => { S.snd.folder = dir; setTab('sounds'); } }, 'Add, convert and rename sounds…')));
 }
-async function uploadSounds(files) {
-  if (!files.length || !S.board) return;
-  const total = files.reduce((s, f) => s + f.size, 0), secs = Math.round(total / UP_BPS);
-  for (const f of files) {
-    const b = new Uint8Array(await f.slice(0, 12).arrayBuffer()), tag = String.fromCharCode(...b);
-    if (!tag.startsWith('RIFF') || tag.slice(8, 12) !== 'WAVE') { toast(`${f.name} is not a WAV file. The board plays 16-bit PCM WAV`, 5000); return; }
+// ---------- the Sounds tab: the sounds on the board, and new ones converted on the phone ----------
+// The board plays 16-bit PCM WAV and converts anything else as it loads it, but a 44.1 kHz stereo file is 4 times the
+// size of the board's own 22050 Hz mono, and takes 4 times as long to send. So sounds are converted here before they go:
+// the browser decodes the file (WAV, MP3, OGG, M4A: what it can play), an OfflineAudioContext resamples it to 22050 Hz
+// and mixes it to mono, and a gain is applied as it is written as WAV. "Level" does the same for a sound on the board.
+const SND_RATE = 22050, SND_MAX = 2 * 1048576, DOWN_BPS = 35000;   // the clip limit is the firmware's (audio/README.md)
+const sndFolders = () => ['sounds', ...S.profiles.map(d => `profiles/${d}`)];
+function sndFolder() {
+  if (!S.snd.folder || !sndFolders().includes(S.snd.folder)) S.snd.folder = S.dir && S.profiles.includes(S.dir) ? `profiles/${S.dir}` : 'sounds';
+  return S.snd.folder;
+}
+// A name the drive takes: no path characters, ending in .wav.
+function wavName(n) {
+  n = String(n || '').trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/\.wav$/i, '').trim().slice(0, 60);
+  return n ? `${n}.wav` : '';
+}
+function wavHeader(u8, size) {
+  const t = (o, n) => String.fromCharCode(...u8.subarray(o, o + n));
+  if (!(u8 instanceof Uint8Array) || u8.length < 12 || t(0, 4) !== 'RIFF' || t(8, 4) !== 'WAVE') return { bad: 'not a WAV file' };
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  let o = 12, fmt = null, data = null;
+  while (o + 8 <= u8.length) {
+    const id = t(o, 4), len = dv.getUint32(o + 4, true);
+    if (id === 'fmt ' && o + 24 <= u8.length) fmt = { tag: dv.getUint16(o + 8, true), ch: dv.getUint16(o + 10, true), rate: dv.getUint32(o + 12, true), bits: dv.getUint16(o + 22, true) };
+    if (id === 'data') { data = { at: o + 8, len }; break; }
+    o += 8 + len + (len & 1);
   }
-  if (secs > 15 && !confirm(`${kb(total)}: about ${secs} s over Bluetooth. Keep the phone close. Send?`)) return;
-  await busy('Upload', async () => {
-    let done = 0;
-    for (const f of files) {
-      const path = `profiles/${S.dir}/${f.name}`;
-      await S.board.client.put(path, new Uint8Array(await f.arrayBuffer()), a => progress(`Sending ${f.name}: ${Math.round((done + a) / Math.max(1, total) * 100)}%`));
-      done += f.size;
+  if (!fmt) return { bad: 'no format in its header' };
+  const bytes = data ? Math.min(data.len, size - data.at) : size - 44;
+  const pcm = fmt.tag === 1 || fmt.tag === 0xFFFE;
+  return { ...fmt, pcm, ms: Math.round(bytes / Math.max(1, fmt.rate * fmt.ch * fmt.bits / 8) * 1000), best: pcm && fmt.rate === SND_RATE && fmt.ch === 1 && fmt.bits === 16 };
+}
+function encodeWav(f32, gain) {
+  const n = f32.length, b = new Uint8Array(44 + n * 2), d = new DataView(b.buffer);
+  const tag = (o, x) => { for (let i = 0; i < x.length; i++) b[o + i] = x.charCodeAt(i); };
+  tag(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); tag(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, SND_RATE, true); d.setUint32(28, SND_RATE * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); tag(36, 'data'); d.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, f32[i] * gain)) * 32767), true);
+  return b;
+}
+// Any file the browser can decode, to mono float samples at 22050 Hz.
+async function decodeSound(buf) {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) throw new Error('this browser cannot convert sounds (no OfflineAudioContext)');
+  const dec = await new OAC(1, 1, SND_RATE).decodeAudioData(buf.slice(0));   // resampled to 22050 Hz as it is decoded
+  const ctx = new OAC(1, Math.max(1, Math.ceil(dec.duration * SND_RATE)), SND_RATE);
+  const src = ctx.createBufferSource();
+  src.buffer = dec; src.connect(ctx.destination); src.start();              // a one-channel destination mixes to mono
+  const pcm = (await ctx.startRendering()).getChannelData(0);
+  let peak = 0; for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+  return { pcm, peak, ch: dec.numberOfChannels, ms: Math.round(dec.duration * 1000) };
+}
+const sndGain = it => (it.normalize && it.peak > 0 ? 0.891 / it.peak : Math.pow(10, it.gainDb / 20));   // normalize: peak at -1 dB
+const sndSize = it => 44 + it.pcm.length * 2;
+const db = x => (x > 0 ? `${(20 * Math.log10(x)).toFixed(1)} dB` : '-∞ dB');
+async function addSoundFiles(files, replaceName) {
+  const added = [];
+  for (const f of files) {
+    try {
+      const buf = await f.arrayBuffer(), u8 = new Uint8Array(buf);
+      const hd = wavHeader(u8.subarray(0, 512), u8.length);
+      const d = await decodeSound(buf);
+      const from = hd.bad ? `${(f.name.split('.').pop() || '').toUpperCase()}, ${d.ch === 1 ? 'mono' : `${d.ch} channels`}` : `WAV ${hd.rate} Hz ${hd.ch === 1 ? 'mono' : hd.ch === 2 ? 'stereo' : `${hd.ch} ch`} ${hd.bits}-bit`;
+      const it = { id: Math.random().toString(36).slice(2), name: replaceName || wavName(f.name), from, ...d, gainDb: 0, normalize: false, replace: !!replaceName };
+      if (sndSize(it) > SND_MAX) { toast(`${f.name} is ${(d.ms / 1000).toFixed(0)} s: the board takes at most ${Math.floor((SND_MAX - 44) / 2 / SND_RATE)} s. Shorten it first`, 6000); continue; }
+      S.snd.pending.push(it); added.push(it);
+    } catch (e) { toast(`${f.name}: could not be read as sound (${e.message || e})`, 6000); }
+  }
+  render();
+  return added;
+}
+function previewSound(it) {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  previewSound.ctx ||= new AC();
+  const ctx = previewSound.ctx, b = ctx.createBuffer(1, it.pcm.length, SND_RATE), g = sndGain(it), out = b.getChannelData(0);
+  for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, it.pcm[i] * g));
+  try { previewSound.src && previewSound.src.stop(); } catch (e) { /* ended */ }
+  const src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(); previewSound.src = src;
+}
+async function readSounds() {
+  const dir = sndFolder(), cl = S.board.client;
+  progress(`Reading ${dir}/…`);
+  let e = [];
+  try { e = await cl.list(dir); } catch (err) { /* no such folder yet */ }
+  S.snd.files = e.filter(x => !x.dir && /\.wav$/i.test(x.name)).sort((a, b) => a.name.localeCompare(b.name));
+  for (const f of S.snd.files.slice(0, 80)) {   // the header: format and length
+    const key = `${dir}/${f.name}`;
+    if (S.snd.infos[key] && S.snd.infos[key].size === f.size) continue;
+    try { const r = await cl.request('file.read', { path: key, at: 0, len: 256 }); S.snd.infos[key] = { size: f.size, ...wavHeader(r.data, f.size) }; }
+    catch (err) { S.snd.infos[key] = { size: f.size, bad: err.message }; }
+  }
+  S.snd.read = dir;
+  await refreshStatus();
+  if (dir === 'sounds') S.shared = S.snd.files;
+  if (S.dir && dir === `profiles/${S.dir}`) await listProfileFiles();
+}
+// The open profile names its sounds as "sound": "x.wav" or a list: rename them with the file.
+function renameSoundRefs(dir, old, nu) {
+  if (!S.P || dir !== `profiles/${S.dir}`) return 0;
+  let n = 0;
+  const same = x => typeof x === 'string' && x.toLowerCase() === old.toLowerCase();
+  const walk = o => {
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (!o || typeof o !== 'object') return;
+    if (same(o.sound)) { o.sound = nu; n++; } else if (Array.isArray(o.sound)) o.sound = o.sound.map(x => (same(x) ? (n++, nu) : x));
+    Object.values(o).forEach(walk);
+  };
+  walk(S.P);
+  if (n) renameRefs('sound', old, nu);
+  return n;
+}
+async function renameSound(f) {
+  const dir = sndFolder(), nu = wavName(prompt(`New name for ${f.name}`, f.name));
+  if (!nu || nu === f.name) return;
+  if (S.snd.files.some(x => x !== f && x.name.toLowerCase() === nu.toLowerCase())) { toast(`${nu} is there already`); return; }
+  await busy('Rename', async () => {
+    const cl = S.board.client;
+    try { await cl.rename(`${dir}/${f.name}`, `${dir}/${nu}`); }
+    catch (e) {
+      if (!/unknown op/.test(e.message)) throw e;
+      progress(`Renaming ${f.name} (this firmware has no rename, so it is copied)…`);   // older firmware
+      await cl.put(`${dir}/${nu}`, await cl.get(`${dir}/${f.name}`)); await cl.remove(`${dir}/${f.name}`);
     }
-    await listProfileFiles();
-    toast(`Sent ${plural(files.length, 'sound')}`);
+    const n = renameSoundRefs(dir, f.name, nu);
+    await readSounds();
+    toast(n ? `Renamed. The profile's ${plural(n, 'use')} of it changed too: Save to keep that` : `Renamed to ${nu}`, 5000);
   });
   render();
+}
+async function deleteSound(f) {
+  const dir = sndFolder();
+  if (!confirm(`Delete ${dir}/${f.name} from the board?`)) return;
+  await busy('Delete', async () => { await S.board.client.remove(`${dir}/${f.name}`); await readSounds(); });
+  render();
+}
+// A sound on the board, back into the converter with its own name, to send it again with a new gain.
+async function levelSound(f) {
+  const dir = sndFolder();
+  if (f.size > 200000 && !confirm(`${kb(f.size)}: about ${Math.ceil(f.size / DOWN_BPS)} s to read and ${Math.ceil(f.size / S.snd.upBps)} s to send back. Go on?`)) return;
+  let data;
+  await busy('Read', async () => { data = await S.board.client.get(`${dir}/${f.name}`, (a, t) => progress(`Reading ${f.name}: ${Math.round(a / Math.max(1, t) * 100)}%`)); });
+  if (!data) return;
+  const got = await addSoundFiles([new File([data], f.name, { type: 'audio/wav' })], f.name);
+  if (got.length) toast('Set its gain below, then send it back', 4000);
+}
+async function sendPending() {
+  const dir = sndFolder(), items = S.snd.pending, names = new Set();
+  for (const it of items) {
+    it.name = wavName(it.name);
+    if (!it.name) { toast('Every sound needs a name'); return; }
+    if (names.has(it.name.toLowerCase())) { toast(`Two sounds are called ${it.name}`); return; }
+    names.add(it.name.toLowerCase());
+  }
+  const clash = items.filter(it => !it.replace && S.snd.files.some(f => f.name.toLowerCase() === it.name.toLowerCase()));
+  if (clash.length && !confirm(`Replace ${clash.map(i => i.name).join(', ')} on the board?`)) return;
+  const free = (S.status && S.status.storage && S.status.storage.free) || Infinity, total = items.reduce((a, it) => a + sndSize(it), 0);
+  if (total > free) { toast(`${kb(total)} does not fit: ${kb(free)} free on the board`, 6000); return; }
+  await busy('Send', async () => {
+    const t0 = now(); let done = 0;
+    for (const it of [...items]) {
+      const wav = encodeWav(it.pcm, sndGain(it));
+      await S.board.client.put(`${dir}/${it.name}`, wav, a => progress(`Sending ${it.name}: ${Math.round((done + a) / Math.max(1, total) * 100)}%`), { depth: 2 });
+      done += wav.length;
+      S.snd.pending.splice(S.snd.pending.indexOf(it), 1);
+    }
+    if (total > 30000) S.snd.upBps = Math.round(total / Math.max(0.1, (now() - t0) / 1000));
+    await readSounds();
+    toast(`Sent ${plural(items.length, 'sound')} in ${((now() - t0) / 1000).toFixed(1)} s`);
+  });
+  render();
+}
+function pendingCard(it) {
+  const g = sndGain(it), peak = it.peak * g, size = sndSize(it);
+  const peakEl = h('span', { class: peak >= 1 ? 'tag ph' : 'tag ok' }, peak >= 1 ? `clips (peak ${db(peak)})` : `peak ${db(peak)}`);
+  const gainLbl = h('b', { style: 'min-width:4.5em;text-align:right' }, it.normalize ? `${db(g)}` : `${it.gainDb > 0 ? '+' : ''}${it.gainDb} dB`);
+  const slider = h('input', { type: 'range', min: -18, max: 18, step: 1, value: it.gainDb, disabled: it.normalize, style: 'flex:1;min-width:0',
+    oninput: e => { it.gainDb = +e.target.value; const p2 = it.peak * sndGain(it); gainLbl.textContent = `${it.gainDb > 0 ? '+' : ''}${it.gainDb} dB`;
+      peakEl.className = p2 >= 1 ? 'tag ph' : 'tag ok'; peakEl.textContent = p2 >= 1 ? `clips (peak ${db(p2)})` : `peak ${db(p2)}`; } });
+  return h('div', { class: 'item' },
+    h('div', { class: 'head' }, fl('Name on the board', h('input', { type: 'text', value: it.name, autocapitalize: 'off', autocomplete: 'off', disabled: it.replace,
+      onchange: e => { it.name = wavName(e.target.value) || it.name; e.target.value = it.name; } })),
+      h('span', { class: 'tools' }, h('button', { title: 'Leave it out', onclick: () => { S.snd.pending.splice(S.snd.pending.indexOf(it), 1); render(); } }, '✕'))),
+    h('div', { class: 'hint' }, `${it.from}, ${(it.ms / 1000).toFixed(2)} s → 22050 Hz mono 16-bit, ${kb(size)}, about ${Math.max(1, Math.round(size / S.snd.upBps))} s to send${it.replace ? '. Replaces the one on the board' : ''}`),
+    h('div', { class: 'row', style: 'display:flex;align-items:center;gap:10px' }, h('span', {}, 'Gain'), slider, gainLbl),
+    h('div', { class: 'row' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: it.normalize, onchange: e => { it.normalize = e.target.checked; render(); } }), h('span', {}, 'Normalize')),
+      peakEl, h('span', { class: 'grow' }), h('button', { class: 'small', onclick: () => previewSound(it) }, '▶ on this phone')));
+}
+function renderSoundTab(root) {
+  const dir = sndFolder(), st = (S.status && S.status.storage) || {};
+  if (S.board && S.snd.read !== dir && !S.busy && !S.snd.reading) {
+    S.snd.reading = true;
+    setTimeout(() => busy('Read the sounds', readSounds).finally(() => { S.snd.reading = false; if (S.tab === 'sounds') render(); }));
+  }
+  root.append(soundCard(S.cfg));
+  const used = S.snd.files.reduce((a, f) => a + f.size, 0);
+  root.append(h('div', { class: 'card' },
+    h('div', { class: 'flds' }, fl('Folder on the board', sel(sndFolders().map(f => [f, f === 'sounds' ? 'sounds/ (shared)' : `${f}/`]), dir,
+      v => { S.snd.folder = v; S.snd.read = null; render(); }, { class: 'idle-only' }))),
+    st.total ? h('div', {}, h('div', { class: 'bar' }, h('span', { style: `width:${Math.round((1 - (st.free || 0) / st.total) * 100)}%` })),
+      h('div', { class: 'hint' }, `${kb(st.total - (st.free || 0))} of ${kb(st.total)} used, ${kb(st.free || 0)} free. This folder: ${plural(S.snd.files.length, 'sound')}, ${kb(used)}.`)) : null));
+  const prof = S.P && dir === `profiles/${S.dir}` ? soundRefs(S.P) : null;
+  const rows = S.snd.files.map(f => {
+    const inf = S.snd.infos[`${dir}/${f.name}`] || {}, uses = prof ? [...prof].filter(([n]) => n.toLowerCase() === f.name.toLowerCase()).reduce((a, [, n]) => a + n, 0) : null;
+    const fmt = inf.bad ? h('span', { class: 'tag ph' }, inf.bad) : !inf.rate ? '' : !inf.pcm ? h('span', { class: 'tag ph' }, 'not PCM: the board cannot play it')
+      : inf.best ? `${(inf.ms / 1000).toFixed(2)} s` : h('span', {}, `${(inf.ms / 1000).toFixed(2)} s, `, h('span', { class: 'tag ph', title: 'It plays, but Level converts it to the board\'s own format, smaller and quicker to load' }, `${inf.rate} Hz ${inf.ch === 1 ? 'mono' : `${inf.ch} ch`} ${inf.bits}-bit`));
+    return h('div', { class: 'item' },
+      h('div', { class: 'head' }, h('div', {}, h('b', {}, f.name), h('div', { class: 'hint', style: 'margin:2px 0 0' }, kb(f.size), inf.rate ? ', ' : '', fmt, uses != null ? ` · ${uses ? plural(uses, 'use') + ' in the profile' : 'not used by the profile'}` : '')),
+        h('button', { class: 'small idle-only', title: 'Play it on the board', disabled: !S.board, onclick: () => playOnBoard(`${dir}/${f.name}`) }, '▶')),
+      h('div', { class: 'btns' },
+        h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => renameSound(f) }, 'Rename'),
+        h('button', { class: 'small idle-only', disabled: !S.board, title: 'Read it back, set a new gain, and send it again', onclick: () => levelSound(f) }, 'Level'),
+        h('button', { class: 'small danger idle-only', disabled: !S.board, onclick: () => deleteSound(f) }, 'Delete')));
+  });
+  root.append(h('div', { class: 'card' }, h('h2', {}, `Sounds in ${dir}/`, h('span', { class: 'grow' }), h('button', { class: 'small', disabled: !S.board, onclick: stopOnBoard }, '■ Stop')),
+    S.snd.read === dir ? (rows.length ? rows : h('p', { class: 'hint' }, 'No .wav files here yet.')) : h('p', { class: 'hint' }, 'Reading…'),
+    h('div', { class: 'btns' }, h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => { S.snd.read = null; render(); } }, 'Read again'))));
+  const pick = h('input', { type: 'file', multiple: true, accept: 'audio/*,.wav,.mp3,.ogg,.m4a,.aac,.flac,.opus', hidden: true, onchange: e => { const picked = [...e.target.files]; e.target.value = ''; addSoundFiles(picked); } });
+  const P = S.snd.pending, total = P.reduce((a, it) => a + sndSize(it), 0);
+  root.append(h('div', { class: 'card' }, h('h2', {}, 'Add sounds'),
+    h('p', { class: 'hint' }, 'Pick sound files on this phone. Each is converted here to what the board plays (22050 Hz mono 16-bit WAV), so it is as small and quick to send as it can be. Set the gain, try it on the phone, then send.'),
+    pick, h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => pick.click() }, 'Choose sound files…')),
+    P.map(pendingCard),
+    P.length ? h('div', { class: 'btns' },
+      h('button', { class: 'small', onclick: () => { S.snd.pending = []; render(); } }, 'Clear'),
+      h('button', { class: 'primary idle-only', disabled: !S.board, onclick: sendPending }, `Send ${plural(P.length, 'sound')} to ${dir}/ (${kb(total)}, about ${Math.max(1, Math.round(total / S.snd.upBps))} s)`)) : null,
+    P.length ? h('p', { class: 'hint' }, `Bluetooth sends about ${kb(S.snd.upBps)}/s; keep the phone close. A sound is not kept until all of it has arrived, so a dropped link leaves the old one.`) : null));
+}
+
+// ---------- the Sensors tab: buttons, battery, USB and the motion sensor, live ----------
+// sense.stream sends the buttons, battery, USB and charger on each change. A board whose firmware has no sense.stream
+// still shows them, from its status once a second.
+function setSense(on) {
+  const B = S.sense; B.on = on;
+  clearInterval(B.pollT);
+  if (!S.board) return;
+  if (B.unsupported) { if (on) B.pollT = setInterval(pollSense, 1000); return; }
+  S.board.client.senseStream(on).then(r => { if (on) onSense(r); }).catch(e => {
+    if (!on) return;
+    if (/unknown op/.test(e.message)) { B.unsupported = true; B.pollT = setInterval(pollSense, 1000); pollSense(); if (S.tab === 'sensors') render(); }
+    else { B.on = false; toast(`The sensors: ${e.message}`); }
+  });
+}
+async function pollSense() {
+  if (!S.board || S.busy || S.tab !== 'sensors') return;
+  try {
+    const st = await S.board.client.status(), pw = st.power || {}, inp = st.inputs || {};
+    const mv = pw.vbat_mv || 0;
+    onSense({ trigger: !!inp.trigger?.pressed, side: !!inp.mode?.pressed, mv, pct: Math.max(0, Math.min(100, Math.floor((mv - 3300) * 100 / 850))), usb: !!pw.usb, charge: pw.charge || '?' });
+  } catch (e) { /* the next poll */ }
+}
+function onSense(ev) {
+  const B = S.sense, was = B.st || {};
+  for (const k of ['trigger', 'side']) if (ev[k] && !was[k] && B.st) B.presses[k]++;
+  B.st = { trigger: !!ev.trigger, side: !!ev.side, mv: ev.mv | 0, pct: ev.pct | 0, usb: !!ev.usb, charge: ev.charge || '' };
+  B.at = now();
+  if (ev.pct != null && S.board) { S.battery = ev.pct; chip(); }
+  showSense();
+}
+const PLOT_MS = 5000, PLOT_COLORS = ['#ff6b6b', '#5fd38a', '#5aa9ff'];
+function plotPush(s, t) {
+  const v = Eng.view(), P = S.plot;
+  P.buf.push({ t, a: s.a, g: s.g, lin: [v[0], v[1], v[2]], gyr: [v[3], v[4], v[5]] });
+  while (P.buf.length && P.buf[0].t < t - PLOT_MS) P.buf.shift();
+}
+function drawPlot(cv, key, unit, minRange, t) {
+  if (!cv) return;
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const c = cv.getContext('2d'), buf = S.plot.buf;
+  c.clearRect(0, 0, W, H);
+  let m = minRange;
+  for (const p of buf) for (const x of p[key]) m = Math.max(m, Math.abs(x));
+  m = Math.ceil(m / minRange * 2) * minRange / 2;
+  const y = v => H / 2 - v / m * (H / 2 - 6 * dpr), x = tt => W - (t - tt) / PLOT_MS * W;
+  c.strokeStyle = '#2b333e'; c.lineWidth = 1; c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
+  c.fillStyle = '#8a96a4'; c.font = `${11 * dpr}px system-ui`; c.fillText(`±${m} ${unit}`, 6 * dpr, 13 * dpr);
+  c.lineWidth = 1.5 * dpr;
+  for (let k = 0; k < 3; k++) {
+    c.strokeStyle = PLOT_COLORS[k]; c.beginPath();
+    buf.forEach((p, i) => { const X = x(p.t), Y = y(p[key][k]); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); });
+    c.stroke();
+  }
+}
+function liveSensors(st, t) {
+  const fresh = st && t - S.imu.seen < 500;
+  const pitch = $('#sPitch'); if (!pitch) return;
+  pitch.textContent = fresh ? `${st.pitch.toFixed(0)}°` : '–'; $('#sRoll').textContent = fresh ? `${st.roll.toFixed(0)}°` : '–';
+  const prop = S.plot.axes === 'prop';
+  drawPlot($('#plotA'), prop ? 'lin' : 'a', 'g', 1, t);
+  drawPlot($('#plotG'), prop ? 'gyr' : 'g', '°/s', 100, t);
+  $('#imuNote').textContent = fresh ? '' : S.imu.unsupported ? 'This board\'s firmware does not stream its motion sensor (imu.stream).' : 'Waiting for the board\'s motion sensor…';
+}
+// The buttons and power, on each sense event (and when the tab is drawn).
+function showSense() {
+  const B = S.sense, s = B.st;
+  if (!$('#sBat')) return;
+  for (const k of ['trigger', 'side']) {
+    const el = $(`#lamp-${k}`); if (!el) continue;
+    el.classList.toggle('down', !!(s && s[k]));
+    el.querySelector('b').textContent = !s ? '–' : s[k] ? 'down' : 'up';
+    el.querySelector('.n').textContent = plural(B.presses[k], 'press');
+  }
+  $('#sBat').textContent = s && s.mv ? `${(s.mv / 1000).toFixed(3)} V` : '–';
+  $('#sPct').textContent = s && s.mv ? `${s.pct}%` : '–';
+  $('#sBar').style.width = `${s ? s.pct : 0}%`;
+  $('#sUsb').textContent = !s ? '–' : s.usb ? 'plugged in' : 'not plugged in';
+  $('#sChg').textContent = !s ? '–' : ({ no_usb: 'not charging (no USB)', charging: 'charging', charged: 'charged (or no battery)', fault: 'charger fault' })[s.charge] || s.charge;
+}
+function renderSensors(root) {
+  const B = S.sense, names = { trigger: 'Trigger', side: 'Side (MODE)' };
+  root.append(h('div', { class: 'card' }, h('h2', {}, 'Buttons'),
+    h('div', { class: 'btnlamps' }, ...['trigger', 'side'].map(k => h('div', { id: `lamp-${k}` }, h('span', { class: 'k' }, names[k]), h('b', {}, '–'), h('span', { class: 'k n' }, '')))),
+    h('p', { class: 'hint' }, B.unsupported ? 'This board\'s firmware has no sensors stream (sense.stream), so this is its status once a second: a quick press can be missed. Update the firmware.'
+      : 'Press each button on the blaster: its box lights while it is down. Side is the button on the board\'s MODE connector.')));
+  root.append(h('div', { class: 'card' }, h('h2', {}, 'Power'),
+    h('div', { class: 'stats' },
+      h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Battery'), h('b', { id: 'sBat' }, '–')),
+      h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Charge (rough)'), h('b', { id: 'sPct' }, '–')),
+      h('div', { class: 'stat wide' }, h('div', { class: 'bar', style: 'margin:2px 0' }, h('span', { id: 'sBar', style: 'width:0%' }))),
+      h('div', { class: 'stat' }, h('span', { class: 'k' }, 'USB'), h('b', { id: 'sUsb' }, '–')),
+      h('div', { class: 'stat' }, h('span', { class: 'k' }, 'Charger'), h('b', { id: 'sChg' }, '–'))),
+    h('p', { class: 'hint' }, 'The percentage is a straight line from 3.3 V (0%) to 4.15 V (100%), so only a rough guide. The voltage dips while sound plays and the LEDs are on.')));
+  root.append(h('div', { class: 'card' }, h('h2', {}, 'Motion', h('span', { class: 'grow' }),
+      sel([['sensor', 'sensor axes'], ['prop', 'prop axes, no gravity']], S.plot.axes, v => { S.plot.axes = v; }, { style: 'width:auto;min-height:36px;padding:4px 8px;font-size:14px' })),
+    h('div', { class: 'angles' }, h('div', {}, h('div', { class: 'k' }, 'Pitch (nose up +)'), h('div', { class: 'big', id: 'sPitch' }, '–')),
+      h('div', {}, h('div', { class: 'k' }, 'Roll (right +)'), h('div', { class: 'big', id: 'sRoll' }, '–'))),
+    h('div', { class: 'hint', id: 'imuNote' }),
+    h('div', { class: 'lbl', style: 'margin-top:10px' }, 'Acceleration'), h('canvas', { class: 'plot', id: 'plotA' }),
+    h('div', { class: 'legend' }, ...['x', 'y', 'z'].map((a, k) => h('span', {}, h('i', { style: `background:${PLOT_COLORS[k]}` }), a))),
+    h('div', { class: 'lbl' }, 'Rotation rate'), h('canvas', { class: 'plot', id: 'plotG' }),
+    h('div', { class: 'legend' }, ...['x', 'y', 'z'].map((a, k) => h('span', {}, h('i', { style: `background:${PLOT_COLORS[k]}` }), a))),
+    h('p', { class: 'hint' }, 'The last 5 seconds. Sensor axes are the chip\'s own, with gravity (1 g on the axis that points up). Prop axes use the mounting from Setup: x down the barrel, y to the left, z up, with gravity taken out, as the motion detectors see it.')));
+  showSense();
 }
 
 // ---------- the board's sensor: live angle and calibration, while Setup is open ----------
@@ -972,8 +1353,10 @@ async function uploadSounds(files) {
 // LAG behind the newest, each with its own spacing (as index.html does), so the engine sees them evenly.
 const LAG = 100;   // ms
 function syncStream() {
-  const want = !!S.board && S.tab === 'setup' && !S.imu.unsupported && !document.hidden;
+  const want = !!S.board && (S.tab === 'setup' || S.tab === 'sensors') && !S.imu.unsupported && !document.hidden;
   if (want !== S.imu.on) setStream(want);
+  const wantSense = !!S.board && S.tab === 'sensors' && !document.hidden;
+  if (wantSense !== S.sense.on) setSense(wantSense);
 }
 function setStream(on) {
   const B = S.imu; B.on = on;
@@ -982,7 +1365,7 @@ function setStream(on) {
   S.board.client.request('imu.stream', { hz: on ? 200 : 0 }).catch(e => {
     if (!on) return;
     B.on = false;
-    if (/unknown op/.test(e.message)) { B.unsupported = true; if (S.tab === 'setup') render(); } else toast(`The board's sensor: ${e.message}`);
+    if (/unknown op/.test(e.message)) { B.unsupported = true; if (S.tab === 'setup' || S.tab === 'sensors') render(); } else toast(`The board's sensor: ${e.message}`);
   });
 }
 function onImu(ev) {
@@ -999,6 +1382,10 @@ function onImu(ev) {
   B.seen = now();
 }
 function frame() {
+  try { frameStep(); } catch (e) { if (S.frameErr !== e.message) console.warn('frame', e); S.frameErr = e.message; }   // one bad frame must not stop the loop
+  requestAnimationFrame(frame);
+}
+function frameStep() {
   const t = now(), B = S.imu;
   if (Eng.f && B.on && B.off != null) {
     while (B.q.length && B.q[0].bt <= t - B.off) {
@@ -1006,11 +1393,13 @@ function frame() {
       const dt = B.lastBt != null && s.bt > B.lastBt ? Math.min(0.05, (s.bt - B.lastBt) / 1000) : 0.005;
       B.lastBt = s.bt;
       Eng.f.motion(s.bt + B.off, s.a[0], s.a[1], s.a[2], s.g[0], s.g[1], s.g[2], dt);
+      if (S.tab === 'sensors') plotPush(s, t);
     }
     Eng.f.advance(t); Eng.f.drain();
-    live(JSON.parse(Eng.f.state()), t);
-  }
-  requestAnimationFrame(frame);
+    const st = JSON.parse(Eng.f.state());
+    live(st, t);
+    if (S.tab === 'sensors') liveSensors(st, t);
+  } else if (S.tab === 'sensors') liveSensors(null, t);
 }
 function live(st, t) {
   const p = $('#livePitch'); if (!p) return;

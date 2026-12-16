@@ -8,6 +8,7 @@
 //   file.write {path, at, data}              -> size: appends to <path>.part; at 0 starts it (and makes folders)
 //   file.commit {path, size, crc32}          -> checks <path>.part, then renames it to <path>
 //   file.delete {path}                       -> removes a file or an empty folder
+//   file.rename {path, to}                   -> renames a file or folder; to must not exist
 //   reboot                                   -> restarts after the reply
 //
 // Paths are relative to the drive's top ("profiles/rifle/profile.json"); a leading / is allowed, and ".." is not.
@@ -84,9 +85,9 @@ bool hold_files(Reply& r) {
     return true;
 }
 
-// Path from the request, under the drive, or a failed reply.
-bool full_path(const engine::Value& req, std::string& out, Reply& r, bool allow_root = false) {
-    std::string p = req["path"].as_string();
+// A path from the request (its "path", or another key), under the drive, or a failed reply.
+bool full_path(const engine::Value& req, std::string& out, Reply& r, bool allow_root = false, const char* key = "path") {
+    std::string p = req[key].as_string();
     while (!p.empty() && p[0] == '/') p.erase(0, 1);
     while (!p.empty() && p.back() == '/') p.pop_back();
     if (p.empty() && !allow_root) {
@@ -382,6 +383,41 @@ void cmd_file_delete(const engine::Value& req, Reply& r) {
     notify_changed(full);
 }
 
+// file.rename {path, to}: a file or folder to a new name, in the same folder or another (made if needed). Refuses to
+// replace anything, so a slip cannot lose a file.
+void cmd_file_rename(const engine::Value& req, Reply& r) {
+    std::string from, to;
+    if (!full_path(req, from, r) || !full_path(req, to, r, false, "to") || !hold_files(r)) return;
+    struct stat st;
+    if (stat(from.c_str(), &st) != 0) {
+        fail_errno(r, "rename", from);
+        return;
+    }
+    if (stat(to.c_str(), &st) == 0) {
+        r.fail("rename: " + to.substr(std::strlen(storage::base_path())) + " already exists");
+        return;
+    }
+    const auto inside = [](const std::string& path, const std::string& dir) {
+        return path == dir || path.compare(0, dir.size() + 1, dir + "/") == 0;
+    };
+    if (g_part >= 0 && (inside(g_part_path, from) || inside(g_part_path, to))) close_part();
+    make_parents(to);
+    int rc, e = 0;
+    {
+        flash_pause::Scope pause;
+        rc = rename(from.c_str(), to.c_str());
+        if (rc != 0) e = errno;
+    }
+    if (rc != 0) {
+        errno = e;
+        fail_errno(r, "rename", from);
+        return;
+    }
+    ESP_LOGI(TAG, "renamed %s to %s", from.c_str(), to.c_str());
+    notify_changed(from);
+    notify_changed(to);
+}
+
 void cmd_reboot(const engine::Value&, Reply&) { reboot_after_reply(); }
 
 }  // namespace
@@ -408,6 +444,7 @@ void add_commands(Server& s) {
     s.add("file.write", cmd_file_write);
     s.add("file.commit", cmd_file_commit);
     s.add("file.delete", cmd_file_delete);
+    s.add("file.rename", cmd_file_rename);
     s.add("reboot", cmd_reboot);
 }
 

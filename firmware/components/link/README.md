@@ -4,7 +4,8 @@ The web page and `tools/nerf_link.py` talk to the board through this module (fir
 is used only for this. Wi-Fi is off by default (`components/net`).
 
 **Tested on the rev B board on 2026-12-11**, from a Windows 11 PC (MediaTek adapter) with `tools/nerf_link.py test`:
-19 of 19 checks pass. See [Measured](#measured).
+19 of 19 checks pass. See [Measured](#measured). **2026-12-15:** 26 of 26 with `sense.stream` (on a third board,
+NERF-2426, on USB with no battery). Its events on a button press were not checked on hardware: nobody pressed them.
 
 ## Wire format
 
@@ -14,7 +15,9 @@ frame:  COBS( [type:1][seq:1][MessagePack body][crc16:2, big-endian] ) 0x00
 ```
 
 - The body is one MessagePack map. Whole numbers are written as integers, file data as `bin`.
-- A reply has its request's `seq`. The client sends one request and waits for its reply before the next.
+- A reply has its request's `seq`. The client sends one request and waits for its reply before the next. The one
+  exception: an upload may send the next `file.write` before the last reply is back (two in flight, no more). The
+  board handles requests in order from its 20 KB receive buffer, which holds two 4 KB chunks with room to spare.
 - Frames are at most 8 KB before COBS (`kMaxFrame`). File data goes in 4 KB chunks (`kChunk`), one flash sector of
   the drive.
 - Three implementations: `codec.cpp` (C++), `web/link.js` (the page) and `tools/nerf_link.py` (Python). They are
@@ -32,8 +35,10 @@ frame:  COBS( [type:1][seq:1][MessagePack body][crc16:2, big-endian] ) 0x00
 | `file.write` | `path`, `at`, `data` | `size`, `board_ms`. Appends to `<path>.part`. `at` 0 starts the file and makes its folders |
 | `file.commit` | `path`, `size`, `crc32` | `size`. Checks `<path>.part`, then renames it to `<path>` |
 | `file.delete` | `path` | Removes a file or an empty folder |
+| `file.rename` | `path`, `to` | Renames a file or folder, also into another folder (made if needed). Refuses if `to` exists |
 | `reboot` | | Restarts after the reply |
 | `imu.stream` | `hz`: 1 to 200 starts, 0 stops | `hz`, `every_ms`. Then `imu` events until `hz` 0 or the client goes (below) |
+| `sense.stream` | `on`: true starts, false stops | `on`, and the state now as in the `sense` event. Then `sense` events on each change (below) |
 
 **The motion stream.** Every 40 ms the board sends an event with the samples since the last one, in the sensor's own
 axes: `{"ev": "imu", "t": [us, ...], "a": [x, y, z, ...] in mg, "g": [x, y, z, ...] in 0.1 deg/s, "lost": n}`. At
@@ -41,6 +46,15 @@ axes: `{"ev": "imu", "t": [us, ...], "a": [x, y, z, ...] in mg, "g": [x, y, z, .
 file write, delays the stream without losing samples; past that, `lost` counts the samples skipped. The web page
 plays them into its engine as the motion source "The board's sensor", for the live angle, the calibration and the
 motion detectors.
+
+**The sensors stream.** `sense.stream` sends `{"ev": "sense", "t": ms, "trigger": bool, "side": bool, "mv": n, "pct": n,
+"usb": bool, "charge": "no_usb"}` whenever a button, USB power or the charger changes, and when the battery moves by
+10 mV (at most once a second). `side` is the button on the MODE connector. `pct` is the rough figure of the Battery
+Service (3.3 V is 0 %, 4.15 V is 100 %). `charge` is `no_usb`, `charging`, `charged` or `fault`. The link task looks
+every 10 ms while it streams; a press is at least two 10 ms debounce times long, so none is missed. The rules are in
+`sense.cpp` (portable, host-tested). The phone page's Sensors tab uses it.
+
+Events have no `ok` (since 2026-12-15; before that every event also carried `"ok": true`).
 
 A failed request replies `{"ok": false, "error": "..."}`. Paths are relative to the top of the drive. A leading `/`
 is allowed. `..`, `.`, `\` and `:` are not.
@@ -51,7 +65,7 @@ If they do not match, the old file is kept. A half-sent profile never replaces a
 **The drive.** While file requests come, the link holds the drive and the PC sees no medium. The link gives the
 drive back 3 s after the last file request, or when the client disconnects.
 
-**Changed files.** After a successful `file.commit` or `file.delete`, the link calls the listener set with
+**Changed files.** After a successful `file.commit`, `file.delete` or `file.rename` (both names), the link calls the listener set with
 `nerf_link::set_file_listener()`, with the path from the drive's top. `main.cpp` sets it so the board applies a
 saved `config.json` (the sound volume) at once. The reply waits for the listener.
 
@@ -81,6 +95,7 @@ py -3 tools/nerf_link.py scan
 py -3 tools/nerf_link.py hello
 py -3 tools/nerf_link.py exec "led.fill 0 0 40"
 py -3 tools/nerf_link.py imu 5 200    # the motion stream as CSV (5 s at 200 Hz), as the console's imu.stream
+py -3 tools/nerf_link.py sense 30     # the buttons, battery, USB and charger on each change, for 30 s
 py -3 tools/nerf_link.py test         # the whole suite; report in build/link_test_report.md
 py -3 tools/host_test.py link         # codec and request handling on the PC, no board
 py -3 tools/nerf_link.py --selftest   # the Python codec against the shared vectors
@@ -109,18 +124,27 @@ and counters: requests, errors, bad frames, bytes, dropped bytes and notificatio
 from a phone: no simulator, and it works on the board's files directly.
 
 - **Board:** status, restart and a test command. After a restart it reconnects to the same board by itself.
+- **Sensors:** both buttons, battery voltage and percent, USB and charging (`sense.stream`), pitch and roll, and graphs
+  of the last 5 s of acceleration and rotation (`imu.stream`), in the sensor's axes or the prop's. With firmware that
+  has no `sense.stream`, it reads the status once a second instead.
 - **Setup** (`config.json`): the active profile, the LEDs (count, colour order, current limits, groups) and the
-  mounting. **Red, Green, Blue** and each group's **Light** run `led.type`, `led.fill` and `led.set` with the
+  mounting. (The volume is on the Sounds tab.) **Red, Green, Blue** and each group's **Light** run `led.type`, `led.fill` and `led.set` with the
   settings as edited, before they are saved. **Calibrate** uses the board's own sensor (`imu.stream`), as on the
   computer page. When only `"profile"` changes, `config.json` keeps its comments; any other change writes it whole.
+- **Sounds:** the overall volume (`config.json` `sound.volume`, and live with `snd.vol` while the slider moves), and the `.wav` files in `sounds/` or a profile's folder, with their
+  length and format and the space used. **▶** plays one on the board; **Rename** (`file.rename`; older firmware
+  copies), **Level** and **Delete**. Renaming a sound of the open profile renames its uses in the profile too, to
+  save. **Add sounds** converts files on the phone to 22050 Hz mono 16-bit WAV (the browser decodes the file, an
+  `OfflineAudioContext` resamples and mixes it to mono), with a gain or normalize, a preview on the phone, and the
+  time to send. **Level** reads a sound back into the converter to send it again with a new gain.
 - **Profile:** any profile under `profiles/` on the board: its modes, rules, motions, sequences and ammo, with the
   profile's sounds against the files in its folder. **▶** plays a sound on the board (`snd.play`). Sounds can be
-  added from the phone.
-- Nothing is written until **Save**. The engine (`engine.js`) checks every change against the setup first.
+  added from the Sounds tab.
+- Nothing is written until **Save**, except sounds, which go when **Send** is pressed. The engine (`engine.js`) checks every change against the setup first.
   Unsaved changes stay on the page if the board disconnects, until it reconnects.
 - `phone.html?demo` runs it against a pretend board (`web/demo.js`), with no Bluetooth. `web/test/phone_test.html`
-  drives the page against that board in a browser (edit, save, read back, calibrate, restart): see the file for
-  how to run it headless.
+  drives the page against that board in a browser (edit, save, read back, calibrate, the Sensors and Sounds tabs,
+  restart). `py -3 tools/web_test.py` runs every `web/test/*_test.html` in headless Edge or Chrome.
 
 Web Bluetooth needs https or localhost, and Chrome or Edge (Chrome on Android too). **The page is published at
 https://xtopher88.github.io/nerf_board/** by `.github/workflows/pages.yml` whenever `web/` changes on `main`, after
@@ -143,7 +167,10 @@ From the rev B board to a Windows 11 PC with a MediaTek adapter, on 2026-12-11:
 | Negotiated | MTU 517, 2M PHY, 15 ms | the same |
 
 - The board spends 25 to 30 ms on each 4 KB chunk it writes. The rest of the time is the radio.
-- Sending the next chunk before the last reply comes back would be the next speed-up.
+- **Two chunks in flight** (2026-12-15, NERF-2426, Python): 96 KB went at 22.7 KB/s one at a time and 31.6 KB/s with
+  two in flight; 400 KB twice over, 24.6 and 27.0 KB/s against 35.8 and 29.9 KB/s. The files read back the same and
+  `rx_dropped` stayed 0. The phone page sends sounds this way (`put(..., {depth: 2})`); that has run against the
+  demo board, not yet against a real board from Edge.
 - The Python figures are from one run (`build/link_test_report.md`). The Edge figures are from a test that drove the
   page through DevTools, including the device chooser (`DeviceAccess`): 23 of 23 checks passed.
 - **Chrome on this PC did not connect in that test.** `navigator.bluetooth.getAvailability()` never answered, even
@@ -155,6 +182,7 @@ From the rev B board to a Windows 11 PC with a MediaTek adapter, on 2026-12-11:
 |---|---|
 | `include/link/codec.h`, `codec.cpp` | CRC-16, CRC-32, COBS, MessagePack, frames. Portable: also in the host tests |
 | `include/link/server.h`, `server.cpp` | The command table and replies. Portable |
+| `include/link/sense.h`, `sense.cpp` | The sensors stream: when to send, and the event's members. Portable |
 | `include/link/link.h`, `link.cpp` | `nerf_link::init()`, the link task, `link.status` |
 | `commands.cpp` | The board's requests |
 | `ble.cpp` | NimBLE: GATT service, advertising, notifications |

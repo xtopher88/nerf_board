@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!-- The block editor (web/blocks.js) through Blockly itself: every example goes into the canvases, page by page, and
+     comes back out the same. Then adding, renaming and deleting pages. Run with: python tools/web_test.py blocks
+     The result is in #result: "PASS n checks" or the failures. -->
+<html><head><meta charset="utf-8"><title>block editor test</title>
+<style>.bfx-canvas { width: 900px; height: 600px; } body { font: 14px system-ui; background: #111; color: #ddd; }</style>
+</head>
+<body>
+<pre id="result">running</pre>
+<div id="ed"></div>
+<script src="../vendor/blockly/blockly_compressed.js"></script>
+<script src="../vendor/blockly/msg/en.js"></script>
+<script src="../format.js"></script>
+<script src="../blocks.js"></script>
+<script>
+'use strict';
+const out = [], log = m => out.push(m);   // shown at the end: the runner reads #result once it changes
+let checks = 0, fails = 0;
+const check = (ok, what) => { checks++; if (!ok) { fails++; log(`FAIL ${what}`); } };
+const errors = [];
+window.addEventListener('error', e => errors.push(String(e.message)));
+function diff(a, b, at = '') {
+  if (BfxBlocks.same(a, b)) return null;
+  if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b))
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = diff(a[k], b[k], at + '/' + k); if (d) return d; }
+  return `${at || '/'}: ${JSON.stringify(a)} vs ${JSON.stringify(b)}`;
+}
+
+(async () => {
+  try {
+    const text = await (await fetch('../index.html')).text();
+    const m = text.match(/const EXAMPLE_FILES = \{\n([\s\S]*?)\n\};/);
+    const examples = JSON.parse(`{${m[1].replace(/,\s*$/, '')}}`);
+    let changes = 0, answer = '';
+    const ed = new BfxBlocks.Editor(document.getElementById('ed'), { onChange: () => changes++, prompt: () => answer, confirm: () => true });
+    check(!!ed.ws, 'Blockly loaded and the editor made its canvas');
+
+    examples.every_block = await (await fetch('every_block.json')).json();
+    for (const [name, P] of Object.entries(examples)) {
+      ed.load(P);
+      // Through every canvas: each is loaded into Blockly and saved back from it.
+      for (const pg of ed.doc.order) ed.show(pg);
+      ed.show('');
+      const back = ed.profile();
+      check(BfxBlocks.same(P, back), `${name} through Blockly: ${diff(P, back)}`);
+      const whens = ed.ws.getTopBlocks(true).filter(b => b.type === 'bfx_when');
+      if (name !== 'every_block') check(whens.length === P.main.starts.length, `${name}: a start block each: ${whens.length} ${ed.ws.getTopBlocks(true).map(b => b.type + '@' + Math.round(b.getRelativeToSurfaceXY().y)).join(' ')}`);
+    }
+
+    // A page's blocks, as Blockly sees them.
+    const rifle = examples.rifle;
+    ed.load(rifle);
+    ed.show('Fire');
+    const top = ed.ws.getTopBlocks(false).find(b => b.type === 'bfx_page');
+    check(top && top.getFieldValue('NAME') === 'Fire' && top.getFieldValue('PRIORITY') === '3', 'the page block shows its name and priority');
+    const all = ed.ws.getAllBlocks(false).map(b => b.type);
+    check(all.includes('bfx_repeat_while') && all.includes('bfx_logic') && all.includes('bfx_sound_any'), 'nested blocks: ' + all.join(','));
+    // A light block with a colour: its field keeps the value.
+    const light = ed.ws.getAllBlocks(false).find(b => b.type === 'bfx_light');
+    check(light && light.getFieldValue('COLOR') === '#ff6000' && light.getFieldValue('EFFECT') === 'muzzle', 'light fields');
+
+    // Editing in Blockly: change a field, and the profile follows.
+    const before = changes;
+    top.setFieldValue('5', 'PRIORITY');
+    await new Promise(r => setTimeout(r, 400));
+    check(changes > before, 'an edit calls onChange');
+    check(ed.profile().pages.Fire.priority === 5, 'the edit is in the profile');
+
+    // Pages: add, rename (its references follow), delete.
+    answer = 'Overheat';
+    ed.addPage();
+    check(ed.doc.order.includes('Overheat') && ed.cur === 'Overheat', 'page added and shown');
+    check(BfxBlocks.same(ed.profile().pages.Overheat, { kind: 'state', priority: 2, do: [] }), 'the new page is empty');
+    ed.show('Ready');
+    answer = 'Standby';
+    ed.renamePage();
+    let p = ed.profile();
+    check(p.main.idle === 'Standby' && p.pages.Standby && !p.pages.Ready, 'renamed, and the idle page follows');
+    ed.show('Overheat');
+    ed.deletePage();
+    p = ed.profile();
+    check(!p.pages.Overheat && ed.cur === '', 'deleted');
+    check(ed.bar.querySelector('select').options.length === Object.keys(p.pages).length + 1, 'the page list: Main and each page');
+
+    check(errors.length === 0, 'no errors: ' + errors.join(' | '));
+  } catch (e) {
+    check(false, 'exception: ' + (e.stack || e));
+  }
+  log(fails ? `FAIL ${fails} of ${checks} checks` : `PASS ${checks} checks`);
+  document.getElementById('result').textContent = out.join('\n');
+})();
+</script>
+</body></html>

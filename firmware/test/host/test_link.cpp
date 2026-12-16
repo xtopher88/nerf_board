@@ -9,6 +9,7 @@
 #include "check.h"
 #include "engine/value.h"
 #include "link/codec.h"
+#include "link/sense.h"
 #include "link/server.h"
 
 using engine::Value;
@@ -261,7 +262,8 @@ TEST(link_server_replies) {
     CHECK_EQ(ev["src"].as_string(), std::string("trigger"));
 }
 
-// link_vectors.json: {"vectors": [{"name", "json", "seq", "msgpack", "frame"}]}. The frame is a request.
+// link_vectors.json: {"vectors": [{"name", "json", "seq", "msgpack", "frame", "type"}]}. type 1 (a request) when left
+// out, 3 for an event.
 TEST(link_shared_vectors) {
     std::ifstream f(LINK_VECTORS);
     CHECK(f.good());
@@ -279,8 +281,68 @@ TEST(link_shared_vectors) {
         const std::string mp = pack(v);
         CHECK_EQ(hex(mp), vec["msgpack"].as_string());
         std::string frame;
-        nerf_link::frame_encode(nerf_link::FrameType::Request, static_cast<uint8_t>(vec["seq"].as_number()), mp, frame);
+        const auto type = static_cast<nerf_link::FrameType>(static_cast<int>(vec["type"].as_number(1)));
+        nerf_link::frame_encode(type, static_cast<uint8_t>(vec["seq"].as_number()), mp, frame);
         CHECK_EQ(hex(frame), vec["frame"].as_string());
     }
     CHECK(n >= 4);
+}
+
+TEST(link_sense_percent_and_changes) {
+    CHECK_EQ(nerf_link::battery_percent(0), 0);
+    CHECK_EQ(nerf_link::battery_percent(3300), 0);
+    CHECK_EQ(nerf_link::battery_percent(3880), 68);
+    CHECK_EQ(nerf_link::battery_percent(4150), 100);
+    CHECK_EQ(nerf_link::battery_percent(4300), 100);
+
+    nerf_link::SenseTracker tr;
+    nerf_link::SenseState s;
+    s.mv = 3900;
+    CHECK(tr.update(s, 0));    // the first always sends
+    CHECK(!tr.update(s, 10));  // nothing changed
+    s.trigger = true;
+    CHECK(tr.update(s, 20));   // a button: at once
+    s.trigger = false;
+    CHECK(tr.update(s, 40));   // and its release, 20 ms later
+    s.side = true;
+    CHECK(tr.update(s, 50));
+    s.usb = true;
+    CHECK(tr.update(s, 60));
+    s.charge = "charging";
+    CHECK(tr.update(s, 70));
+    s.mv = 3905;
+    CHECK(!tr.update(s, 2000));  // under 10 mV: no
+    s.mv = 3912;
+    CHECK(tr.update(s, 2000));   // 12 mV since the last send, over a second later
+    s.mv = 3930;
+    CHECK(!tr.update(s, 2500));  // moved, but within a second of the last send
+    CHECK(tr.update(s, 3000));
+    tr.reset();
+    CHECK(tr.update(s, 3010));   // reset: the next one sends
+}
+
+// The event as Server::event and write_sense build it is the shared vector's bytes ("sense_event").
+TEST(link_sense_event_matches_vector) {
+    std::vector<std::string> sent;
+    nerf_link::Server srv([&](const std::string& bytes) { sent.push_back(bytes); });
+    nerf_link::SenseState s;
+    s.trigger = true;
+    s.side = false;
+    s.mv = 3880;
+    s.usb = true;
+    s.charge = "charging";
+    srv.event("sense", [&](nerf_link::Reply& r) { nerf_link::write_sense(r, s, 123456); });
+    CHECK_EQ(sent.size(), static_cast<size_t>(1));
+    std::ifstream f(LINK_VECTORS);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    Value doc;
+    CHECK(engine::parse_json(ss.str(), doc));
+    bool found = false;
+    for (const auto& vec : doc["vectors"].items()) {
+        if (vec["name"].as_string() != "sense_event") continue;
+        found = true;
+        CHECK_EQ(hex(sent.empty() ? std::string() : sent[0]), vec["frame"].as_string());
+    }
+    CHECK(found);
 }

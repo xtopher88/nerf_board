@@ -41,7 +41,18 @@ esp_err_t sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, float volume = 1.
 // why, e.g. "only 8-bit and 16-bit PCM are supported".
 // ESP_ERR_NOT_FOUND: cannot open; ESP_ERR_NOT_SUPPORTED: format; ESP_ERR_INVALID_SIZE: longer than
 // CONFIG_NERF_AUDIO_MAX_CLIP_KB after conversion; ESP_ERR_NO_MEM; ESP_ERR_INVALID_STATE as for tone().
-esp_err_t play_file(const char* path, float volume = 1.0f, const char** reason = nullptr);
+// id (if given) gets the sound's id, or 0 if it does not play. loop: play it again from the start until stopped.
+esp_err_t play_file(const char* path, float volume = 1.0f, const char** reason = nullptr, uint32_t* id = nullptr,
+                    bool loop = false);
+
+// Every sound play_file() starts has an id, never 0. When it ends (played out, stopped, replaced because every voice
+// was busy, or dropped while the flash is written) its id goes on a list that take_finished() empties: the behaviour
+// engine's "wait until done". Writes at most max ids, oldest first, and returns how many. The list holds 32; older
+// ids are dropped if nobody takes them.
+size_t take_finished(uint32_t* out, size_t max);
+
+// Fade out one sound (a few ms). Nothing happens if it has already ended.
+void stop_id(uint32_t id);
 
 // Holds the drive while play_file() and snd.play load a file, so a sound plays while the PC has the drive. main.cpp
 // sets it (audio does not depend on storage). begin returns a token for end, or nullptr if the drive cannot be had:

@@ -4,29 +4,31 @@
 'use strict';
 
 // ---------- profile format tables ----------
-const FORMAT = 'blaster-fx-profile/1';
-const BTN_EV = ['press', 'release', 'click', 'double', 'hold', 'repeat'];
-const EVENT_HELP = {
-  press: 'the moment it is pressed. Use this for firing', release: 'when let go. held_ms says how long it was held',
-  click: 'pressed and released once, after the double-click window has passed', double: 'two quick presses',
-  hold: 'held down for hold_ms', repeat: 'every repeat_ms while still held, after hold',
-  boot: 'turned on (the first mode is active)', shutdown: 'about to turn off. Sounds and lights have 1.5 s',
-  'mode.enter': 'a new mode became active', idle: 'nothing pressed and no motion for the mode\'s idle time',
-  wake: 'the first button or motion after idle', 'battery.low': 'the battery fell below 3.5 V',
-  'usb.in': 'USB plugged in', 'usb.out': 'USB unplugged',
-  'ammo.empty': 'ammo reached 0', 'ammo.low': 'ammo reached the low level', 'ammo.full': 'ammo refilled to capacity',
-};
-function eventGroups(P) {
-  const mot = Object.entries(P.motions || {}).flatMap(([n, d]) =>
-    d.type === 'tilt' ? [[`motion.${n}`, `motion.${n}`, 'entered the tilt'], [`motion.${n}.end`, `motion.${n}.end`, 'left the tilt']] : [[`motion.${n}`, `motion.${n}`]]);
-  const btn = b => BTN_EV.map(e => [`${b}.${e}`, `${b}.${e}`, EVENT_HELP[e]]);
-  return [
-    { group: 'Trigger', items: btn('trigger') }, { group: 'Mode button', items: btn('mode') }, { group: 'Motion', items: mot },
-    { group: 'Power and time', items: ['boot', 'shutdown', 'mode.enter', 'idle', 'wake', 'battery.low', 'usb.in', 'usb.out'].map(e => [e, e, EVENT_HELP[e]]) },
-    { group: 'Ammo', items: ['ammo.empty', 'ammo.low', 'ammo.full'].map(e => [e, e, EVENT_HELP[e]]) },
-  ];
+const FORMAT = 'blaster-fx-profile/2';
+// The block kinds by their key, in the order the engine recognises them (a sound's "wait" option is not a wait block).
+const BLOCK_KEYS = ['sound', 'light', 'stop', 'set', 'change', 'if', 'repeat', 'repeat_while', 'together', 'goto', 'start', 'end', 'power',
+  'wait_for', 'wait_until', 'wait'];
+const blockType = b => b && typeof b === 'object' && !Array.isArray(b) ? BLOCK_KEYS.find(k => k in b) : undefined;
+// Every block of a profile, nested ones too: fn(block, type).
+function forEachBlock(P, fn) {
+  const walk = list => {
+    if (!Array.isArray(list)) return;
+    for (const b of list) {
+      const t = blockType(b); fn(b, t);
+      if (!t) continue;
+      walk(b.then); walk(b.else); walk(b.do);
+      if (t === 'together' && Array.isArray(b.together)) b.together.forEach(walk);
+    }
+  };
+  for (const pg of Object.values((P && P.pages) || {})) if (pg && typeof pg === 'object') { walk(pg.do); walk(pg.stopped); }
 }
-// layer: base effects stay until replaced; top effects play over the base for ms, then end
+// The sound files a profile names, with how many blocks name each.
+function profileSounds(P) {
+  const m = new Map();
+  forEachBlock(P, (b, t) => { if (t === 'sound') for (const s of [].concat(b.sound)) if (s) m.set(s, (m.get(s) || 0) + 1); });
+  return m;
+}
+// layer: base effects stay until replaced (or for_ms); top effects play over the base for ms, then end
 const EFFECTS = {
   solid:   { layer: 'base', p: ['color', 'leds'], help: 'steady colour' },
   pulse:   { layer: 'base', p: ['color', 'leds', 'period_ms'], period: 2000, help: 'breathes in and out' },
@@ -34,7 +36,7 @@ const EFFECTS = {
   sparkle: { layer: 'base', p: ['color', 'leds'], help: 'random twinkles' },
   flicker: { layer: 'base', p: ['color', 'leds'], help: 'fire-like flicker' },
   rainbow: { layer: 'base', p: ['leds', 'period_ms'], period: 3000, help: 'colour wheel' },
-  bar:     { layer: 'base', p: ['color', 'color2', 'leds', 'value'], help: 'shows ammo or battery as a bar' },
+  bar:     { layer: 'base', p: ['color', 'color2', 'leds', 'value'], help: 'shows a variable (or the battery) as a bar' },
   ramp:    { layer: 'base', p: ['color', 'leds', 'ms'], ms: 800, help: 'brightens over ms, then holds' },
   flash:   { layer: 'top', p: ['color', 'leds', 'ms'], ms: 60, help: 'full on for ms' },
   fade:    { layer: 'top', p: ['color', 'leds', 'ms'], ms: 400, help: 'full on, then fades out over ms' },
@@ -42,13 +44,6 @@ const EFFECTS = {
   sweep:   { layer: 'top', p: ['color', 'leds', 'ms'], ms: 400, help: 'fills along the LEDs over ms' },
   off:     { layer: 'base', p: ['leds'], help: 'clears this layer on these LEDs' },
 };
-const ACTIONS = ['sound', 'stop', 'light', 'ammo', 'mode', 'wait', 'run', 'power'];
-const ACTION_DEFAULTS = {
-  sound: () => ({ sound: 'fire.wav' }), stop: () => ({ stop: 'all' }), light: () => ({ light: 'flash', color: '#ffffff', ms: 60 }),
-  ammo: () => ({ ammo: -1 }), mode: () => ({ mode: 'next' }), wait: () => ({ wait: 200 }),
-  run: P => ({ run: Object.keys((P && P.sequences) || {})[0] || '' }), power: () => ({ power: 'off' }),
-};
-const actionType = a => a && typeof a === 'object' ? ACTIONS.find(k => k in a) : undefined;
 const AXIS_S = [['-x', '-x: back (recoil)'], ['+x', '+x: forward'], ['+y', '+y: left'], ['-y', '-y: right'], ['+z', '+z: up'], ['-z', '-z: down']];
 const AXIS_R = [['x', 'x: back, then forward'], ['y', 'y: right, then left'], ['z', 'z: down, then up']];
 const AXIS_T = [['x', 'x: roll, either way'], ['+x', '+x: roll right'], ['-x', '-x: roll left'], ['y', 'y: pitch, either way'], ['-y', '-y: nose up'],
@@ -65,7 +60,6 @@ const MOTION_TYPES = {
   shake: { help: 'Several sharp moves in any direction in a short time.', def: { g: 1.5, count: 3, within_ms: 800, cooldown_ms: 1000 },
     params: [['g', 'num', 'peak g'], ['count', 'num', 'moves'], ['within_ms', 'num', 'within ms'], ['cooldown_ms', 'num', 'cooldown ms']] },
 };
-const COND_VARS = ['ammo', 'capacity', 'held_ms', 'repeat', 'pitch', 'roll', 'battery'];
 
 // ---------- config.json ----------
 // JSON with // and /* */ comments, as the board reads it.

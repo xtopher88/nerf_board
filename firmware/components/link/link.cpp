@@ -12,10 +12,13 @@
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 #include "imu/imu.h"
+#include "inputs/inputs.h"
 #include "link/link.h"
+#include "link/sense.h"
 #include "link_internal.h"
 #include "nerf_core/hwtest.h"
 #include "nerf_core/json.h"
+#include "power/power.h"
 
 namespace nerf_link {
 namespace {
@@ -110,19 +113,61 @@ void cmd_imu_stream(const engine::Value& req, Reply& r) {
     r.key("every_ms").integer(kStreamEveryUs / 1000);
 }
 
+// ---- the sensors stream ----
+// sense.stream {on} sends a "sense" event (link/sense.h) whenever a button, USB power or the charger changes, or the
+// battery moves by 10 mV (at most once a second), until sense.stream {on: false} or the client goes. The reply holds
+// the same members, so the page has the state at once. The link task looks every 10 ms while it streams; a press is
+// at least two debounce times (20 ms) long, so none is missed.
+bool g_sense_on = false;  // link task only
+SenseTracker g_sense;
+
+SenseState sense_now() {
+    SenseState s;
+    s.trigger = inputs::pressed(inputs::Button::Trigger);
+    s.side = inputs::pressed(inputs::Button::Mode);
+    s.usb = power::usb_present();
+    s.mv = power::battery_mv();
+    s.charge = power::to_string(power::charge_state());
+    return s;
+}
+
+int64_t now_ms() { return esp_timer_get_time() / 1000; }
+
+void sense_tick() {
+    if (!g_sense_on || !ble::subscribed()) return;
+    const SenseState s = sense_now();
+    const int64_t t = now_ms();
+    if (!g_sense.update(s, t)) return;
+    g_server->event("sense", [&](Reply& r) { write_sense(r, s, t); });
+}
+
+// sense.stream {on}: true starts the stream, false stops it. Replies with the state now.
+void cmd_sense_stream(const engine::Value& req, Reply& r) {
+    const engine::Value* on = req.find("on");
+    g_sense_on = on ? (on->is_bool() ? on->as_bool() : on->as_number(0) != 0) : true;
+    const SenseState s = sense_now();
+    const int64_t t = now_ms();
+    g_sense.reset();
+    g_sense.update(s, t);  // the reply carries this state: the next event comes on a change
+    r.key("on").boolean(g_sense_on);
+    write_sense(r, s, t);
+}
+
 void link_task(void*) {
     static uint8_t buf[512];
     for (;;) {
         // While streaming, wake often enough to send an event every kStreamEveryUs.
-        const TickType_t wait = pdMS_TO_TICKS(g_stream.hz ? 10 : 250);
+        const TickType_t wait = pdMS_TO_TICKS(g_stream.hz || g_sense_on ? 10 : 250);
         const size_t n = xStreamBufferReceive(g_rx, buf, sizeof buf, wait ? wait : 1);
         if (g_reset.exchange(false)) {
             g_server->reset();
             g_stream.hz = 0;
+            g_sense_on = false;
             files_tick(true);
         }
         if (n) g_server->feed(buf, n);
         stream_tick();
+        sense_tick();
         files_tick(false);
         if (g_reboot.load()) {
             vTaskDelay(pdMS_TO_TICKS(500));  // let the reply's notifications leave
@@ -196,6 +241,7 @@ esp_err_t init() {
     g_server = new Server(send);
     add_commands(*g_server);
     g_server->add("imu.stream", cmd_imu_stream);
+    g_server->add("sense.stream", cmd_sense_stream);
     if (xTaskCreatePinnedToCore(link_task, "link", kTaskStack, nullptr, kTaskPriority, nullptr, 0) != pdPASS)
         return g_init_err = ESP_ERR_NO_MEM;
     g_init_err = ble::start();

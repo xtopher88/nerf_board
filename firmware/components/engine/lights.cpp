@@ -77,12 +77,13 @@ void Lights::apply(const LightAction& a, int64_t now, uint32_t seed) {
     o.c2[2] = a.color2.b;
     o.ms = a.ms;
     o.period = std::max<uint32_t>(50, a.period_ms);
+    o.until = a.for_ms ? now + a.for_ms : -1;
     o.value = a.value;
     o.seed = seed;
     arr.push_back(std::move(o));
 }
 
-void Lights::pixel(const Item& o, int k, int m, float e, float ammo, float battery, float out[3]) const {
+void Lights::pixel(const Item& o, int k, int m, float e, const float* fracs, float battery, float out[3]) const {
     const float* c = o.c;
     float f = 1.0f;
     const float period = static_cast<float>(o.period);
@@ -109,7 +110,7 @@ void Lights::pixel(const Item& o, int k, int m, float e, float ammo, float batte
             hsv(static_cast<float>(k) / static_cast<float>(m) + e / period, out);
             return;
         case Fx::Bar: {
-            const float v = o.value == BarSource::Battery ? battery : ammo;
+            const float v = o.value < 0 || !fracs ? battery : fracs[o.value];
             const float fr = clampf(v * static_cast<float>(m) - static_cast<float>(k), 0, 1);
             for (int j = 0; j < 3; ++j) {
                 const float lo = o.has_c2 ? o.c2[j] : c[j] * 0.05f;
@@ -142,20 +143,24 @@ void Lights::pixel(const Item& o, int k, int m, float e, float ammo, float batte
     for (int j = 0; j < 3; ++j) out[j] = c[j] * f;
 }
 
-void Lights::render(int64_t now, float ammo, float battery, uint8_t* rgb) {
+void Lights::render(int64_t now, const float* fracs, float battery, uint8_t* rgb) {
     const int n = board_.led_count;
     std::vector<float>& px = buf_;  // kept between frames: no allocation per frame on the board
     px.assign(static_cast<size_t>(n) * 3, 0.0f);
     top_.erase(std::remove_if(top_.begin(), top_.end(),
-                              [&](const Item& o) { return static_cast<float>(now - o.t0) >= life(o); }),
+                              [&](const Item& o) {
+                                  return static_cast<float>(now - o.t0) >= life(o) || (o.until >= 0 && now >= o.until);
+                              }),
                top_.end());
+    base_.erase(std::remove_if(base_.begin(), base_.end(), [&](const Item& o) { return o.until >= 0 && now >= o.until; }),
+                base_.end());
     float p[3];
     for (const auto& o : base_) {
         const int m = static_cast<int>(o.idx.size());
         for (int j = 0; j < m; ++j) {
             const int k = o.idx[static_cast<size_t>(j)];
             if (k >= n) continue;
-            pixel(o, j, m, static_cast<float>(now - o.t0), ammo, battery, p);
+            pixel(o, j, m, static_cast<float>(now - o.t0), fracs, battery, p);
             for (int c = 0; c < 3; ++c) px[static_cast<size_t>(k) * 3 + c] = p[c];
         }
     }
@@ -164,7 +169,7 @@ void Lights::render(int64_t now, float ammo, float battery, uint8_t* rgb) {
         for (int j = 0; j < m; ++j) {
             const int k = o.idx[static_cast<size_t>(j)];
             if (k >= n) continue;
-            pixel(o, j, m, static_cast<float>(now - o.t0), ammo, battery, p);
+            pixel(o, j, m, static_cast<float>(now - o.t0), fracs, battery, p);
             for (int c = 0; c < 3; ++c) {
                 float& d = px[static_cast<size_t>(k) * 3 + c];
                 d = std::max(d, p[c]);

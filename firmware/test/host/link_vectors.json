@@ -1,5 +1,5 @@
 {
-  "about": "Written by tools/nerf_link.py --vectors. Checked by the host tests (test_link.cpp), web/test/link_test.js and nerf_link.py --selftest.",
+  "about": "Written by tools/nerf_link.py --vectors. Checked by the host tests (test_link.cpp), web/test/link_test.js and nerf_link.py --selftest. type: 1 request (when left out), 3 event.",
   "vectors": [
     {
       "name": "hello",
@@ -42,6 +42,21 @@
       "seq": 255,
       "msgpack": "82a26f70a20000a17a00",
       "frame": "0801ff82a26f70a20103a17a030d5d00"
+    },
+    {
+      "name": "sense_stream",
+      "json": "{\"op\":\"sense.stream\",\"on\":true}",
+      "seq": 6,
+      "msgpack": "82a26f70ac73656e73652e73747265616da26f6ec3",
+      "frame": "1a010682a26f70ac73656e73652e73747265616da26f6ec3baf500"
+    },
+    {
+      "name": "sense_event",
+      "json": "{\"ev\":\"sense\",\"t\":123456,\"trigger\":true,\"side\":false,\"mv\":3880,\"pct\":68,\"usb\":true,\"charge\":\"charging\"}",
+      "seq": 0,
+      "msgpack": "88a26576a573656e7365a174ce0001e240a774726967676572c3a473696465c2a26d76cd0f28a370637444a3757362c3a6636861726765a86368617267696e67",
+      "frame": "02030e88a26576a573656e7365a174ce3501e240a774726967676572c3a473696465c2a26d76cd0f28a370637444a3757362c3a6636861726765a86368617267696e67c1c500",
+      "type": 3
     }
   ]
 }

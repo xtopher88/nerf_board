@@ -57,11 +57,12 @@ static_assert(kRate >= 8000 && kRate <= 48000, "CONFIG_NERF_AUDIO_RATE out of ra
 
 // ---- Messages to the audio task ----
 
-enum class Op : uint8_t { Tone, Clip, Stop, Hold, Off, Pause };
+enum class Op : uint8_t { Tone, Clip, Stop, StopId, Hold, Off, Pause };
 
 struct Msg {
     Op op;
-    bool flag;          // Hold: on/off
+    bool flag;          // Hold: on/off; Clip: loop
+    uint32_t id;        // Clip, StopId
     uint16_t gain;      // Q15, per voice
     uint32_t inc;       // Tone: phase increment
     float inc_mul;      // Tone: increment multiplier per block (sweep), 1 for a plain tone
@@ -76,6 +77,9 @@ enum class Kind : uint8_t { Idle, Tone, Clip };
 
 struct Voice {
     Kind kind;
+    bool loop;          // Clip: start again at the end
+    bool looped;        // it has: no fade-in at the joins
+    uint32_t id;        // Clip: the caller's id, reported when the voice ends; 0 once reported
     uint32_t serial;    // start order, for stealing the oldest
     uint32_t pos;       // samples played
     uint32_t len;       // total samples
@@ -105,6 +109,8 @@ SemaphoreHandle_t g_started = nullptr;   // task -> init(): channel created (or 
 SemaphoreHandle_t g_pause_done = nullptr;
 SemaphoreHandle_t g_off_done = nullptr;
 SemaphoreHandle_t g_api = nullptr;       // serialises off() and the pause hook's waits
+QueueHandle_t g_finished = nullptr;      // ids of clips that ended (uint32_t), task -> take_finished()
+std::atomic<uint32_t> g_next_id{0};
 esp_err_t g_start_err = ESP_FAIL;
 
 std::atomic<bool> g_ready{false};
@@ -219,14 +225,18 @@ int IRAM_ATTR mix_block(int32_t master) {
         if (v.kind == Kind::Idle) continue;
         const int32_t g = (v.gain * master) >> 15;
         for (int i = 0; i < kFrames; ++i) {
+            if (v.loop && v.pos >= v.len && !v.release_len) {
+                v.pos = 0;
+                v.looped = true;
+            }
             if (v.pos >= v.len || (v.release_len && v.release == 0)) {
                 v.kind = Kind::Idle;
                 break;
             }
             int32_t env = 32767;
-            if (v.pos < v.fade) env = static_cast<int32_t>(v.pos * 32767u / v.fade);
+            if (v.pos < v.fade && !v.looped) env = static_cast<int32_t>(v.pos * 32767u / v.fade);
             const uint32_t rem = v.len - v.pos;
-            if (rem < v.fade) {
+            if (rem < v.fade && !v.loop) {
                 int32_t e = static_cast<int32_t>(rem * 32767u / v.fade);
                 if (e < env) env = e;
             }
@@ -263,6 +273,25 @@ int IRAM_ATTR mix_block(int32_t master) {
 
 // ---- Task-side message handling ----
 
+void report_finished(uint32_t id) {
+    if (!id || !g_finished) return;
+    if (xQueueSend(g_finished, &id, 0) != pdTRUE) {  // full: drop the oldest
+        uint32_t old;
+        xQueueReceive(g_finished, &old, 0);
+        xQueueSend(g_finished, &id, 0);
+    }
+}
+
+// Voices that went idle in the mixer: report their ids (the mixer itself only marks them idle).
+void report_idle() {
+    for (Voice& v : g_voices) {
+        if (v.kind == Kind::Idle && v.id) {
+            report_finished(v.id);
+            v.id = 0;
+        }
+    }
+}
+
 void free_idle_clips() {
     for (Voice& v : g_voices) {
         if (v.kind == Kind::Idle && v.data) {
@@ -293,6 +322,7 @@ Voice& take_voice() {
         heap_caps_free(best->data);
         best->data = nullptr;
     }
+    report_finished(best->id);
     *best = Voice{};
     best->serial = ++g_serial;
     return *best;
@@ -311,6 +341,7 @@ void handle(const Msg& m, TaskState& st) {
         case Op::Clip: {
             if (g_paused || st.off_pending || st.pause_pending) {  // a write started after the request was sent
                 if (m.data) heap_caps_free(m.data);
+                report_finished(m.id);
                 return;
             }
             Voice& v = take_voice();
@@ -327,12 +358,21 @@ void handle(const Msg& m, TaskState& st) {
                 v.fade = kClipFade;
                 v.data = m.data;
                 v.inc_mul = 1.0f;
+                v.id = m.id;
+                v.loop = m.flag;
             }
             if (v.fade * 2 > v.len) v.fade = v.len / 2;
             if (v.fade == 0) v.fade = 1;
             break;
         }
         case Op::Stop: release_all(); break;
+        case Op::StopId:
+            for (Voice& v : g_voices) {
+                if (v.kind == Kind::Idle || v.id != m.id || v.release_len) continue;
+                v.release_len = kReleaseFade;
+                v.release = kReleaseFade;
+            }
+            break;
         case Op::Hold:
             g_hold = m.flag;
             if (!m.flag) {
@@ -389,6 +429,7 @@ void audio_task(void*) {
         if (!g_amp_on) {
             // Asleep: I2S stopped, amplifier off. Wait for a request.
             finish_pending(st);  // nothing to fade: the amplifier is already off
+            report_idle();
             free_idle_clips();
             if (xQueueReceive(g_q, &m, portMAX_DELAY) != pdTRUE) continue;
             handle(m, st);
@@ -407,6 +448,7 @@ void audio_task(void*) {
         const int active = mix_block(master);
         g_active.store(active, std::memory_order_relaxed);
         write_block(g_out);
+        report_idle();
         free_idle_clips();
 
         silent_blocks = active ? 0 : silent_blocks + 1;
@@ -573,12 +615,14 @@ esp_err_t load_wav(const char* path, LoadResult& r, const char** reason) {
     return ESP_OK;
 }
 
-esp_err_t start_clip(LoadResult& r, float volume) {
+esp_err_t start_clip(LoadResult& r, float volume, uint32_t id = 0, bool loop = false) {
     Msg m = {};
     m.op = Op::Clip;
     m.gain = q15(volume);
     m.len = r.len;
     m.data = r.data;
+    m.id = id;
+    m.flag = loop;
     if (!send(m)) {
         heap_caps_free(r.data);
         r.data = nullptr;
@@ -670,6 +714,74 @@ hwtest::Result cmd_play(hwtest::Context& c) {
              static_cast<unsigned>(r.len), static_cast<unsigned>(kRate),
              static_cast<double>(r.len) / static_cast<double>(kRate), static_cast<unsigned>(r.load_ms));
     return report(c, start_clip(r, 1.0f), "snd.play");
+}
+
+// Waits up to ms for id on the finished list. Other ids taken meanwhile are dropped (nothing else takes them yet).
+bool wait_finished(uint32_t id, int64_t ms) {
+    const int64_t end = esp_timer_get_time() + ms * 1000;
+    while (esp_timer_get_time() < end) {
+        uint32_t got[8];
+        const size_t n = take_finished(got, 8);
+        for (size_t i = 0; i < n; ++i)
+            if (got[i] == id) return true;
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    return false;
+}
+
+// Each sound's end is reported, as the behaviour engine's "play and wait until done" needs: a clip played out, and a
+// loop that goes on until stop_id() ends it.
+hwtest::Result cmd_ids(hwtest::Context& c) {
+    std::string joined;
+    for (int i = 1; i <= c.nargs(); ++i) {
+        if (i > 1) joined += ' ';
+        joined += c.arg(i);
+    }
+    if (joined.empty()) {
+        c.printf("usage: snd.ids <path>, a short sound, e.g. snd.ids /data/sounds/shot.wav\n");
+        return hwtest::Result::Fail;
+    }
+    uint32_t old[32];
+    while (take_finished(old, 32) > 0) {
+    }
+    int fails = 0;
+    const char* why = "";
+    uint32_t id = 0;
+    int64_t t0 = esp_timer_get_time();
+    esp_err_t err = play_file(joined.c_str(), 0.5f, &why, &id);
+    if (err != ESP_OK) {
+        c.printf("%s: %s\n", joined.c_str(), why);
+        return hwtest::Result::Fail;
+    }
+    const int64_t loaded = esp_timer_get_time();
+    const bool done = wait_finished(id, 30000);
+    const int64_t played_ms = (esp_timer_get_time() - loaded) / 1000;
+    c.printf("played id %u: %s after %lld ms (loading took %lld ms)\n", static_cast<unsigned>(id),
+             done ? "reported done" : "NOT reported in 30 s", static_cast<long long>(played_ms),
+             static_cast<long long>((loaded - t0) / 1000));
+    fails += !done;
+    if (!done) return hwtest::Result::Fail;
+
+    uint32_t lid = 0;
+    err = play_file(joined.c_str(), 0.5f, &why, &lid, true);
+    if (err != ESP_OK) {
+        c.printf("loop: %s\n", why);
+        return hwtest::Result::Fail;
+    }
+    const int64_t wait_ms = played_ms * 2 + 300;
+    const bool early = wait_finished(lid, wait_ms);
+    c.printf("looped id %u: %s after %lld ms\n", static_cast<unsigned>(lid), early ? "ended by itself (wrong)" : "still playing",
+             static_cast<long long>(wait_ms));
+    fails += early;
+    stop_id(lid);
+    t0 = esp_timer_get_time();
+    const bool stopped = wait_finished(lid, 500);
+    c.printf("stop_id: %s in %lld ms\n", stopped ? "reported done" : "NOT reported in 500 ms",
+             static_cast<long long>((esp_timer_get_time() - t0) / 1000));
+    fails += !stopped;
+    if (!stopped) stop();
+    c.printf("%d check(s) failed\n", fails);
+    return fails ? hwtest::Result::Fail : hwtest::Result::Pass;
 }
 
 hwtest::Result cmd_stop(hwtest::Context& c) {
@@ -826,6 +938,8 @@ void register_commands() {
                  cmd_sweep, hwtest::kInteractive});
     hwtest::add({"snd.play", "<path>", "Load a WAV file into PSRAM and play it", cmd_play, hwtest::kNone});
     hwtest::add({"snd.stop", "", "Fade out every sound", cmd_stop, hwtest::kNone});
+    hwtest::add({"snd.ids", "<path>", "Play a short file, then loop it: checks each sound's end is reported", cmd_ids,
+                 hwtest::kNone});
     hwtest::add({"snd.vol", "[0..1]", "Show or set the master volume (times the firmware ceiling)", cmd_vol,
                  hwtest::kNone});
     hwtest::add({"snd.amp", "<0|1>", "Hold the amplifier on with I2S silence (1), or turn it off now (0)", cmd_amp,
@@ -868,7 +982,8 @@ esp_err_t init() {
     if (!g_pause_done) g_pause_done = xSemaphoreCreateBinary();
     if (!g_off_done) g_off_done = xSemaphoreCreateBinary();
     if (!g_api) g_api = xSemaphoreCreateMutex();
-    if (!g_q || !g_started || !g_pause_done || !g_off_done || !g_api) return ESP_ERR_NO_MEM;
+    if (!g_finished) g_finished = xQueueCreate(32, sizeof(uint32_t));
+    if (!g_q || !g_started || !g_pause_done || !g_off_done || !g_api || !g_finished) return ESP_ERR_NO_MEM;
 
     // The task creates the I2S channel, so the I2S interrupt is allocated on core 1 with it.
     if (xTaskCreatePinnedToCore(audio_task, "audio", kTaskStack, nullptr, CONFIG_NERF_AUDIO_TASK_PRIORITY, &g_task,
@@ -909,8 +1024,9 @@ esp_err_t sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, float volume) {
     return send(m) ? ESP_OK : ESP_ERR_TIMEOUT;
 }
 
-esp_err_t play_file(const char* path, float volume, const char** reason) {
+esp_err_t play_file(const char* path, float volume, const char** reason, uint32_t* id, bool loop) {
     const char* why = "";
+    if (id) *id = 0;
     esp_err_t err = check_can_play();
     if (err != ESP_OK) {
         why = g_paused ? "sound is paused while the flash is written" : "audio not started";
@@ -921,8 +1037,11 @@ esp_err_t play_file(const char* path, float volume, const char** reason) {
         LoadResult r;
         err = load_wav(path, r, &why);
         if (err == ESP_OK) {
-            err = start_clip(r, volume);
+            uint32_t n = g_next_id.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (n == 0) n = g_next_id.fetch_add(1, std::memory_order_relaxed) + 1;  // 0 is "none"
+            err = start_clip(r, volume, n, loop);
             if (err != ESP_OK) why = "audio task busy";
+            else if (id) *id = n;
         }
     }
     if (err != ESP_OK) ESP_LOGW(TAG, "play %s: %s", path ? path : "(null)", why);
@@ -934,6 +1053,20 @@ void stop() {
     Msg m = {};
     m.op = Op::Stop;
     send(m);
+}
+
+void stop_id(uint32_t id) {
+    if (!id) return;
+    Msg m = {};
+    m.op = Op::StopId;
+    m.id = id;
+    send(m);
+}
+
+size_t take_finished(uint32_t* out, size_t max) {
+    size_t n = 0;
+    while (g_finished && n < max && xQueueReceive(g_finished, &out[n], 0) == pdTRUE) ++n;
+    return n;
 }
 
 void set_file_access(FileAccess fa) { g_file_access = fa; }

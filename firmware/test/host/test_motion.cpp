@@ -188,18 +188,20 @@ TEST(engine_applies_mount_and_bias) {
     b.gyro_bias_dps[0] = 2;
     eng.set_board(b);
     eng.set_profile(load_example_profile("rifle"));
+    rec.prof = &eng.profile();
     eng.power_on(0);
+    eng.advance(1000);  // past the boot page, which nothing below it may interrupt
     // Prop nose up 60 degrees, held: sensor reads up = R^T * prop-up.
     float up[3], s[3], g[3] = {2, 0, 0};
     up_in_prop(60, 0, up);
     to_sensor(b.mount, up, s);
-    for (int64_t t = 0; t < 2000; t += 5) eng.motion_sample(t, s, g, 0.005f);
+    for (int64_t t = 1000; t < 3000; t += 5) eng.motion_sample(t, s, g, 0.005f);
     CHECK_NEAR(eng.pitch(), 60, 0.5);
     CHECK_NEAR(eng.roll(), 0, 0.5);
     for (int k = 0; k < 3; ++k) CHECK_NEAR(eng.gyr()[k], 0, 1e-4);
-    CHECK(rec.has("300 motion aim_up"));         // above 50 for 300 ms
-    CHECK(rec.has("300 event motion.aim_up [P#10]"));
-    CHECK(rec.has("300 play scan.wav"));
+    CHECK(rec.has("1300 motion aim_up"));  // above 50 for 300 ms
+    CHECK(rec.has("1300 event motion.aim_up [Scan]"));
+    CHECK(rec.has("1300 play scan.wav"));
 }
 
 TEST(detectors_one_event_per_movement) {

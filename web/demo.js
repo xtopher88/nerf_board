@@ -1,6 +1,7 @@
 // A pretend board for phone.html?demo: the page works the same with no board and no Bluetooth. It answers the real
 // protocol (link.js frames, MessagePack and all) from files in memory, seeded with the example profiles that
-// index.html carries, and streams a sensor that sits level, then tips its nose up, over and over.
+// index.html carries, and streams a sensor that sits level, then tips its nose up, over and over. Its buttons press
+// themselves now and then, and USB comes and goes, for the sensors stream (sense.stream).
 //
 //   const board = await NerfDemo.connect({ onEvent, onDisconnect, onLog });   // the same shape as NerfBle.connect
 (function (root) {
@@ -39,13 +40,20 @@
       const m = text.match(/const EXAMPLE_FILES = \{\n([\s\S]*?)\n\};/);
       return JSON.parse(`{${m[1].replace(/,\s*$/, '')}}`);   // the block ends with a comma
     } catch (e) {
-      return { rifle: { format: 'blaster-fx-profile/1', name: 'Rifle', modes: [{ name: 'Single', rules: [{ when: 'trigger.press', do: [{ sound: 'fire1.wav' }] }] }] } };
+      return { rifle: { format: 'blaster-fx-profile/2', name: 'Rifle', main: { idle: 'Ready', starts: [{ on: 'trigger.press', page: 'Fire' }] },
+        pages: { Ready: { kind: 'state', priority: 1, do: [] }, Fire: { kind: 'state', priority: 3, do: [{ sound: 'fire1.wav' }] } } } };
     }
   }
+  // The sounds a format 2 profile names, nested blocks too.
   function soundsOf(p) {
-    const out = new Set(), walk = list => (list || []).forEach(a => { if (a && a.sound) [].concat(a.sound).forEach(s => out.add(s)); });
-    (p.rules || []).forEach(r => walk(r.do)); (p.modes || []).forEach(m => (m.rules || []).forEach(r => walk(r.do)));
-    Object.values(p.sequences || {}).forEach(walk);
+    const out = new Set();
+    const walk = list => (Array.isArray(list) ? list : []).forEach(b => {
+      if (!b || typeof b !== 'object') return;
+      if (b.sound) [].concat(b.sound).forEach(s => out.add(s));
+      walk(b.then); walk(b.else); walk(b.do);
+      if (Array.isArray(b.together)) b.together.forEach(walk);
+    });
+    Object.values(p.pages || {}).forEach(pg => { if (pg) { walk(pg.do); walk(pg.stopped); } });
     return [...out];
   }
 
@@ -90,6 +98,27 @@
         if (t.length) send(L.EVENT, 0, { ev: 'imu', t, a, g, lost: 0 });
       }, 40);
     }
+    // The buttons, battery and USB: the trigger taps every 3 s, the side button is held for 0.6 s every 7 s, and USB is
+    // in for 10 s of every 30 s (charging). Sent as the firmware does: at once on a change, the battery at most once a
+    // second when it moves by 10 mV.
+    const senseAt = ms => {
+      const usb = ms % 30000 > 20000, trigger = ms % 3000 < 150, side = (ms + 2000) % 7000 < 600;
+      const mv = Math.round(3880 + 25 * Math.sin(ms / 9000) + (usb ? 90 : 0) - (trigger ? 30 : 0));
+      return { trigger, side, mv, pct: Math.max(0, Math.min(100, Math.floor((mv - 3300) * 100 / 850))), usb, charge: usb ? 'charging' : 'no_usb' };
+    };
+    let senseT = 0, senseLast = null, senseLastT = 0;
+    function senseStream(on) {
+      clearInterval(senseT); senseLast = null;
+      if (!on) return;
+      senseLast = senseAt(performance.now() - t0); senseLastT = performance.now();
+      senseT = setInterval(() => {
+        const now = performance.now(), s = senseAt(now - t0), l = senseLast;
+        const change = s.trigger !== l.trigger || s.side !== l.side || s.usb !== l.usb || s.charge !== l.charge;
+        if (!change && !(Math.abs(s.mv - l.mv) >= 10 && now - senseLastT >= 1000)) return;
+        senseLast = s; senseLastT = now;
+        send(L.EVENT, 0, { ev: 'sense', t: Math.round(now - t0), ...s });
+      }, 10);
+    }
     const used = () => [...files.values()].reduce((s, d) => s + d.length, 0);
     function list(path) {
       const pre = path ? `${path.replace(/\/$/, '')}/` : '', seen = new Map();
@@ -108,13 +137,18 @@
       switch (req.op) {
         case 'hello': return reply({ ok: true, fw: 'demo', built: 'not a real board', proto: 1, max_frame: 8192, chunk: 4096, mtu: 247, transport: 'demo', name: 'NERF-DEMO', hw: 'rev B' });
         case 'status': return reply({ ok: true, status: {
-          power: { vbat_mv: 3880 + Math.round(Math.random() * 20), usb: false, charging: false, charge: 'none', battery: 'ok' },
+          power: (st => ({ vbat_mv: st.mv, usb: st.usb, charging: st.usb, charge: st.charge, battery: 'ok' }))(senseAt(performance.now() - t0)),
+          inputs: (st => ({ trigger: { pressed: st.trigger }, mode: { pressed: st.side } }))(senseAt(performance.now() - t0)),
           link: { mtu: 247, phy: '2M', interval_ms: 15, requests, errors: 0, bad_frames: 0 },
           storage: { owner: 'link', free: TOTAL - used(), total: TOTAL },
           imu: { ok: true, pitch: pitchAt(performance.now() - t0), roll: 0 },
           init: { power: 'ok', storage: 'ok', leds: 'ok', audio: 'ok', imu: 'ok', link: 'ok' } } });
         case 'exec': return reply({ ok: true, result: 'PASS', text: `(demo) ${req.line}`, truncated: false });
         case 'imu.stream': stream(req.hz | 0); return reply({ ok: true, hz: req.hz | 0, every_ms: 40 });
+        case 'sense.stream': {
+          const on = req.on !== false && req.on !== 0; senseStream(on);
+          return reply({ ok: true, on, t: Math.round(performance.now() - t0), ...senseAt(performance.now() - t0) });
+        }
         case 'reboot': reply({ ok: true }); setTimeout(() => drop(), 200); return;
         case 'file.list': return reply({ ok: true, entries: list(p) });
         case 'file.read': {
@@ -133,6 +167,16 @@
           if (!d || d.length !== req.size || L.crc32(d) !== req.crc32) return reply({ ok: false, error: 'check failed: the old file is kept' });
           files.set(p, d); parts.delete(p); return reply({ ok: true, size: d.length });
         }
+        case 'file.rename': {
+          const to = String(req.to || '').replace(/^\//, '');
+          if (!to || /(^|\/)\.\.?(\/|$)|[\\:]/.test(to)) return reply({ ok: false, error: `bad path: ${to}` });
+          if (files.has(to) || list(to).length) return reply({ ok: false, error: `rename: /${to} already exists` });
+          if (files.has(p)) { files.set(to, files.get(p)); files.delete(p); return reply({ ok: true }); }
+          const inside = [...files.keys()].filter(k => k.startsWith(`${p}/`));
+          if (!inside.length) return reply({ ok: false, error: `rename /${p}: no such file` });
+          for (const k of inside) { files.set(to + k.slice(p.length), files.get(k)); files.delete(k); }
+          return reply({ ok: true });
+        }
         case 'file.delete': {
           if (files.delete(p)) return reply({ ok: true });
           return reply(list(p).length ? { ok: false, error: `delete ${p}: not empty` } : { ok: false, error: `delete ${p}: no such file` });
@@ -144,7 +188,7 @@
     client = new L.Client(async frame => { await new Promise(r => setTimeout(r, 2)); reader.feed(frame); },
       { onEvent: opts.onEvent, onLog: log, timeoutMs: opts.timeoutMs });
     function drop() {
-      if (closed) return; closed = true; clearInterval(streamT); client.close('the board disconnected');
+      if (closed) return; closed = true; clearInterval(streamT); clearInterval(senseT); client.close('the board disconnected');
       if (opts.onDisconnect) opts.onDisconnect();
     }
     await new Promise(r => setTimeout(r, 300));

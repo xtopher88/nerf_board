@@ -14,14 +14,17 @@ void Reply::fail(std::string msg) {
     error_ = std::move(msg);
 }
 
-std::string Reply::finish() const {
+std::string Reply::finish(bool with_ok) const {
     std::string body;
     Writer w(body);
     if (failed_) {
         w.map(2).str("ok").boolean(false).str("error").str(error_);
         return body;
     }
-    w.map(count_ + 1).str("ok").boolean(true);
+    if (with_ok)
+        w.map(count_ + 1).str("ok").boolean(true);
+    else
+        w.map(count_);
     body += members_;
     return body;
 }
@@ -93,7 +96,7 @@ void Server::event(const char* ev, const std::function<void(Reply&)>& fill) {
     Reply r;
     r.key("ev").str(ev);
     if (fill) fill(r);
-    std::string body = r.finish();
+    std::string body = r.finish(false);
     std::string frame;
     frame_encode(FrameType::Event, 0, body, frame);
     ++stats_.events;

@@ -62,9 +62,10 @@ function codecTests() {
   for (const v of doc.vectors) {
     const obj = JSON.parse(v.json), mp = L.mpPack(obj);
     check(hex(mp) === v.msgpack, `vector ${v.name}: msgpack`);
-    check(hex(L.frameEncode(L.REQUEST, v.seq, mp)) === v.frame, `vector ${v.name}: frame`);
+    const type = v.type || L.REQUEST;
+    check(hex(L.frameEncode(type, v.seq, mp)) === v.frame, `vector ${v.name}: frame`);
     const got = []; new L.FrameReader((t, s, b) => got.push([t, s, L.mpUnpack(b)])).feed(unhex(v.frame));
-    check(got.length === 1 && got[0][0] === L.REQUEST && got[0][1] === v.seq && same(got[0][2], obj), `vector ${v.name}: decode`);
+    check(got.length === 1 && got[0][0] === type && got[0][1] === v.seq && same(got[0][2], obj), `vector ${v.name}: decode`);
   }
   // Every frame in one stream, cut into pieces of every size.
   const stream = unhex(doc.vectors.map(v => v.frame).join(''));
@@ -93,7 +94,11 @@ function codecTests() {
 // event sent before each reply. Replies come back cut into MTU-sized notifications, asynchronously.
 function fakeBoard(opts = {}) {
   const files = new Map(), parts = new Map();
-  const b = { files, parts, client: null, requests: [], mtu: opts.mtu || 185, chunk: opts.chunk || 4096, silent: false, inFlight: 0, maxInFlight: 0 };
+  const b = { files, parts, client: null, requests: [], mtu: opts.mtu || 185, chunk: opts.chunk || 4096, silent: false, inFlight: 0, maxInFlight: 0,
+    sense: { trigger: false, side: false, mv: 3880, usb: false, charge: 'no_usb' }, senseOn: false };
+  const senseBody = () => ({ t: 1000, ...b.sense, pct: Math.max(0, Math.min(100, Math.floor((b.sense.mv - 3300) * 100 / 850))) });
+  // The sensors stream: a change sends an event, as the firmware does.
+  b.setSense = ch => { Object.assign(b.sense, ch); if (b.senseOn) send(L.EVENT, 0, { ev: 'sense', ...senseBody() }); };
   const send = (type, seq, obj) => {
     const f = L.frameEncode(type, seq, L.mpPack(obj));
     for (let i = 0; i < f.length; i += b.mtu - 3) { const piece = f.slice(i, i + b.mtu - 3); setTimeout(() => b.client.receive(piece), 0); }
@@ -108,7 +113,9 @@ function fakeBoard(opts = {}) {
     switch (req.op) {
       case 'hello': return reply({ ok: true, fw: 'fake', proto: 1, max_frame: 8192, chunk: b.chunk, mtu: b.mtu, transport: 'fake' });
       case 'exec': return setTimeout(() => reply({ ok: true, result: 'PASS', text: `ran ${req.line}`, truncated: false }), 5);
+      case 'sense.stream': b.senseOn = !!req.on; return reply({ ok: true, on: b.senseOn, ...senseBody() });
       case 'file.write': {
+        if (b.failAt != null && req.at >= b.failAt) return reply({ ok: false, error: 'write: disk full' });
         const cur = parts.get(p) || new Uint8Array(0);
         if (req.at !== 0 && req.at !== cur.length) return reply({ ok: false, error: `write at ${req.at}, but ${p}.part has ${cur.length} bytes: start again at 0` });
         const base = req.at === 0 ? new Uint8Array(0) : cur, n = new Uint8Array(base.length + req.data.length);
@@ -127,6 +134,11 @@ function fakeBoard(opts = {}) {
       }
       case 'file.list': return reply({ ok: true, entries: [...files.keys()].map(name => ({ name, size: files.get(name).length, dir: false })) });
       case 'file.delete': return reply(files.delete(p) ? { ok: true } : { ok: false, error: `delete ${p}: no such file` });
+      case 'file.rename': {
+        if (!files.has(p)) return reply({ ok: false, error: `rename ${p}: no such file` });
+        if (files.has(req.to)) return reply({ ok: false, error: `rename: ${req.to} already exists` });
+        files.set(req.to, files.get(p)); files.delete(p); return reply({ ok: true });
+      }
     }
     reply({ ok: false, error: `unknown op: ${req.op}` });
   };
@@ -173,6 +185,27 @@ async function clientTests() {
   const ls = await c.list('');
   check(ls.length === 7 && ls.some(e => e.name === 'dir/f20303.bin' && e.size === 20303), 'list');
 
+  // Two chunks in flight: the same bytes arrive, the client never has more than 2 waiting, and other requests wait.
+  for (const n of [0, 4096, 4097, 3 * 4096 + 5, 20303]) {
+    c.stats.maxPending = 0;
+    const data = Uint8Array.from({ length: n }, (_, i) => (i * 13 + 1) & 0xFF), seen = [];
+    const [r, other] = await Promise.all([c.put(`p/f${n}.bin`, data, (a, t) => seen.push(a), { depth: 2 }), c.exec('meanwhile')]);
+    check(r.ok && same(board.files.get(`p/f${n}.bin`), data) && seen[seen.length - 1] === n && other.text === 'ran meanwhile', `put ${n} bytes with 2 in flight`);
+    check(c.stats.maxPending === (n > 4096 ? 2 : 1), `at most 2 requests waiting (${c.stats.maxPending}) for ${n} bytes`);
+  }
+  // A chunk the board refuses: the put fails with its error, nothing is committed, and the link carries on.
+  board.failAt = 8192;
+  let perr = null; try { await c.put('p/fail.bin', new Uint8Array(20000), null, { depth: 2 }); } catch (e) { perr = e; }
+  board.failAt = null;
+  check(perr instanceof L.LinkError && /disk full/.test(perr.message) && !board.files.has('p/fail.bin'), `a refused chunk fails the put (${perr && perr.message})`);
+  check((await c.exec('after fail')).text === 'ran after fail', 'the next request after a failed put works');
+
+  // Rename: a new name, never over a file that is there.
+  check((await c.rename('p/f0.bin', 'p/zero.bin')).ok && board.files.has('p/zero.bin') && !board.files.has('p/f0.bin'), 'rename');
+  let rerr = null; try { await c.rename('p/zero.bin', 'p/f4096.bin'); } catch (e) { rerr = e; }
+  check(rerr && /already exists/.test(rerr.message) && board.files.has('p/zero.bin'), 'rename refuses to replace a file');
+  for (const k of [...board.files.keys()]) if (k.startsWith('p/')) board.files.delete(k);
+
   // Errors come back as LinkError with the board's message, and the client carries on.
   let err = null; try { await c.request('file.read', { path: 'nope', at: 0, len: 10 }); } catch (e) { err = e; }
   check(err instanceof L.LinkError && /no such file/.test(err.message) && err.reply && err.reply.ok === false, 'a failed request rejects with the board\'s error');
@@ -201,6 +234,19 @@ async function clientTests() {
   const c4 = new L.Client(() => Promise.reject(new Error('GATT operation failed')), { timeoutMs: 500 });
   err = null; try { await c4.request('hello'); } catch (e) { err = e; }
   check(err && /hello: GATT operation failed/.test(err.message), 'a failed write rejects the request');
+
+  // The sensors stream: the reply has the state now, then each change comes as an event, until it is stopped.
+  const st = await c.senseStream(true);
+  check(st.on === true && st.trigger === false && st.mv === 3880 && st.pct === 68 && st.charge === 'no_usb', 'sense.stream replies with the state');
+  const before = c.events.length;
+  board.setSense({ trigger: true }); board.setSense({ trigger: false, usb: true, charge: 'charging' });
+  await c.exec('flush');
+  const senses = c.events.slice(before).filter(e => e.ev === 'sense');
+  check(senses.length === 2 && senses[0].trigger === true && senses[1].usb === true && senses[1].charge === 'charging' && !('ok' in senses[0]),
+    `sense events on each change, without "ok" (${senses.length})`);
+  check((await c.senseStream(false)).on === false, 'sense.stream stops');
+  const n0 = c.events.filter(e => e.ev === 'sense').length; board.setSense({ side: true }); await c.exec('flush');
+  check(c.events.filter(e => e.ev === 'sense').length === n0, 'no sense events after it stops');
 
   // Damaged bytes from the board are counted and do not stop the link.
   c.receive(Uint8Array.from([5, 1, 2, 3, 4, 5, 0]));

@@ -1,18 +1,23 @@
-// The behaviour engine: runs a profile's rules (docs/modes.md).
+// The behaviour engine: runs a profile's pages of blocks (docs/blocks.md).
 //
-// Inputs: button events, motion samples, battery and USB, and time. Outputs, through a Sink: sounds to play and stop,
-// "turn off now", and a log of each event with the rules it ran. The LED frame is drawn on request (render()).
+// Inputs: button events, motion samples, battery and USB, sounds that ended, and time. Outputs, through a Sink:
+// sounds to play and stop, "turn off now", and a log of events and pages. The LED frame is drawn on request
+// (render()).
 //
 // Time is milliseconds from any fixed start, given with every call. The engine never reads a clock, so it runs the
 // same on the board, in the host tests and in the page, and tests can run hours of play in microseconds.
 //
-// Order of things:
-//   - Every matching rule runs: the profile's own rules, then the active mode's.
-//   - Events that actions cause (mode.enter, ammo.empty, ammo.low, ammo.full) run after the event that caused them
-//     has finished, in order.
-//   - wake runs just before the button or motion event that ended idle.
-//   - A wait delays the rest of its list. A run starts a sequence alongside. A repeat runs its actions again every
-//     every_ms; a mode change or turning off stops repeats, and turning off stops waits too.
+// How it runs:
+//   - Each running page is a thread with its own place in its blocks. A together block adds a thread per branch.
+//     There are at most kMaxThreads; a page or a together that would need more is not started (Sink::page NoRoom).
+//   - One state page runs at a time; background pages run alongside. Starting a page follows the priorities in
+//     docs/blocks.md "Interruption". An interrupted page's "stopped" blocks run at once, before the new page starts.
+//   - A thread runs until a block waits (wait, wait for, wait until, a sound with wait, a together) or it ends. After
+//     kBudget blocks without a wait it lets the others run and goes on 1 ms later, so a loop cannot hang the board.
+//   - Within one event: threads waiting for it are woken, then the start blocks run in their order, then every
+//     thread that is ready runs. Then "becomes" start blocks and wait-until conditions are checked, up to
+//     kMaxChained rounds. If no state page is running, the Idle page starts.
+//   - Waits and timers run at their due time, not when advance() notices them.
 //
 // Plain C++17, no ESP-IDF. Not thread-safe: call it from one task.
 #pragma once
@@ -28,37 +33,39 @@
 
 namespace engine {
 
-enum class Button : uint8_t { Trigger, Mode };
+enum class Button : uint8_t { Trigger, Side };
 
 struct SoundCmd {
-    std::string file;  // picked from the action's list
+    std::string file;  // picked from the block's list
     float gain = 1.0f;
     bool loop = false;
     std::string channel;  // empty: none. A sound on a channel replaces the one already on it
 };
 
-// Which rule ran: scope -1 is the profile's own rules, otherwise the mode's index. index is the rule's position in
-// the file's list.
-struct RuleRef {
-    int scope;
-    int index;
+enum class PageEvent : uint8_t {
+    Start,    // started
+    End,      // came to its end, or ran an end block
+    Stop,     // interrupted, or left by a goto
+    Refused,  // a start that the priorities did not allow
+    NoRoom,   // no free thread for it (or for a together's branches)
 };
-
-struct EventInfo {
-    uint32_t held_ms = 0;
-    uint16_t repeat = 0;
-};
+const char* name(PageEvent e);
 
 class Sink {
 public:
     virtual ~Sink() = default;
-    virtual void play(int64_t /*t*/, const SoundCmd&) {}
+    // Returns an id for the sound (anything but 0), which the board reports through Engine::sound_done() when the
+    // sound ends. 0: it is not playing, and a "wait until done" does not wait.
+    virtual uint32_t play(int64_t /*t*/, const SoundCmd&) { return 0; }
     // "all", a channel, or a file name (case is ignored)
     virtual void stop(int64_t /*t*/, const std::string& /*target*/) {}
     // The turn-off finished (1.5 s after shutdown): the board turns off now.
     virtual void power_off(int64_t /*t*/) {}
-    // Every event while on, with the rules it ran (empty if none).
-    virtual void event(int64_t /*t*/, const std::string& /*name*/, const EventInfo&, const std::vector<RuleRef>&) {}
+    // Every event while on, with the pages its start blocks started (empty if none). name as in the file:
+    // "trigger.press", "motion.rack", "becomes".
+    virtual void event(int64_t /*t*/, const std::string& /*name*/, const std::vector<int>& /*started*/) {}
+    // A page started, ended, was stopped, refused or found no room. page indexes Profile::pages.
+    virtual void page(int64_t /*t*/, int /*page*/, PageEvent) {}
     // A motion detector fired (also while off, for tuning). name is the motion's name, with ".end" for a tilt ending.
     virtual void motion(int64_t /*t*/, const std::string& /*name*/) {}
     // The profile's button timing, for the input driver.
@@ -67,32 +74,43 @@ public:
 
 class Engine {
 public:
+    static constexpr int kMaxThreads = 8;
+    static constexpr int kBudget = 256;      // blocks a thread runs before it lets the others run
+    static constexpr int kMaxChained = 64;   // rounds of "becomes" and wait-until after one input
+    static constexpr int kMaxSounds = 16;    // sounds followed for channels, loops and "wait until done"
+
     explicit Engine(Sink& sink);
 
     void set_board(const BoardConfig& board);
     const BoardConfig& board() const { return board_; }
-    // Takes a loaded profile. Waits and repeats stop; if on, the mode and ammo are kept where they still fit.
+    // Takes a loaded profile. Every page stops (without its stopped blocks); if on, variables with the same name keep
+    // their value (within the new limits) and the Idle page starts on the next call.
     void set_profile(const Profile& p);
     const Profile& profile() const { return p_; }
     void set_seed(uint32_t seed) { rng_ = seed ? seed : 1; }
 
     // ---- Power ----
+    // Variables start at their init, then the boot start blocks run; then the Idle page, if no state page started.
     void power_on(int64_t now);
-    // Runs the shutdown rules; power_off() follows 1.5 s later.
+    // Stops every page, runs the shutdown start blocks; power_off() follows 1.5 s later.
     void request_off(int64_t now);
     bool on() const { return on_; }
     bool stopping() const { return stopping_; }
-    bool idle() const { return idle_; }
+    bool idle() const { return idle_; }  // an idle start's time has passed with no input
 
     // ---- Inputs ----
+    // Button events from ButtonFsm. Hold and Repeat are ignored: held times come from the start blocks.
     void button(Button b, ButtonEvent e, int64_t now, uint32_t held_ms = 0, uint16_t repeat = 0);
     // Raw sensor sample: acceleration in g and rate in deg/s, sensor axes. The mount and gyro bias are applied here.
     void motion_sample(int64_t now, const float a[3], const float g[3], float dt_s);
     void set_battery(float volts, int64_t now);
     void set_usb(bool present, int64_t now);
-    // Makes mode i active, as a mode action would (mode.enter follows). For the web page's "try this mode".
-    void select_mode(int i, int64_t now);
-    // Runs everything due by now: waits, repeats, the turn-off, idle. Call often (each frame or every 10 ms).
+    // A sound the Sink returned an id for has ended (played out, stopped or replaced). Unknown ids are ignored.
+    void sound_done(uint32_t id, int64_t now);
+    // Starts page i as a start block with "restart" would, but whatever the priority of the state page running: for
+    // the web page's "try this page" (▶).
+    void start_page(int i, int64_t now);
+    // Runs everything due by now. Call often (each frame or every 10 ms).
     void advance(int64_t now);
     // When something is next due (for a sleeping task), or -1.
     int64_t next_due() const;
@@ -102,10 +120,12 @@ public:
     void render(int64_t now, uint8_t* rgb);
 
     // ---- State ----
-    int mode() const { return mode_; }
-    int ammo() const { return ammo_; }
-    int capacity() const { return p_.capacity; }
+    int var(int i) const { return i >= 0 && i < static_cast<int>(vars_.size()) ? vars_[static_cast<size_t>(i)] : 0; }
+    int state_page() const { return state_page_; }  // -1: none
+    std::vector<int> running() const;               // the pages with a thread, state page first
+    int threads() const;                            // threads in use
     float battery() const { return battery_; }
+    int battery_percent() const;
     bool usb() const { return usb_; }
     float pitch() const { return att_.pitch(); }
     float roll() const { return att_.roll(); }
@@ -114,36 +134,75 @@ public:
     bool button_down(Button b) const { return down_[static_cast<int>(b)]; }
 
 private:
-    struct Timer {
-        int64_t due;
-        uint64_t order;
-        enum class Kind : uint8_t { Actions, Repeat, Off } kind;
-        // Actions: continue list from index
-        const std::vector<Action>* list = nullptr;
-        size_t index = 0;
-        int depth = 0;
-        // Repeat
-        int scope = 0, rule = 0;
-        int iter = 0;
-        EventInfo info;
-        uint32_t gen = 0, mode_gen = 0;
+    enum class Wait : uint8_t { Ready, Time, Event, Cond, Sound, Children };
+
+    struct Frame {
+        const Block* owner;  // the repeat that runs this list, or nullptr
+        const std::vector<Block>* list;
+        uint32_t pc;
+        int32_t left;  // repeat: times still to run, this one included
     };
 
-    void dispatch(const std::string& name, int64_t t, const EventInfo& info = {});
-    void queue_event(const std::string& name);
-    void drain(int64_t t);
-    bool run_rule(int scope, int rule_index, int iter, const EventInfo& info, int64_t t);
-    void run_actions(const std::vector<Action>& list, size_t i, int depth, int64_t t);
-    void do_action(const Action& a, int depth, int64_t t);
-    void change_ammo(const Action& a);
-    void set_mode(int i, int64_t t);
-    void shutdown(int64_t t);
+    struct Thread {
+        bool used = false;
+        uint32_t gen = 0;  // changes each time the slot is used
+        int16_t page = -1;
+        int8_t parent = -1;  // -1: the page itself; else the thread whose together started this branch
+        int64_t t0 = 0;      // when its page started
+        Frame stack[kMaxNesting + 1];
+        int depth = 0;
+        Wait wait = Wait::Ready;
+        int64_t due = -1;  // Time: when; Event, Cond, Sound: give up then; -1: never
+        int64_t poll = -1;  // Cond: when to check the condition again (conditions such as page_ms change with time)
+        uint64_t order = 0;
+        const Block* block = nullptr;  // the block it waits in
+        uint32_t sound = 0;
+        int children = 0;
+        bool any = false;
+    };
+
+    struct Ctx {
+        int64_t now;
+        int64_t t0;
+    };
+
+    struct ActiveSound {
+        uint32_t id;
+        bool loop;
+        std::string file, channel;
+    };
+
+    // Pages and threads
+    int new_thread(int page, int parent, const std::vector<Block>& list, int64_t t0);
+    void kill(int ti);
+    void kill_all();
+    int root_of(int ti) const;
+    int thread_of_page(int page) const;
+    bool begin_page(int page, bool restart, int64_t t, bool force = false);
+    void stop_page(int page, int ti, int64_t t);
+    void end_root(int root, int64_t t, PageEvent why);
+    void finish(int ti, int64_t t);
+    void ready(int ti);
+    void pump(int64_t t);
+    void run_thread(int ti, int64_t t);
+    void run_instant(const std::vector<Block>& list, const Ctx& c, int& budget);
+    void settle(int64_t t);
+
+    // Events
+    void fire(const EventRef& e, int64_t t);
     void activity(int64_t t);
-    void schedule(Timer tm);
-    Vars vars(const EventInfo& info) const;
-    const Rule* rule_at(int scope, int index) const;
+    void shutdown(int64_t t);
+    void power_down(int64_t t);
+
+    // Blocks
+    double eval(const Expr& e, const Ctx& c);
+    void assign(const Block& b, const Ctx& c);
+    uint32_t play(const Block& b, int64_t t);
+    void stop_sounds(const std::string& target, int64_t t);
+    void release_sound(size_t i);
+    void reset_vars();
+    void prepare();  // per-profile lists: held times, idle times, "becomes" state
     uint32_t rand();
-    float ammo_frac() const;
     float battery_frac() const;
 
     Sink& sink_;
@@ -155,18 +214,28 @@ private:
     float gyr_[3] = {};
 
     bool on_ = false, stopping_ = false, idle_ = false;
-    int mode_ = 0;
-    int ammo_ = 0;
+    bool settling_ = false, pumping_ = false, off_pending_ = false;
+    int64_t off_at_ = -1;
     float battery_ = 3.9f;
     bool usb_ = false;
     bool down_[2] = {false, false};
+    int64_t press_t_[2] = {0, 0};
+    uint32_t last_held_[2] = {0, 0};
+    size_t held_next_[2] = {0, 0};
+    std::vector<uint32_t> held_ms_[2];  // the held times the start blocks use, per button, shortest first
+    std::vector<uint32_t> idle_ms_;     // the idle times, shortest first
+    size_t idle_next_ = 0;
     int64_t last_act_ = 0;
-    uint32_t gen_ = 0, mode_gen_ = 0;
     uint64_t order_ = 0;
     uint32_t rng_ = 0x2545F491u;
-    std::vector<Timer> timers_;
-    std::vector<std::string> pending_;
-    bool draining_ = false;
+
+    Thread threads_[kMaxThreads];
+    int state_page_ = -1;    // the state: its page keeps the state after the Idle page's blocks end
+    int state_thread_ = -1;  // its thread, or -1 once its blocks have ended
+    std::vector<int32_t> vars_;
+    std::vector<float> fracs_;
+    std::vector<uint8_t> becomes_;  // per start block: its condition's last value
+    std::vector<ActiveSound> sounds_;
 };
 
 }  // namespace engine

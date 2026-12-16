@@ -113,8 +113,6 @@ struct Ctx {
     }
 };
 
-const char* const kActions[] = {"sound", "stop", "light", "ammo", "mode", "wait", "run", "power"};
-
 const FxInfo kFx[] = {
     {Fx::Solid, "solid", false, 0, 1000, "#ffffff"},
     {Fx::Pulse, "pulse", false, 0, 2000, "#ffffff"},
@@ -131,36 +129,9 @@ const FxInfo kFx[] = {
     {Fx::Off, "off", false, 0, 1000, "#000000"},
 };
 
-const char* const kVarNames[] = {"ammo", "capacity", "held_ms", "repeat", "pitch", "roll", "battery"};
-
-const char* const kButtonEvents[] = {"press", "release", "click", "double", "hold", "repeat"};
-const char* const kOtherEvents[] = {"boot",   "shutdown", "mode.enter", "idle",       "wake",     "battery.low",
-                                    "usb.in", "usb.out",  "ammo.empty", "ammo.low",   "ammo.full"};
-
-// Splits s on a word (" and ", " or "), case-insensitive, with whitespace around it.
-std::vector<std::string> split_word(const std::string& s, const char* word) {
-    std::vector<std::string> parts;
-    std::string ls = lower(s);
-    size_t wl = std::strlen(word);
-    size_t start = 0, i = 0;
-    while (i + wl <= ls.size()) {
-        bool before = i > 0 && std::isspace(static_cast<unsigned char>(ls[i - 1]));
-        bool after = i + wl < ls.size() && std::isspace(static_cast<unsigned char>(ls[i + wl]));
-        if (before && after && ls.compare(i, wl, word) == 0) {
-            parts.push_back(s.substr(start, i - start));
-            start = i + wl;
-            i = start;
-        } else {
-            ++i;
-        }
-    }
-    parts.push_back(s.substr(start));
-    return parts;
-}
-
 }  // namespace
 
-// ---- Colours, conditions, effects ----
+// ---- Colours and effects ----
 
 bool parse_color(const std::string& s0, Rgb& out) {
     std::string s = trim(s0);
@@ -184,79 +155,6 @@ bool parse_color(const std::string& s0, Rgb& out) {
             if ((v[i] = hex(s[i + 1])) < 0) return false;
         out = {static_cast<uint8_t>(v[0] * 17), static_cast<uint8_t>(v[1] * 17), static_cast<uint8_t>(v[2] * 17)};
         return true;
-    }
-    return false;
-}
-
-bool Condition::parse(const std::string& src, std::string* err) {
-    any.clear();
-    if (trim(src).empty()) return true;
-    for (const auto& part : split_word(trim(src), "or")) {
-        std::vector<Term> group;
-        for (const auto& t0 : split_word(part, "and")) {
-            std::string t = trim(t0);
-            size_t i = 0;
-            while (i < t.size() && (std::isalpha(static_cast<unsigned char>(t[i])) || t[i] == '_')) ++i;
-            std::string name = lower(t.substr(0, i));
-            while (i < t.size() && std::isspace(static_cast<unsigned char>(t[i]))) ++i;
-            std::string op;
-            for (const char* o : {"==", "!=", ">=", "<=", ">", "<"})
-                if (t.compare(i, std::strlen(o), o) == 0) {
-                    op = o;
-                    break;
-                }
-            if (name.empty() || op.empty()) {
-                if (err) *err = "can't read \"" + t + "\": write it like ammo > 0";
-                return false;
-            }
-            i += op.size();
-            std::string num = trim(t.substr(i));
-            char* end = nullptr;
-            double val = num.empty() ? 0.0 : std::strtod(num.c_str(), &end);
-            bool num_ok = !num.empty() && end && *end == '\0' &&
-                          (std::isdigit(static_cast<unsigned char>(num[0])) ||
-                           (num[0] == '-' && num.size() > 1 && std::isdigit(static_cast<unsigned char>(num[1]))));
-            if (!num_ok) {
-                if (err) *err = "can't read \"" + t + "\": write it like ammo > 0";
-                return false;
-            }
-            int var = -1;
-            for (int k = 0; k < 7; ++k)
-                if (name == kVarNames[k]) var = k;
-            if (var < 0) {
-                if (err) *err = "\"" + name + "\" is not a value (use ammo, capacity, held_ms, repeat, pitch, roll, battery)";
-                return false;
-            }
-            CmpOp cop = op == "==" ? CmpOp::Eq : op == "!=" ? CmpOp::Ne : op == ">=" ? CmpOp::Ge
-                      : op == "<=" ? CmpOp::Le : op == ">" ? CmpOp::Gt : CmpOp::Lt;
-            group.push_back({static_cast<Var>(var), cop, val});
-        }
-        any.push_back(std::move(group));
-    }
-    return true;
-}
-
-bool Condition::eval(const Vars& v) const {
-    if (any.empty()) return true;
-    for (const auto& g : any) {
-        bool all = true;
-        for (const auto& t : g) {
-            double a = v[t.var];
-            bool r = false;
-            switch (t.op) {
-                case CmpOp::Eq: r = a == t.value; break;
-                case CmpOp::Ne: r = a != t.value; break;
-                case CmpOp::Gt: r = a > t.value; break;
-                case CmpOp::Lt: r = a < t.value; break;
-                case CmpOp::Ge: r = a >= t.value; break;
-                case CmpOp::Le: r = a <= t.value; break;
-            }
-            if (!r) {
-                all = false;
-                break;
-            }
-        }
-        if (all) return true;
     }
     return false;
 }
@@ -462,222 +360,476 @@ Value mount_to_json(const Mount& m, const float gyro_bias_dps[3]) {
     return imu;
 }
 
+// ---- Expressions ----
+
+namespace {
+
+struct OpName {
+    Op op;
+    const char* name;
+    int min_args, max_args;  // max -1: any number
+};
+
+const OpName kOps[] = {
+    {Op::Add, "+", 2, -1},  {Op::Sub, "-", 2, 2},   {Op::Mul, "*", 2, -1},  {Op::Div, "/", 2, 2},
+    {Op::Mod, "%", 2, 2},   {Op::Min, "min", 2, -1}, {Op::Max, "max", 2, -1}, {Op::Random, "random", 2, 2},
+    {Op::Eq, "==", 2, 2},   {Op::Ne, "!=", 2, 2},   {Op::Lt, "<", 2, 2},    {Op::Le, "<=", 2, 2},
+    {Op::Gt, ">", 2, 2},    {Op::Ge, ">=", 2, 2},   {Op::And, "and", 2, -1}, {Op::Or, "or", 2, -1},
+    {Op::Not, "not", 1, 1},
+};
+
+const char* const kButtonIds[2] = {"trigger", "side"};
+const char* const kReadings[] = {"pitch", "roll", "battery", "usb", "page_ms"};
+
+int button_id(const std::string& s) {
+    for (int b = 0; b < 2; ++b)
+        if (s == kButtonIds[b]) return b;
+    return -1;
+}
+
+}  // namespace
+
+int Profile::find_var(const std::string& n) const {
+    for (size_t i = 0; i < vars.size(); ++i)
+        if (vars[i].name == n) return static_cast<int>(i);
+    return -1;
+}
+
+int Profile::find_page(const std::string& n) const {
+    for (size_t i = 0; i < pages.size(); ++i)
+        if (pages[i].name == n) return static_cast<int>(i);
+    return -1;
+}
+
+int Profile::find_motion(const std::string& n) const {
+    for (size_t i = 0; i < motions.size(); ++i)
+        if (motions[i].name == n) return static_cast<int>(i);
+    return -1;
+}
+
+bool parse_expr(const Value& v, const Profile& p, Expr& out, std::string* err) {
+    out = Expr();
+    if (v.is_number()) {
+        out.num = v.as_number();
+        return true;
+    }
+    if (v.is_bool()) {
+        out.num = v.as_bool() ? 1 : 0;
+        return true;
+    }
+    if (v.is_string()) {
+        const std::string& s = v.as_string();
+        const int var = p.find_var(s);
+        if (var >= 0) {
+            out.op = Op::Var;
+            out.index = static_cast<int16_t>(var);
+            return true;
+        }
+        const Op readings[] = {Op::Pitch, Op::Roll, Op::Battery, Op::Usb, Op::PageMs};
+        for (int i = 0; i < 5; ++i)
+            if (s == kReadings[i]) {
+                out.op = readings[i];
+                return true;
+            }
+        const size_t dot = s.rfind('.');
+        if (dot != std::string::npos) {
+            const std::string a = s.substr(0, dot), b = s.substr(dot + 1);
+            const int vi = p.find_var(a), bi = button_id(a);
+            if (vi >= 0 && (b == "min" || b == "max")) {
+                out.op = b == "min" ? Op::VarMin : Op::VarMax;
+                out.index = static_cast<int16_t>(vi);
+                return true;
+            }
+            if (bi >= 0 && (b == "down" || b == "held_ms")) {
+                out.op = b == "down" ? Op::Down : Op::HeldMs;
+                out.index = static_cast<int16_t>(bi);
+                return true;
+            }
+        }
+        if (err) *err = "\"" + s + "\" is not a variable or a reading";
+        return false;
+    }
+    if (v.is_array() && !v.items().empty() && v.items()[0].is_string()) {
+        const std::string& o = v.items()[0].as_string();
+        const OpName* info = nullptr;
+        for (const auto& k : kOps)
+            if (o == k.name) info = &k;
+        if (!info) {
+            if (err) *err = "\"" + o + "\" is not an operator";
+            return false;
+        }
+        const int n = static_cast<int>(v.items().size()) - 1;
+        if (n < info->min_args || (info->max_args >= 0 && n > info->max_args)) {
+            if (err)
+                *err = "\"" + o + "\" takes " +
+                       (info->max_args < 0 ? "at least " + std::to_string(info->min_args)
+                                           : std::to_string(info->min_args)) +
+                       (info->min_args == 1 && info->max_args == 1 ? " value" : " values");
+            return false;
+        }
+        out.op = info->op;
+        for (int i = 1; i <= n; ++i) {
+            Expr a;
+            if (!parse_expr(v.items()[static_cast<size_t>(i)], p, a, err)) return false;
+            out.args.push_back(std::move(a));
+        }
+        return true;
+    }
+    if (err) *err = "should be a number, a name, or a list such as [\">\", \"ammo\", 0]";
+    return false;
+}
+
+Value expr_to_json(const Expr& e, const Profile& p) {
+    auto var = [&](int i) { return i >= 0 && i < static_cast<int>(p.vars.size()) ? p.vars[static_cast<size_t>(i)].name : std::string("?"); };
+    switch (e.op) {
+        case Op::Num: return Value::number(e.num);
+        case Op::Var: return Value::string(var(e.index));
+        case Op::VarMin: return Value::string(var(e.index) + ".min");
+        case Op::VarMax: return Value::string(var(e.index) + ".max");
+        case Op::Pitch: return Value::string("pitch");
+        case Op::Roll: return Value::string("roll");
+        case Op::Battery: return Value::string("battery");
+        case Op::Usb: return Value::string("usb");
+        case Op::PageMs: return Value::string("page_ms");
+        case Op::Down: return Value::string(std::string(kButtonIds[e.index & 1]) + ".down");
+        case Op::HeldMs: return Value::string(std::string(kButtonIds[e.index & 1]) + ".held_ms");
+        default: break;
+    }
+    Value a = Value::array();
+    for (const auto& k : kOps)
+        if (k.op == e.op) a.push(Value::string(k.name));
+    for (const auto& x : e.args) a.push(expr_to_json(x, p));
+    return a;
+}
+
+// ---- Events ----
+
+namespace {
+
+const char* const kButtonEvents[] = {"press", "release", "click", "double", "held"};
+
+struct NamedEv {
+    Ev ev;
+    const char* name;
+};
+const NamedEv kOtherEvents[] = {{Ev::Idle, "idle"},         {Ev::Boot, "boot"},     {Ev::Shutdown, "shutdown"},
+                                {Ev::BatteryLow, "battery.low"}, {Ev::UsbIn, "usb.in"}, {Ev::UsbOut, "usb.out"},
+                                {Ev::Becomes, "becomes"}};
+
+}  // namespace
+
+bool parse_event(const Profile& p, const std::string& name, EventRef& out) {
+    out = EventRef();
+    const size_t dot = name.find('.');
+    if (dot != std::string::npos) {
+        const int b = button_id(name.substr(0, dot));
+        if (b >= 0) {
+            const std::string e = name.substr(dot + 1);
+            for (int i = 0; i < 5; ++i)
+                if (e == kButtonEvents[i]) {
+                    out.ev = static_cast<Ev>(i);
+                    out.arg = static_cast<int16_t>(b);
+                    return true;
+                }
+            return false;
+        }
+    }
+    if (name.compare(0, 7, "motion.") == 0) {
+        std::string rest = name.substr(7);
+        bool end = false;
+        if (rest.size() > 4 && rest.compare(rest.size() - 4, 4, ".end") == 0) {
+            end = true;
+            rest = rest.substr(0, rest.size() - 4);
+        }
+        const int m = p.find_motion(rest);
+        if (m < 0) return false;
+        if (end && p.motions[static_cast<size_t>(m)].type != MotionType::Tilt) return false;
+        out.ev = end ? Ev::MotionEnd : Ev::Motion;
+        out.arg = static_cast<int16_t>(m);
+        return true;
+    }
+    for (const auto& e : kOtherEvents)
+        if (name == e.name) {
+            out.ev = e.ev;
+            return true;
+        }
+    return false;
+}
+
+std::string event_name(const Profile& p, const EventRef& e) {
+    switch (e.ev) {
+        case Ev::Press:
+        case Ev::Release:
+        case Ev::Click:
+        case Ev::Double:
+        case Ev::Held:
+            return std::string(kButtonIds[e.arg & 1]) + "." + kButtonEvents[static_cast<int>(e.ev)];
+        case Ev::Motion:
+        case Ev::MotionEnd: {
+            const std::string m = e.arg >= 0 && e.arg < static_cast<int>(p.motions.size())
+                                      ? p.motions[static_cast<size_t>(e.arg)].name
+                                      : std::string("?");
+            return "motion." + m + (e.ev == Ev::MotionEnd ? ".end" : "");
+        }
+        default: break;
+    }
+    for (const auto& o : kOtherEvents)
+        if (o.ev == e.ev) return o.name;
+    return "?";
+}
+
 // ---- Profile ----
 
 namespace {
+
+// The block kinds by their key, in the order they are recognised: a sound's "wait" option is not a wait block.
+const char* const kBlockKeys[] = {"sound", "light", "stop",     "set",   "change", "if",  "repeat",     "repeat_while",
+                                  "together", "goto", "start", "end", "power",  "wait_for", "wait_until", "wait"};
+const BlockKind kBlockKinds[] = {BlockKind::Sound,    BlockKind::Light, BlockKind::Stop,  BlockKind::Set,
+                                 BlockKind::Change,   BlockKind::If,    BlockKind::Repeat, BlockKind::RepeatWhile,
+                                 BlockKind::Together, BlockKind::Goto,  BlockKind::Start, BlockKind::End,
+                                 BlockKind::Power,    BlockKind::WaitFor, BlockKind::WaitUntil, BlockKind::Wait};
 
 struct Loader {
     Ctx c;
     Profile& p;
     const Value& root;
+    std::vector<bool> used;  // pages something starts
 
-    std::string mode_where(int i) const {
-        const auto& modes = root["modes"].items();
-        std::string n = i < static_cast<int>(modes.size()) ? modes[static_cast<size_t>(i)]["name"].as_string() : "";
-        return n.empty() ? "Mode " + std::to_string(i + 1) : n;
-    }
-
-    bool read_action(const Value& a, const std::string& where, Action& out) {
-        if (!a.is_object()) {
-            c.err(where, "should be an object such as { \"sound\": \"fire.wav\" }");
+    bool expr(const Value* v, Expr& out, const std::string& where, const char* what) {
+        if (!v) {
+            c.err(where, std::string("needs ") + what);
             return false;
         }
-        const char* kind = nullptr;
-        for (const char* k : kActions)
-            if (a.find(k)) {
-                if (kind) {
-                    c.warn(where, std::string("has both \"") + kind + "\" and \"" + k + "\"; only \"" + kind + "\" is used");
-                    break;
-                }
-                kind = k;
-            }
-        if (!kind) {
-            c.err(where, "unknown action (use sound, stop, light, ammo, mode, wait, run or power)");
+        std::string e;
+        if (!parse_expr(*v, p, out, &e)) {
+            c.err(where, std::string(what) + ": " + e);
             return false;
-        }
-        std::string k = kind;
-        const Value& v = a[kind];
-        if (k == "sound") {
-            out.kind = ActionKind::Sound;
-            c.unknown_keys(a, {"sound", "gain", "loop", "channel"}, where);
-            if (v.is_string()) out.files.push_back(v.as_string());
-            for (const auto& f : v.items())
-                if (f.is_string() && !f.as_string().empty()) out.files.push_back(f.as_string());
-            out.files.erase(std::remove(out.files.begin(), out.files.end(), std::string()), out.files.end());
-            if (out.files.empty()) {
-                c.err(where, "names no sound file");
-                return false;
-            }
-            for (const auto& f : out.files) {
-                std::string lf = lower(f);
-                if (lf.size() < 4 || lf.compare(lf.size() - 4, 4, ".wav") != 0)
-                    c.warn(where, "\"" + f + "\": the board plays .wav files");
-            }
-            c.number(a, "gain", out.gain, 0, 1, where);
-            c.flag(a, "loop", out.loop, where);
-            c.text(a, "channel", out.channel, where);
-        } else if (k == "stop") {
-            out.kind = ActionKind::Stop;
-            c.unknown_keys(a, {"stop"}, where);
-            out.stop = v.is_string() && !v.as_string().empty() ? v.as_string() : "all";
-        } else if (k == "light") {
-            out.kind = ActionKind::Light;
-            c.unknown_keys(a, {"light", "color", "color2", "leds", "ms", "period_ms", "layer", "value"}, where);
-            LightAction& L = out.light;
-            if (!parse_fx(v.as_string(), L.fx)) {
-                c.err(where, "unknown light effect \"" + v.as_string() + "\"");
-                return false;
-            }
-            const FxInfo& fi = fx_info(L.fx);
-            L.top = fi.top;
-            parse_color(fi.color, L.color);
-            L.ms = fi.ms;
-            L.period_ms = fi.period_ms;
-            if (const Value* col = a.find("color")) {
-                if (!parse_color(col->as_string(), L.color)) c.err(where, "colour \"" + col->as_string() + "\" should be #rrggbb");
-            }
-            if (const Value* col = a.find("color2")) {
-                if (parse_color(col->as_string(), L.color2)) L.has_color2 = true;
-                else c.err(where, "colour \"" + col->as_string() + "\" should be #rrggbb");
-            }
-            if (const Value* l = a.find("leds")) {
-                std::string spec = l->is_number() ? num_str(l->as_number()) : l->as_string();
-                if (!l->is_string() && !l->is_number()) c.err(where, "leds should be text such as \"0-2\" or a group name");
-                else if (!leds_spec_ok(spec))
-                    c.err(where, "LEDs \"" + spec + "\" should look like all, 3, 0-2,7 or a group name such as muzzle");
-                else L.leds = spec;
-            }
-            c.number(a, "ms", L.ms, 0, 600000, where);
-            c.number(a, "period_ms", L.period_ms, 50, 600000, where);
-            if (const Value* ly = a.find("layer")) {
-                if (ly->as_string() == "top") L.top = true;
-                else if (ly->as_string() == "base") L.top = false;
-                else c.err(where, "layer \"" + ly->as_string() + "\" should be base or top");
-            }
-            if (const Value* val = a.find("value")) {
-                if (val->as_string() == "battery") L.value = BarSource::Battery;
-                else if (val->as_string() != "ammo") c.err(where, "value should be ammo or battery");
-            }
-        } else if (k == "ammo") {
-            out.kind = ActionKind::Ammo;
-            c.unknown_keys(a, {"ammo"}, where);
-            if (v.is_string() && v.as_string() == "refill") out.refill = true;
-            else if (v.is_number()) out.delta = static_cast<int>(std::lround(v.as_number()));
-            else {
-                c.err(where, "ammo should be a number such as -1, or refill");
-                return false;
-            }
-        } else if (k == "mode") {
-            out.kind = ActionKind::Mode;
-            c.unknown_keys(a, {"mode"}, where);
-            std::string m = v.is_number() ? num_str(v.as_number()) : v.as_string();
-            if (m == "next") out.mode_to = ModeTo::Next;
-            else if (m == "prev") out.mode_to = ModeTo::Prev;
-            else {
-                out.mode_to = ModeTo::Index;
-                const auto& modes = root["modes"].items();
-                for (size_t i = 0; i < modes.size(); ++i)
-                    if (modes[i]["name"].as_string() == m) {
-                        out.mode_index = static_cast<int>(i);
-                        break;
-                    }
-                if (out.mode_index < 0) {
-                    c.err(where, "there is no mode called \"" + m + "\"");
-                    return false;
-                }
-            }
-        } else if (k == "wait") {
-            out.kind = ActionKind::Wait;
-            c.unknown_keys(a, {"wait"}, where);
-            if (!v.is_number() || v.as_number() < 0) {
-                c.err(where, "wait needs a time in ms");
-                return false;
-            }
-            out.wait_ms = static_cast<uint32_t>(std::min(v.as_number(), 3600000.0));
-        } else if (k == "run") {
-            out.kind = ActionKind::Run;
-            c.unknown_keys(a, {"run"}, where);
-            for (size_t i = 0; i < p.sequences.size(); ++i)
-                if (p.sequences[i].name == v.as_string()) out.sequence = static_cast<int>(i);
-            if (out.sequence < 0) {
-                c.err(where, "there is no sequence called \"" + v.as_string() + "\"");
-                return false;
-            }
-        } else if (k == "power") {
-            out.kind = ActionKind::Power;
-            c.unknown_keys(a, {"power"}, where);
-            if (v.as_string() != "off") {
-                c.err(where, "power should be \"off\"");
-                return false;
-            }
         }
         return true;
     }
 
-    void read_actions(const Value& list, const std::string& where, std::vector<Action>& out) {
+    int page_ref(const Value& v, const std::string& where) {
+        const int i = p.find_page(v.as_string());
+        if (i < 0) c.err(where, v.as_string().empty() ? "names no page" : "there is no page called \"" + v.as_string() + "\"");
+        else used[static_cast<size_t>(i)] = true;
+        return i;
+    }
+
+    int var_ref(const Value& v, const std::string& where) {
+        const int i = p.find_var(v.as_string());
+        if (i < 0)
+            c.err(where, v.as_string().empty() ? "names no variable"
+                                               : "there is no variable called \"" + v.as_string() + "\" (add it to vars)");
+        return i;
+    }
+
+    bool read_light(const Value& a, const std::string& where, LightAction& L) {
+        c.unknown_keys(a, {"light", "color", "color2", "leds", "ms", "period_ms", "for_ms", "layer", "value"}, where);
+        const std::string fx = a["light"].as_string();
+        if (!parse_fx(fx, L.fx)) {
+            c.err(where, "unknown light effect \"" + fx + "\"");
+            return false;
+        }
+        const FxInfo& fi = fx_info(L.fx);
+        L.top = fi.top;
+        parse_color(fi.color, L.color);
+        L.ms = fi.ms;
+        L.period_ms = fi.period_ms;
+        if (const Value* col = a.find("color")) {
+            if (!parse_color(col->as_string(), L.color)) c.err(where, "colour \"" + col->as_string() + "\" should be #rrggbb");
+        }
+        if (const Value* col = a.find("color2")) {
+            if (parse_color(col->as_string(), L.color2)) L.has_color2 = true;
+            else c.err(where, "colour \"" + col->as_string() + "\" should be #rrggbb");
+        }
+        if (const Value* l = a.find("leds")) {
+            std::string spec = l->is_number() ? num_str(l->as_number()) : l->as_string();
+            if (!l->is_string() && !l->is_number()) c.err(where, "leds should be text such as \"0-2\" or a group name");
+            else if (!leds_spec_ok(spec))
+                c.err(where, "LEDs \"" + spec + "\" should look like all, 3, 0-2,7 or a group name such as muzzle");
+            else L.leds = spec;
+        }
+        c.number(a, "ms", L.ms, 0, 600000, where);
+        c.number(a, "period_ms", L.period_ms, 50, 600000, where);
+        c.number(a, "for_ms", L.for_ms, 0, 3600000, where);
+        if (const Value* ly = a.find("layer")) {
+            if (ly->as_string() == "top") L.top = true;
+            else if (ly->as_string() == "base") L.top = false;
+            else c.err(where, "layer \"" + ly->as_string() + "\" should be base or top");
+        }
+        L.value = static_cast<int16_t>(p.find_var("ammo"));
+        if (const Value* val = a.find("value")) {
+            if (val->as_string() == "battery") L.value = -1;
+            else {
+                const int vi = p.find_var(val->as_string());
+                if (vi < 0) c.err(where, "value should be battery or a variable, not \"" + val->as_string() + "\"");
+                else L.value = static_cast<int16_t>(vi);
+            }
+        } else if (L.fx == Fx::Bar && L.value < 0) {
+            c.warn(where, "a bar with no value shows the battery");
+        }
+        return true;
+    }
+
+    void read_blocks(const Value& list, const std::string& where, int depth, std::vector<Block>& out) {
         if (!list.is_array()) {
-            if (!list.is_null()) c.err(where, "should be a list of actions [ ... ]");
+            if (!list.is_null()) c.err(where, "should be a list of blocks [ ... ]");
+            return;
+        }
+        if (depth > kMaxNesting) {
+            c.err(where, "blocks are nested more than " + std::to_string(kMaxNesting) + " deep");
             return;
         }
         int i = 0;
-        for (const auto& a : list.items()) {
-            Action act;
-            act.source_index = i;
-            if (read_action(a, where + ", action " + std::to_string(i + 1), act)) out.push_back(std::move(act));
+        for (const auto& b : list.items()) {
             ++i;
+            Block blk;
+            const std::string w = where + "." + std::to_string(i);
+            if (read_block(b, w, depth, blk)) out.push_back(std::move(blk));
         }
     }
 
-    void read_rules(const Value& list, const std::string& scope, std::vector<Rule>& out) {
-        if (!list.is_array()) {
-            if (!list.is_null()) c.err(scope, "rules should be a list [ ... ]");
-            return;
+    // where is "Page Fire, block 2" or "Page Fire, block 2.1" (the first block inside block 2).
+    bool read_block(const Value& a, const std::string& where, int depth, Block& out) {
+        if (!a.is_object()) {
+            c.err(where, "should be an object such as { \"sound\": \"fire.wav\" }");
+            return false;
         }
-        int i = 0;
-        for (const auto& r : list.items()) {
-            const std::string w = scope + ", rule " + std::to_string(i + 1);
-            Rule rule;
-            rule.source_index = i++;
-            if (!r.is_object()) {
-                c.err(w, "should be an object such as { \"when\": \"trigger.press\", \"do\": [ ... ] }");
-                continue;
+        int kind = -1;
+        for (int k = 0; k < static_cast<int>(sizeof kBlockKeys / sizeof kBlockKeys[0]); ++k)
+            if (a.find(kBlockKeys[k])) {
+                kind = k;
+                break;
             }
-            c.unknown_keys(r, {"when", "if", "repeat", "do"}, w);
-            rule.when = r["when"].as_string();
-            bool ok = true;
-            if (!event_known(p, rule.when)) {
-                c.err(w, rule.when.empty() ? "has no \"when\" event" : "unknown event \"" + rule.when + "\"");
-                ok = false;
-            }
-            std::string e;
-            if (const Value* cond = r.find("if")) {
-                if (!cond->is_string()) {
-                    c.err(w, "\"if\" should be text such as \"ammo > 0\"");
-                    ok = false;
-                } else if (!rule.cond.parse(cond->as_string(), &e)) {
-                    c.err(w, e);
-                    ok = false;
-                }
-            }
-            if (const Value* rep = r.find("repeat")) {
-                if (!rep->is_object()) {
-                    c.err(w, "repeat should be an object such as { \"times\": 3, \"every_ms\": 90 }");
-                } else {
-                    c.unknown_keys(*rep, {"times", "every_ms", "while_held"}, w + ", repeat");
-                    rule.repeat.times = 0;
-                    c.number(*rep, "times", rule.repeat.times, 0, 1000, w);
-                    c.number(*rep, "every_ms", rule.repeat.every_ms, 20, 600000, w);
-                    c.flag(*rep, "while_held", rule.repeat.while_held, w);
-                    if (rule.repeat.times <= 0 && !rule.repeat.while_held) rule.repeat.times = 1;
-                    if (rule.repeat.while_held && rule.when.compare(0, 8, "trigger.") != 0 &&
-                        rule.when.compare(0, 5, "mode.") != 0)
-                        c.warn(w, "\"while held\" only works with trigger and mode events");
-                }
-            }
-            read_actions(r["do"], w, rule.actions);
-            if (r["do"].items().empty()) c.warn(w, "does nothing");
-            if (ok) out.push_back(std::move(rule));
+        if (kind < 0) {
+            c.err(where, "unknown block (use sound, stop, light, wait, wait_for, wait_until, set, change, if, repeat, "
+                         "repeat_while, together, goto, start, end or power)");
+            return false;
         }
+        out.kind = kBlockKinds[kind];
+        const Value& v = a[kBlockKeys[kind]];
+        switch (out.kind) {
+            case BlockKind::Sound: {
+                c.unknown_keys(a, {"sound", "gain", "loop", "channel", "wait"}, where);
+                if (v.is_string() && !v.as_string().empty()) out.files.push_back(v.as_string());
+                for (const auto& f : v.items())
+                    if (f.is_string() && !f.as_string().empty()) out.files.push_back(f.as_string());
+                if (out.files.empty()) {
+                    c.err(where, "names no sound file");
+                    return false;
+                }
+                for (const auto& f : out.files) {
+                    std::string lf = lower(f);
+                    if (lf.size() < 4 || lf.compare(lf.size() - 4, 4, ".wav") != 0)
+                        c.warn(where, "\"" + f + "\": the board plays .wav files");
+                }
+                c.number(a, "gain", out.gain, 0, 1, where);
+                c.flag(a, "loop", out.loop, where);
+                c.text(a, "channel", out.channel, where);
+                c.flag(a, "wait", out.wait, where);
+                if (out.wait && out.loop) c.warn(where, "waits for a loop: it waits until the loop is stopped");
+                return true;
+            }
+            case BlockKind::Stop:
+                c.unknown_keys(a, {"stop"}, where);
+                out.stop = v.is_string() && !v.as_string().empty() ? v.as_string() : "all";
+                return true;
+            case BlockKind::Light: return read_light(a, where, out.light);
+            case BlockKind::Wait:
+                c.unknown_keys(a, {"wait"}, where);
+                if (v.is_number() && v.as_number() < 0) {
+                    c.err(where, "wait needs a time in ms");
+                    return false;
+                }
+                return expr(&v, out.value, where, "a time in ms");
+            case BlockKind::WaitFor: {
+                c.unknown_keys(a, {"wait_for", "ms"}, where);
+                if (!parse_event(p, v.as_string(), out.event)) {
+                    c.err(where, v.as_string().empty() ? "names no event" : "unknown event \"" + v.as_string() + "\"");
+                    return false;
+                }
+                const Ev e = out.event.ev;
+                if (e == Ev::Held || e == Ev::Idle || e == Ev::Boot || e == Ev::Shutdown || e == Ev::Becomes) {
+                    c.err(where, "cannot wait for \"" + v.as_string() + "\" (for a button held, wait until "
+                                 "trigger.held_ms >= the time)");
+                    return false;
+                }
+                c.number(a, "ms", out.ms, 0, 3600000, where);
+                return true;
+            }
+            case BlockKind::WaitUntil:
+                c.unknown_keys(a, {"wait_until", "ms"}, where);
+                c.number(a, "ms", out.ms, 0, 3600000, where);
+                return expr(&v, out.value, where, "a condition");
+            case BlockKind::Set:
+                c.unknown_keys(a, {"set", "to"}, where);
+                out.var = static_cast<int16_t>(var_ref(v, where));
+                return expr(a.find("to"), out.value, where, "\"to\": a value") && out.var >= 0;
+            case BlockKind::Change: {
+                c.unknown_keys(a, {"change", "by", "wrap"}, where);
+                out.var = static_cast<int16_t>(var_ref(v, where));
+                out.value.num = 1;
+                if (const Value* by = a.find("by"))
+                    if (!expr(by, out.value, where, "\"by\"")) return false;
+                c.flag(a, "wrap", out.wrap, where);
+                if (out.var >= 0 && out.wrap) {
+                    const VarDef& d = p.vars[static_cast<size_t>(out.var)];
+                    if (!d.has_min || !d.has_max) c.warn(where, "wraps, but " + d.name + " has no min and max");
+                }
+                return out.var >= 0;
+            }
+            case BlockKind::If:
+                c.unknown_keys(a, {"if", "then", "else"}, where);
+                if (!expr(&v, out.value, where, "a condition")) return false;
+                read_blocks(a["then"], where, depth + 1, out.body);
+                if (const Value* e = a.find("else")) read_blocks(*e, where + ".else", depth + 1, out.other);
+                return true;
+            case BlockKind::Repeat:
+                c.unknown_keys(a, {"repeat", "do"}, where);
+                if (!expr(&v, out.value, where, "a count")) return false;
+                read_blocks(a["do"], where, depth + 1, out.body);
+                return true;
+            case BlockKind::RepeatWhile:
+                c.unknown_keys(a, {"repeat_while", "do"}, where);
+                if (!expr(&v, out.value, where, "a condition")) return false;
+                read_blocks(a["do"], where, depth + 1, out.body);
+                return true;
+            case BlockKind::Together: {
+                c.unknown_keys(a, {"together", "until"}, where);
+                if (!v.is_array() || v.items().empty()) {
+                    c.err(where, "together should be a list of branches [[ ... ], [ ... ]]");
+                    return false;
+                }
+                int i = 0;
+                for (const auto& br : v.items()) {
+                    out.branches.emplace_back();
+                    read_blocks(br, where + ".branch" + std::to_string(++i), depth + 1, out.branches.back());
+                }
+                const std::string until = a["until"].as_string();
+                if (until == "any") out.any = true;
+                else if (!until.empty() && until != "all") c.err(where, "until should be all or any");
+                return true;
+            }
+            case BlockKind::Goto:
+                c.unknown_keys(a, {"goto"}, where);
+                out.page = static_cast<int16_t>(page_ref(v, where));
+                return out.page >= 0;
+            case BlockKind::Start:
+                c.unknown_keys(a, {"start", "restart"}, where);
+                out.page = static_cast<int16_t>(page_ref(v, where));
+                c.flag(a, "restart", out.restart, where);
+                return out.page >= 0;
+            case BlockKind::End: c.unknown_keys(a, {"end"}, where); return true;
+            case BlockKind::Power:
+                c.unknown_keys(a, {"power"}, where);
+                if (v.as_string() != "off") {
+                    c.err(where, "power should be \"off\"");
+                    return false;
+                }
+                return true;
+        }
+        return false;
     }
 
     void read_motion(const std::string& name, const Value& d) {
@@ -753,22 +905,142 @@ struct Loader {
         if (ok) p.motions.push_back(m);
     }
 
+    static bool skipped_when_stopped(const std::vector<Block>& list) {
+        for (const auto& b : list) {
+            switch (b.kind) {
+                case BlockKind::Wait:
+                case BlockKind::WaitFor:
+                case BlockKind::WaitUntil:
+                case BlockKind::Goto:
+                case BlockKind::Start:
+                case BlockKind::End:
+                case BlockKind::Power: return true;
+                case BlockKind::Sound:
+                    if (b.wait) return true;
+                    break;
+                default: break;
+            }
+            if (skipped_when_stopped(b.body) || skipped_when_stopped(b.other)) return true;
+            for (const auto& br : b.branches)
+                if (skipped_when_stopped(br)) return true;
+        }
+        return false;
+    }
+
+    void read_vars(const Value& vars) {
+        if (!vars.is_null() && !vars.is_object()) c.err("Profile", "vars should be an object { \"ammo\": { ... } }");
+        for (const auto& m : vars.members()) {
+            const std::string w = "Variable " + m.first;
+            bool clash = button_id(m.first) >= 0;
+            for (const char* r : kReadings) clash = clash || m.first == r;
+            if (!is_name(m.first)) {
+                c.err(w, "use lower-case letters, digits and _ in a variable's name");
+                continue;
+            }
+            if (clash) {
+                c.err(w, "\"" + m.first + "\" is a reading or a button; choose another name");
+                continue;
+            }
+            VarDef d;
+            d.name = m.first;
+            const Value& o = m.second;
+            if (o.is_number()) {
+                d.init = static_cast<int32_t>(std::llround(o.as_number()));
+            } else if (o.is_object()) {
+                c.unknown_keys(o, {"init", "min", "max"}, w);
+                c.number(o, "min", d.min, -1e9, 1e9, w);
+                c.number(o, "max", d.max, -1e9, 1e9, w);
+                d.has_min = o.find("min") != nullptr;
+                d.has_max = o.find("max") != nullptr;
+                if (d.min > d.max) {
+                    c.err(w, "min is above max");
+                    d.max = d.min;
+                }
+                d.init = d.has_min ? d.min : 0;
+                c.number(o, "init", d.init, -1e9, 1e9, w);
+                if (d.init < d.min || d.init > d.max) {
+                    c.warn(w, "init " + std::to_string(d.init) + " is outside min to max, so it is kept inside");
+                    d.init = std::max(d.min, std::min(d.max, d.init));
+                }
+            } else {
+                c.err(w, "should be an object such as { \"init\": 30, \"min\": 0, \"max\": 30 }");
+                continue;
+            }
+            p.vars.push_back(d);
+        }
+    }
+
+    void read_starts(const Value& list) {
+        if (!list.is_array()) {
+            if (!list.is_null()) c.err("Main", "starts should be a list [ ... ]");
+            return;
+        }
+        int i = 0;
+        for (const auto& s : list.items()) {
+            const std::string w = "Main, start " + std::to_string(++i);
+            if (!s.is_object()) {
+                c.err(w, "should be an object such as { \"on\": \"trigger.press\", \"page\": \"Fire\" }");
+                continue;
+            }
+            c.unknown_keys(s, {"on", "ms", "s", "if", "page", "restart"}, w);
+            Start st;
+            st.index = i - 1;
+            const std::string on = s["on"].as_string();
+            bool ok = true;
+            if (!parse_event(p, on, st.event)) {
+                c.err(w, on.empty() ? "has no \"on\" event" : "unknown event \"" + on + "\"");
+                ok = false;
+            }
+            if (st.event.ev == Ev::Held) {
+                st.event.ms = p.timing.hold_ms;
+                c.number(s, "ms", st.event.ms, 50, 60000, w);
+            } else if (s.find("ms")) {
+                c.warn(w, "ms is only for held buttons");
+            }
+            if (st.event.ev == Ev::Idle) {
+                double sec = 30;
+                c.number(s, "s", sec, 1, 86400, w);
+                st.event.ms = static_cast<uint32_t>(sec * 1000.0);
+            } else if (s.find("s")) {
+                c.warn(w, "s is only for idle");
+            }
+            if (const Value* cond = s.find("if")) {
+                std::string e;
+                if (parse_expr(*cond, p, st.cond, &e)) st.has_cond = true;
+                else {
+                    c.err(w, "condition: " + e);
+                    ok = false;
+                }
+            }
+            if (st.event.ev == Ev::Becomes && !st.has_cond && ok) {
+                c.err(w, "becomes needs a condition (\"if\")");
+                ok = false;
+            }
+            st.page = static_cast<int16_t>(page_ref(s["page"], w));
+            if (st.page < 0) ok = false;
+            c.flag(s, "restart", st.restart, w);
+            if (ok) p.starts.push_back(std::move(st));
+        }
+    }
+
     void run() {
-        c.unknown_keys(root, {"format", "name", "author", "description", "version", "ammo", "timing", "motions",
-                              "sequences", "rules", "modes"},
+        c.unknown_keys(root, {"format", "name", "author", "description", "version", "buttons", "timing", "vars",
+                              "motions", "main", "pages"},
                        "Profile");
         const std::string fmt = root["format"].as_string();
-        if (!fmt.empty() && fmt != kProfileFormat)
+        if (fmt == "blaster-fx-profile/1")
+            c.err("Profile", "this is format 1 (modes and rules), which is no longer read; see docs/blocks.md");
+        else if (!fmt.empty() && fmt != kProfileFormat)
             c.warn("Profile", "format \"" + fmt + "\" is not " + kProfileFormat + "; it is read as that");
         c.text(root, "name", p.name, "Profile");
         c.text(root, "author", p.author, "Profile");
         c.text(root, "description", p.description, "Profile");
         if (p.name.empty()) c.warn("Profile", "has no name");
 
-        if (const Value* am = root.find("ammo")) {
-            c.unknown_keys(*am, {"capacity", "low"}, "Ammo");
-            c.number(*am, "capacity", p.capacity, 0, 9999, "Ammo");
-            c.number(*am, "low", p.low, 0, 9999, "Ammo");
+        if (const Value* bt = root.find("buttons")) {
+            c.unknown_keys(*bt, {"trigger", "side"}, "Buttons");
+            c.text(*bt, "trigger", p.buttons[0], "Buttons");
+            c.text(*bt, "side", p.buttons[1], "Buttons");
         }
         if (const Value* tm = root.find("timing")) {
             c.unknown_keys(*tm, {"hold_ms", "double_ms", "repeat_ms"}, "Timing");
@@ -776,60 +1048,85 @@ struct Loader {
             c.number(*tm, "double_ms", p.timing.double_ms, 50, 2000, "Timing");
             c.number(*tm, "repeat_ms", p.timing.repeat_ms, 30, 10000, "Timing");
         }
+        read_vars(root["vars"]);
         const Value& motions = root["motions"];
         if (!motions.is_null() && !motions.is_object()) c.err("Profile", "motions should be an object { \"name\": { ... } }");
         for (const auto& m : motions.members()) read_motion(m.first, m.second);
 
-        // Sequences: names first, so a sequence can run another.
-        const Value& seqs = root["sequences"];
-        if (!seqs.is_null() && !seqs.is_object()) c.err("Profile", "sequences should be an object { \"name\": [ ... ] }");
-        for (const auto& s : seqs.members()) p.sequences.push_back({s.first, {}});
-        for (size_t i = 0; i < seqs.members().size(); ++i)
-            read_actions(seqs.members()[i].second, "Sequence " + seqs.members()[i].first, p.sequences[i].actions);
+        // Pages: names first, so blocks can name any page.
+        const Value& pages = root["pages"];
+        if (!pages.is_object() || pages.members().empty()) c.err("Profile", "needs at least one page");
+        for (const auto& m : pages.members()) {
+            Page pg;
+            pg.name = m.first;
+            if (pg.name.empty()) c.err("Profile", "a page has no name");
+            p.pages.push_back(pg);
+        }
+        used.assign(p.pages.size(), false);
 
-        read_rules(root["rules"], "Every mode", p.rules);
+        const Value& main = root["main"];
+        if (!main.is_object()) c.err("Profile", "needs a main page { \"idle\": \"Ready\", \"starts\": [ ... ] }");
+        c.unknown_keys(main, {"idle", "starts"}, "Main");
+        if (const Value* idle = main.find("idle")) p.idle_page = page_ref(*idle, "Main");
+        else if (main.is_object()) c.err("Main", "names no idle page (\"idle\": \"Ready\")");
+        read_starts(main["starts"]);
 
-        const Value& modes = root["modes"];
-        if (!modes.is_array() || modes.items().empty()) c.err("Profile", "needs at least one mode");
-        std::vector<std::string> names;
-        for (size_t i = 0; i < modes.items().size(); ++i) {
-            const Value& m = modes.items()[i];
-            const std::string w = mode_where(static_cast<int>(i));
-            Mode mode;
-            if (!m.is_object()) {
-                c.err("Mode " + std::to_string(i + 1), "should be an object such as { \"name\": \"Single\", \"rules\": [ ... ] }");
-                p.modes.push_back(mode);
+        for (size_t i = 0; i < pages.members().size(); ++i) {
+            const Value& d = pages.members()[i].second;
+            Page& pg = p.pages[i];
+            const std::string w = "Page " + pg.name;
+            if (!d.is_object()) {
+                c.err(w, "should be an object such as { \"kind\": \"state\", \"priority\": 1, \"do\": [ ... ] }");
                 continue;
             }
-            c.unknown_keys(m, {"name", "idle_after_s", "rules"}, w);
-            c.text(m, "name", mode.name, w);
-            if (std::find(names.begin(), names.end(), mode.name) != names.end())
-                c.warn("Mode " + std::to_string(i + 1), "the name \"" + mode.name + "\" is used twice");
-            names.push_back(mode.name);
-            c.number(m, "idle_after_s", mode.idle_after_s, 0, 86400, w);
-            read_rules(m["rules"], w, mode.rules);
-            p.modes.push_back(std::move(mode));
+            c.unknown_keys(d, {"kind", "priority", "do", "stopped"}, w);
+            const std::string kind = d["kind"].as_string();
+            if (kind == "background") pg.state = false;
+            else if (!kind.empty() && kind != "state") c.err(w, "kind should be state or background");
+            c.number(d, "priority", pg.priority, 1, 5, w);
+            read_blocks(d["do"], w + ", block", 1, pg.blocks);
+            read_blocks(d["stopped"], w + ", when stopped, block", 1, pg.stopped);
+            if (skipped_when_stopped(pg.stopped))
+                c.warn(w + ", when stopped", "runs all at once: its waits, and blocks that start, end or leave a page, "
+                                             "or turn off, are skipped");
         }
+        // "block.3" reads better as "block 3".
+        for (auto& is : c.out) {
+            size_t k = is.where.find("block.");
+            if (k != std::string::npos) is.where[k + 5] = ' ';
+        }
+        if (p.idle_page >= 0 && !p.pages[static_cast<size_t>(p.idle_page)].state)
+            c.err("Main", "the idle page \"" + p.pages[static_cast<size_t>(p.idle_page)].name + "\" should be a state page");
+        for (size_t i = 0; i < p.pages.size(); ++i)
+            if (!used[i]) c.warn("Page " + p.pages[i].name, "nothing starts this page");
     }
 };
 
-}  // namespace
-
-bool event_known(const Profile& p, const std::string& name) {
-    for (const char* b : {"trigger.", "mode."})
-        for (const char* e : kButtonEvents)
-            if (name == std::string(b) + e) return true;
-    for (const char* e : kOtherEvents)
-        if (name == e) return true;
-    if (name.compare(0, 7, "motion.") == 0) {
-        std::string rest = name.substr(7);
-        for (const auto& m : p.motions) {
-            if (rest == m.name) return true;
-            if (m.type == MotionType::Tilt && rest == m.name + ".end") return true;
+void check_blocks(const std::vector<Block>& list, const BoardConfig& board, const std::string& where,
+                  std::vector<Issue>& issues) {
+    int i = 0;
+    for (const auto& b : list) {
+        const std::string w = where + std::to_string(++i);
+        if (b.kind == BlockKind::Light && !b.light.leds.empty()) {
+            std::string unknown;
+            auto idx = resolve_leds(b.light.leds, board, &unknown);
+            if (!unknown.empty())
+                issues.push_back({Level::Warning, w,
+                                  "this board has no LED group \"" + unknown + "\", so every LED is used. Add it to " +
+                                      "config.json leds.groups"});
+            else if (idx.empty())
+                issues.push_back({Level::Warning, w,
+                                  "LEDs \"" + b.light.leds + "\" are past the end of this board's " +
+                                      std::to_string(board.led_count) + " LEDs"});
         }
+        check_blocks(b.body, board, w + ".", issues);
+        check_blocks(b.other, board, w + ".else.", issues);
+        int k = 0;
+        for (const auto& br : b.branches) check_blocks(br, board, w + ".branch" + std::to_string(++k) + ".", issues);
     }
-    return false;
 }
+
+}  // namespace
 
 bool load_profile(const Value& v, Profile& out, std::vector<Issue>& issues) {
     out = Profile();
@@ -837,7 +1134,7 @@ bool load_profile(const Value& v, Profile& out, std::vector<Issue>& issues) {
         issues.push_back({Level::Error, "Profile", "should be an object { ... }"});
         return false;
     }
-    Loader l{Ctx{issues}, out, v};
+    Loader l{Ctx{issues}, out, v, {}};
     l.run();
     return true;
 }
@@ -854,28 +1151,10 @@ bool load_profile(const std::string& text, Profile& out, std::vector<Issue>& iss
 }
 
 void check_profile_on_board(const Profile& p, const BoardConfig& board, std::vector<Issue>& issues) {
-    auto check = [&](const std::vector<Action>& list, const std::string& where) {
-        for (const auto& a : list) {
-            if (a.kind != ActionKind::Light || a.light.leds.empty()) continue;
-            const std::string w = where + ", action " + std::to_string(a.source_index + 1);
-            std::string unknown;
-            auto idx = resolve_leds(a.light.leds, board, &unknown);
-            if (!unknown.empty())
-                issues.push_back({Level::Warning, w,
-                                  "this board has no LED group \"" + unknown + "\", so every LED is used. Add it to " +
-                                      "config.json leds.groups"});
-            else if (idx.empty())
-                issues.push_back({Level::Warning, w,
-                                  "LEDs \"" + a.light.leds + "\" are past the end of this board's " +
-                                      std::to_string(board.led_count) + " LEDs"});
-        }
-    };
-    for (const auto& r : p.rules) check(r.actions, "Every mode, rule " + std::to_string(r.source_index + 1));
-    for (size_t i = 0; i < p.modes.size(); ++i) {
-        std::string n = p.modes[i].name.empty() ? "Mode " + std::to_string(i + 1) : p.modes[i].name;
-        for (const auto& r : p.modes[i].rules) check(r.actions, n + ", rule " + std::to_string(r.source_index + 1));
+    for (const auto& pg : p.pages) {
+        check_blocks(pg.blocks, board, "Page " + pg.name + ", block ", issues);
+        check_blocks(pg.stopped, board, "Page " + pg.name + ", when stopped, block ", issues);
     }
-    for (const auto& s : p.sequences) check(s.actions, "Sequence " + s.name);
 }
 
 Value issues_to_json(const std::vector<Issue>& issues) {

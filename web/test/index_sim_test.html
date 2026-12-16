@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!-- index.html's block editor and simulator: the examples load into the blocks and run, renames follow into the blocks,
+     "play and wait until done" waits for the page's own sound, format 1 is refused. Serve web/ and open
+     http://localhost:8000/test/index_sim_test.html, or: py -3 tools/web_test.py index_sim
+     The result is in #result: "PASS n checks" or the failures. -->
+<html><head><meta charset="utf-8"><title>index.html simulator test</title></head>
+<body style="font:14px system-ui;background:#111;color:#ddd">
+<pre id="result">running</pre>
+<iframe id="f" src="../index.html" style="width:1300px;height:900px;border:1px solid #444"></iframe>
+<script>
+'use strict';
+const out = [];
+let checks = 0, fails = 0;
+const fail = m => { out.push(m); };
+const check = (ok, what) => { checks++; if (!ok) { fails++; fail(`FAIL ${what}`); } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms, what) {
+  for (let t = 0; t < ms; t += 50) { try { if (fn()) return true; } catch (e) { /* not yet */ } await sleep(50); }
+  check(false, `timed out: ${what}`); return false;
+}
+const f = document.getElementById('f');
+f.onload = async () => {
+  const w = f.contentWindow, E = s => w.eval(s), doc = w.document, $ = s => doc.querySelector(s);
+  w.confirm = () => true;
+  const errors = [];
+  w.addEventListener('error', e => errors.push(String(e.message)));
+  try {
+    await until(() => E('Eng.f') && E('ED.blocks'), 10000, 'engine and block editor');
+    E("setProfile(clone(EXAMPLES.rifle))");
+    check(E('Eng.issues.length') === 0, 'the rifle loads with no problems: ' + JSON.stringify(E('Eng.issues')));
+    check(E('BfxBlocks.same(ED.blocks.profile(), EXAMPLES.rifle)'), 'the blocks compile back to the rifle example');
+    check(E('ED.blocks.ws.getTopBlocks(false).filter(b => b.type === "bfx_when").length') === 14, 'the Main page shows the 14 start blocks');
+    check(doc.querySelectorAll('.bfx-bar option').length >= 16, 'the page list has Main and every page');
+
+    // Show a page, and back: its blocks are there and compile the same.
+    E("ED.blocks.show('Fire')");
+    check(E('ED.blocks.ws.getAllBlocks(false).length') > 20, 'the Fire page shows its blocks');
+    E("ED.blocks.show('')");
+    check(E('BfxBlocks.same(ED.blocks.profile(), EXAMPLES.rifle)'), 'still the same after moving between pages');
+
+    // Run it: the trigger turns it on, Boot then Ready; a press starts Fire and uses one round.
+    E("btn('trigger', true)"); E("btn('trigger', false)");
+    await until(() => E('ST().state') === 'Ready', 3000, 'turned on, Ready');
+    check(E('ST().vars.ammo') === 30, 'ammo starts at 30');
+    E("btn('trigger', true)");
+    await until(() => E('ST().vars.ammo') === 29, 2000, 'a shot');
+    E("btn('trigger', false)");
+    check(/Fire/.test($('#log').textContent), 'the log shows trigger.press starting Fire');
+    await until(() => E('ST().state') === 'Ready', 2000, 'back to Ready');
+    check($('#stVars').textContent.includes('ammo 29'), 'the Variables stat shows ammo');
+    check($('#btnSideName').textContent === 'SIDE', 'the side button shows its name');
+
+    // Rename a variable on the Profile tab: the blocks follow, and the profile still has no problems.
+    E("ED.tab = 'profile'; renderEditor()");
+    const vin = [...doc.querySelectorAll('#edBody input.mname')].find(i => i.value === 'ammo');
+    check(!!vin, 'the Profile tab lists the ammo variable');
+    vin.value = 'rounds'; vin.dispatchEvent(new w.Event('change'));
+    check(JSON.stringify(E('P.main.starts[2].if')) === '[">","rounds",0]', 'a start block\'s condition follows the rename');
+    check(JSON.stringify(E('P.pages.Reload.do[2]')) === '{"set":"rounds","to":"rounds.max"}', 'set and .max follow the rename');
+    check(E('P.pages.Ready.do[1].then[0].value') === 'rounds', 'the light bar follows the rename');
+    // Rename a motion and an LED group.
+    E("ED.tab = 'motions'; renderEditor()");
+    const min = [...doc.querySelectorAll('#edBody input.mname')].find(i => i.value === 'aim_up');
+    min.value = 'look_up'; min.dispatchEvent(new w.Event('change'));
+    check(E('P.main.starts.some(s => s.on === "motion.look_up")') && E('P.pages.Scan.do[2].wait_for') === 'motion.look_up.end', 'start and wait-for blocks follow a motion rename');
+    E("ED.tab = 'board'; renderEditor()");
+    const gin = [...doc.querySelectorAll('#edBody input.mname')].find(i => i.value === 'muzzle');
+    gin.value = 'tip'; gin.dispatchEvent(new w.Event('change'));
+    check(E('P.pages.Fire.do[1].leds') === 'tip', 'light blocks follow an LED group rename');
+    E("ED.tab = 'blocks'; renderEditor()");
+    check(E('ED.blocks.cur') === '' && E('ED.blocks.ws.getTopBlocks(false).some(b => b.getFieldValue("EVENT") === "motion.look_up")'), 'the Main page shows the renamed motion');
+    await sleep(400);
+    check(E('Eng.issues.filter(i => i.level === "error").length') === 0, 'no errors after the renames: ' + JSON.stringify(E('Eng.issues')));
+    // Put the names back.
+    E("renameKey(BOARD.leds.groups, 'tip', 'muzzle'); boardChanged()");
+
+    // "Play and wait until done": the page goes on only when the simulator's sound ends.
+    E(`setProfile({ format: FORMAT, name: 'Wait test', vars: { n: { init: 0 } },
+      main: { idle: 'Ready', starts: [{ on: 'trigger.press', page: 'Go' }] },
+      pages: { Ready: { kind: 'state', priority: 1, do: [] }, Go: { kind: 'state', priority: 2, do: [{ sound: 'beep.wav', wait: true }, { set: 'n', to: 1 }, { wait: 100000 }] } } })`);
+    check(E('Eng.issues.length') === 0, 'the wait test profile loads: ' + JSON.stringify(E('Eng.issues')));
+    await until(() => E('ST().state') === 'Ready', 2000, 'still on, Ready');
+    E("btn('trigger', true)"); E("btn('trigger', false)");
+    await until(() => E('ST().state') === 'Go', 1000, 'Go started');
+    const beep = () => E('Snd.voices.filter(v => v.name === "beep.wav")');
+    check(E('ST().vars.n') === 0 && beep().length === 1 && beep()[0].id > 0, 'waiting while the sound plays');
+    const len = beep()[0].src.buffer.duration;
+    await until(() => E('ST().vars.n') === 1, len * 1000 + 1500, 'went on when the sound ended');
+    check(beep().length === 0, 'the sound has ended');
+
+    // The ▶ button on a page starts it.
+    E("ED.blocks.show('Ready')");
+    const play = [...doc.querySelectorAll('.bfx-bar button')].find(b => b.textContent === '▶');
+    check(!!play, 'a page has a ▶ button');
+    play.click();
+    await until(() => E('ST().state') === 'Ready', 1000, '▶ started Ready');
+
+    // Format 1 is refused, and the profile stays.
+    let msg = '';
+    try { E("setProfile({ format: 'blaster-fx-profile/1', name: 'Old', modes: [{ name: 'A', rules: [] }] })"); } catch (e) { msg = String(e.message); }
+    check(/format 1/.test(msg) && E('P.name') === 'Wait test', 'format 1 is refused: ' + msg);
+
+    // The blank example and the charge pistol load cleanly too.
+    for (const k of ['blank', 'charge_pistol']) {
+      E(`setProfile(clone(EXAMPLES.${k}))`);
+      check(E('Eng.issues.filter(i => i.level === "error").length') === 0, `${k} loads with no errors: ` + JSON.stringify(E('Eng.issues')));
+      check(E(`BfxBlocks.same(ED.blocks.profile(), EXAMPLES.${k})`), `${k}: the blocks compile back to it`);
+    }
+    E("setProfile(clone(EXAMPLES.rifle))");
+  } catch (e) { check(false, `threw: ${e.stack || e}`); }
+  check(!errors.length, 'no page errors: ' + errors.join('; '));
+  out.push(fails ? `${fails} of ${checks} checks failed` : `PASS ${checks} checks`);
+  document.getElementById('result').textContent = out.join('\n');
+};
+</script>
+</body></html>

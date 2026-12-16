@@ -18,6 +18,7 @@
 #include "freertos/task.h"
 #include "host/ble_hs.h"
 #include "host/util/util.h"
+#include "link/sense.h"
 #include "link_internal.h"
 #include "nerf_core/json.h"
 #include "nimble/nimble_port.h"
@@ -64,13 +65,8 @@ ble_gatt_chr_def g_link_chrs[3];
 ble_gatt_chr_def g_battery_chrs[2];
 ble_gatt_svc_def g_svcs[3];
 
-// Battery percent from the cell voltage: a rough straight line from 3.3 V (0 %) to 4.15 V (100 %).
-uint8_t battery_percent() {
-    const int mv = power::battery_mv();
-    if (mv <= 3300) return 0;
-    if (mv >= 4150) return 100;
-    return static_cast<uint8_t>((mv - 3300) * 100 / (4150 - 3300));
-}
+// Battery percent from the cell voltage (link/sense.h): the same figure as the sense event's.
+uint8_t battery_percent() { return static_cast<uint8_t>(nerf_link::battery_percent(power::battery_mv())); }
 
 int access_cb(uint16_t conn, uint16_t attr, ble_gatt_access_ctxt* ctxt, void*) {
     if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR) {

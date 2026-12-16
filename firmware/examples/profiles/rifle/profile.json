@@ -1,11 +1,15 @@
 {
   "$schema": "../../../../schema/profile.schema.json",
-  "format": "blaster-fx-profile/1",
+  "format": "blaster-fx-profile/2",
   "name": "Rifle",
   "author": "example",
-  "description": "Three fire modes on the mode button: single, burst and auto. Rack the blaster, or hold mode, to reload. Aim up to scan. Point it at the floor to go quiet. Spin it for a rainbow.",
-  "ammo": { "capacity": 30, "low": 6 },
-  "timing": { "hold_ms": 800, "double_ms": 300, "repeat_ms": 250 },
+  "description": "Three fire modes on the side button: single, burst and auto. Rack the blaster, or hold the side button, to reload. Aim up to scan. Point it at the floor to go quiet. Spin it for a rainbow.",
+  "buttons": { "trigger": "Trigger", "side": "Side" },
+  "timing": { "double_ms": 300 },
+  "vars": {
+    "ammo": { "init": 30, "min": 0, "max": 30 },
+    "mode": { "init": 0, "min": 0, "max": 2 }
+  },
   "motions": {
     "recoil": { "type": "spike", "axis": "-x", "g": 2.5, "cooldown_ms": 80 },
     "rack": { "type": "rack", "axis": "x", "g": 1.2, "within_ms": 500, "cooldown_ms": 600 },
@@ -13,54 +17,112 @@
     "holster": { "type": "tilt", "angle": "pitch", "op": "below", "deg": -60, "hold_ms": 800 },
     "spin": { "type": "turn", "axis": "x", "dps": 500, "min_ms": 150, "cooldown_ms": 1000 }
   },
-  "sequences": {
-    "ready": [
-      { "light": "pulse", "color": "#0040ff", "leds": "muzzle", "period_ms": 2500 },
-      { "light": "bar", "color": "#00ff40", "color2": "#001004", "leds": "bar" },
-      { "sound": "hum.wav", "loop": true, "gain": 0.25, "channel": "hum" }
-    ],
-    "reload": [
-      { "sound": "reload.wav" },
-      { "wait": 350 },
-      { "ammo": "refill" },
-      { "light": "sweep", "color": "#00ff40", "leds": "bar", "ms": 300 },
-      { "run": "ready" }
-    ],
-    "fire": [
-      { "sound": ["fire1.wav", "fire2.wav"] },
-      { "light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150 },
-      { "ammo": -1 }
+  "main": {
+    "idle": "Ready",
+    "starts": [
+      { "on": "boot", "page": "Boot" },
+      { "on": "shutdown", "page": "Shutdown" },
+      { "on": "trigger.press", "if": [">", "ammo", 0], "page": "Fire", "restart": true },
+      { "on": "trigger.press", "if": ["==", "ammo", 0], "page": "Empty click" },
+      { "on": "side.click", "page": "Next mode" },
+      { "on": "side.held", "ms": 800, "page": "Reload" },
+      { "on": "motion.rack", "page": "Reload" },
+      { "on": "motion.recoil", "page": "Recoil flash", "restart": true },
+      { "on": "motion.aim_up", "page": "Scan" },
+      { "on": "motion.holster", "page": "Holstered" },
+      { "on": "motion.spin", "page": "Spin" },
+      { "on": "becomes", "if": ["<=", "ammo", 6], "page": "Low ammo" },
+      { "on": "idle", "s": 30, "page": "Sleep" },
+      { "on": "battery.low", "page": "Low battery" }
     ]
   },
-  "rules": [
-    { "when": "boot", "do": [{ "sound": "boot.wav" }, { "light": "sweep", "color": "#00a0ff", "ms": 500 }, { "wait": 500 }, { "run": "ready" }] },
-    { "when": "shutdown", "do": [{ "stop": "all" }, { "sound": "shutdown.wav" }, { "light": "off" }, { "light": "fade", "color": "#00a0ff", "ms": 900 }] },
-    { "when": "mode.click", "do": [{ "mode": "next" }] },
-    { "when": "mode.enter", "do": [{ "sound": "mode.wav" }, { "run": "ready" }] },
-    { "when": "mode.hold", "do": [{ "run": "reload" }] },
-    { "when": "motion.rack", "do": [{ "run": "reload" }] },
-    { "when": "trigger.press", "if": "ammo == 0", "do": [{ "sound": "empty.wav" }, { "light": "flash", "color": "#ff0000", "leds": "bar", "ms": 120 }] },
-    { "when": "ammo.low", "do": [{ "sound": "low_ammo.wav", "gain": 0.6 }] },
-    { "when": "ammo.empty", "do": [{ "light": "pulse", "color": "#ff0000", "leds": "bar", "period_ms": 700 }] },
-    { "when": "motion.recoil", "do": [{ "light": "flash", "color": "#ffffff", "leds": "muzzle", "ms": 40 }] },
-    { "when": "motion.aim_up", "do": [{ "sound": "scan.wav" }, { "light": "chase", "color": "#ff8000", "leds": "muzzle", "period_ms": 400 }] },
-    { "when": "motion.aim_up.end", "do": [{ "run": "ready" }] },
-    { "when": "motion.holster", "do": [{ "stop": "hum" }, { "light": "off" }, { "light": "pulse", "color": "#001030", "period_ms": 4000 }] },
-    { "when": "motion.holster.end", "do": [{ "run": "ready" }] },
-    { "when": "motion.spin", "do": [{ "sound": "spin.wav" }, { "light": "rainbow", "period_ms": 700, "ms": 1200, "layer": "top" }] },
-    { "when": "idle", "do": [{ "stop": "hum" }, { "light": "off" }, { "light": "pulse", "color": "#001030", "period_ms": 4000 }] },
-    { "when": "wake", "do": [{ "run": "ready" }] },
-    { "when": "battery.low", "do": [{ "sound": "low_battery.wav" }, { "light": "flash", "color": "#ff0000", "ms": 300 }] }
-  ],
-  "modes": [
-    { "name": "Single", "idle_after_s": 30, "rules": [
-      { "when": "trigger.press", "if": "ammo > 0", "do": [{ "run": "fire" }] }
+  "pages": {
+    "Ready": { "kind": "state", "priority": 1, "do": [
+      { "light": "pulse", "color": "#0040ff", "leds": "muzzle", "period_ms": 2500 },
+      { "if": [">", "ammo", 0],
+        "then": [{ "light": "bar", "color": "#00ff40", "color2": "#001004", "leds": "bar", "value": "ammo" }],
+        "else": [{ "light": "pulse", "color": "#ff0000", "leds": "bar", "period_ms": 700 }] },
+      { "sound": "hum.wav", "loop": true, "gain": 0.25, "channel": "hum" }
     ] },
-    { "name": "Burst", "idle_after_s": 30, "rules": [
-      { "when": "trigger.press", "if": "ammo > 0", "repeat": { "times": 3, "every_ms": 90 }, "do": [{ "run": "fire" }] }
+    "Boot": { "kind": "state", "priority": 5, "do": [
+      { "sound": "boot.wav" },
+      { "light": "sweep", "color": "#00a0ff", "ms": 500 },
+      { "wait": 500 }
     ] },
-    { "name": "Auto", "idle_after_s": 30, "rules": [
-      { "when": "trigger.press", "if": "ammo > 0", "repeat": { "every_ms": 100, "while_held": true }, "do": [{ "run": "fire" }] }
+    "Fire": { "kind": "state", "priority": 3, "do": [
+      { "sound": ["fire1.wav", "fire2.wav"] },
+      { "light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150 },
+      { "change": "ammo", "by": -1 },
+      { "if": ["==", "mode", 1], "then": [
+        { "repeat": 2, "do": [
+          { "wait": 90 },
+          { "if": [">", "ammo", 0], "then": [
+            { "sound": ["fire1.wav", "fire2.wav"] },
+            { "light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150 },
+            { "change": "ammo", "by": -1 }
+          ] }
+        ] }
+      ] },
+      { "if": ["==", "mode", 2], "then": [
+        { "wait": 100 },
+        { "repeat_while": ["and", ["==", "trigger.down", 1], [">", "ammo", 0]], "do": [
+          { "sound": ["fire1.wav", "fire2.wav"] },
+          { "light": "muzzle", "color": "#ff6000", "leds": "muzzle", "ms": 150 },
+          { "change": "ammo", "by": -1 },
+          { "wait": 100 }
+        ] }
+      ] }
+    ] },
+    "Empty click": { "kind": "background", "priority": 2, "do": [
+      { "sound": "empty.wav" },
+      { "light": "flash", "color": "#ff0000", "leds": "bar", "ms": 120 }
+    ] },
+    "Next mode": { "kind": "background", "priority": 2, "do": [
+      { "change": "mode", "by": 1, "wrap": true },
+      { "sound": "mode.wav" }
+    ] },
+    "Reload": { "kind": "state", "priority": 4, "do": [
+      { "sound": "reload.wav" },
+      { "wait": 350 },
+      { "set": "ammo", "to": "ammo.max" },
+      { "light": "sweep", "color": "#00ff40", "leds": "bar", "ms": 300 }
+    ] },
+    "Recoil flash": { "kind": "background", "priority": 1, "do": [
+      { "light": "flash", "color": "#ffffff", "leds": "muzzle", "ms": 40 }
+    ] },
+    "Scan": { "kind": "state", "priority": 2, "do": [
+      { "sound": "scan.wav" },
+      { "light": "chase", "color": "#ff8000", "leds": "muzzle", "period_ms": 400 },
+      { "wait_for": "motion.aim_up.end" }
+    ] },
+    "Holstered": { "kind": "state", "priority": 2, "do": [
+      { "stop": "hum" },
+      { "light": "off" },
+      { "light": "pulse", "color": "#001030", "period_ms": 4000 },
+      { "wait_for": "motion.holster.end" }
+    ] },
+    "Spin": { "kind": "background", "priority": 2, "do": [
+      { "sound": "spin.wav" },
+      { "light": "rainbow", "period_ms": 700, "ms": 1200, "layer": "top" }
+    ] },
+    "Low ammo": { "kind": "background", "priority": 2, "do": [
+      { "sound": "low_ammo.wav", "gain": 0.6 }
+    ] },
+    "Sleep": { "kind": "state", "priority": 2, "do": [
+      { "stop": "hum" },
+      { "light": "off" },
+      { "light": "pulse", "color": "#001030", "period_ms": 4000 },
+      { "wait_for": "side.press" }
+    ] },
+    "Low battery": { "kind": "background", "priority": 3, "do": [
+      { "sound": "low_battery.wav" },
+      { "light": "flash", "color": "#ff0000", "ms": 300 }
+    ] },
+    "Shutdown": { "kind": "state", "priority": 5, "do": [
+      { "stop": "all" },
+      { "sound": "shutdown.wav" },
+      { "light": "off" },
+      { "light": "fade", "color": "#00a0ff", "ms": 900 }
     ] }
-  ]
+  }
 }

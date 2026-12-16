@@ -31,8 +31,8 @@ public:
 
     bool failed() const { return failed_; }
     const std::string& error() const { return error_; }
-    // The MessagePack body.
-    std::string finish() const;
+    // The MessagePack body. An event has no "ok" (with_ok false).
+    std::string finish(bool with_ok = true) const;
 
 private:
     std::string members_;

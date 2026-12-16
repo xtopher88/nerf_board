@@ -26,6 +26,8 @@ namespace {
 // Collects outputs as JSON objects until the page drains them.
 struct Outbox : Sink {
     std::string items;
+    const Profile* prof = nullptr;
+    uint32_t next_id = 0;
     void add(const Value& v) {
         if (!items.empty()) items += ',';
         write_json(v, items);
@@ -36,13 +38,21 @@ struct Outbox : Sink {
         o.set("t", Value::number(static_cast<double>(t)));
         return o;
     }
-    void play(int64_t t, const SoundCmd& c) override {
+    Value page_name(int i) const {
+        if (prof && i >= 0 && i < static_cast<int>(prof->pages.size())) return Value::string(prof->pages[static_cast<size_t>(i)].name);
+        return Value::number(i);
+    }
+    // The page plays the sound and calls bfx_sound_done(id) when it ends.
+    uint32_t play(int64_t t, const SoundCmd& c) override {
+        const uint32_t id = ++next_id;
         Value o = base("play", t);
+        o.set("id", Value::number(id));
         o.set("file", Value::string(c.file));
         o.set("gain", Value::number(c.gain));
         if (c.loop) o.set("loop", Value::boolean(true));
         if (!c.channel.empty()) o.set("channel", Value::string(c.channel));
         add(o);
+        return id;
     }
     void stop(int64_t t, const std::string& target) override {
         Value o = base("stop", t);
@@ -50,19 +60,18 @@ struct Outbox : Sink {
         add(o);
     }
     void power_off(int64_t t) override { add(base("off", t)); }
-    void event(int64_t t, const std::string& name, const EventInfo& info, const std::vector<RuleRef>& fired) override {
+    void event(int64_t t, const std::string& name, const std::vector<int>& started) override {
         Value o = base("event", t);
         o.set("name", Value::string(name));
-        if (info.held_ms) o.set("held_ms", Value::number(info.held_ms));
-        if (info.repeat) o.set("repeat", Value::number(info.repeat));
         Value f = Value::array();
-        for (const auto& r : fired) {
-            Value p = Value::array();
-            p.push(Value::number(r.scope));
-            p.push(Value::number(r.index));
-            f.push(p);
-        }
-        o.set("fired", f);
+        for (int i : started) f.push(page_name(i));
+        o.set("started", f);
+        add(o);
+    }
+    void page(int64_t t, int page, PageEvent e) override {
+        Value o = base("page", t);
+        o.set("page", page_name(page));
+        o.set("what", Value::string(name(e)));
         add(o);
     }
     void motion(int64_t t, const std::string& name) override {
@@ -86,7 +95,7 @@ uint32_t g_est_ma = 0;
 int64_t ms(double t) { return static_cast<int64_t>(std::floor(t)); }
 
 void emit_button(int b, ButtonEvent e, int64_t t, uint32_t held, uint16_t rep) {
-    g_eng.button(b == 0 ? Button::Trigger : Button::Mode, e, t, held, rep);
+    g_eng.button(b == 0 ? Button::Trigger : Button::Side, e, t, held, rep);
 }
 
 const char* ret(const Value& v) {
@@ -98,7 +107,8 @@ const char* ret(const Value& v) {
 }  // namespace
 
 // Loads the board's config.json and a profile (both JSON text). Returns
-// {"ok": bool, "issues": [...], "board_issues": [...], "timing": {...}}. ok is false only if the profile is not JSON.
+// {"ok": bool, "issues": [...], "board_issues": [...], "pages": [names], "vars": [names]}. ok is false only if the
+// profile is not JSON (the engine then keeps the profile it had).
 API const char* bfx_load(const char* profile_json, const char* board_json) {
     Value out = Value::object();
     std::vector<Issue> bi;
@@ -117,17 +127,23 @@ API const char* bfx_load(const char* profile_json, const char* board_json) {
     if (ok) {
         check_profile_on_board(p, board, pi);
         g_eng.set_profile(p);
+        g_out.prof = &g_eng.profile();
         for (auto& b : g_btn) b.set_timing(p.timing);
     }
     out.set("ok", Value::boolean(ok));
     out.set("issues", issues_to_json(pi));
     out.set("board_issues", issues_to_json(bi));
+    Value pages = Value::array(), vars = Value::array();
+    for (const auto& pg : g_eng.profile().pages) pages.push(Value::string(pg.name));
+    for (const auto& v : g_eng.profile().vars) vars.push(Value::string(v.name));
+    out.set("pages", pages);
+    out.set("vars", vars);
     return ret(out);
 }
 
 API void bfx_seed(uint32_t seed) { g_eng.set_seed(seed); }
 
-// A button changed (0 trigger, 1 mode). While off, pulling the trigger turns it on, and that pull is not a shot.
+// A button changed (0 trigger, 1 side). While off, pulling the trigger turns it on, and that pull is not a shot.
 API void bfx_button(int b, int down, double t) {
     if (b < 0 || b > 1) return;
     const int64_t now = ms(t);
@@ -161,6 +177,8 @@ API void bfx_motion(double t, double ax, double ay, double az, double gx, double
 }
 
 API void bfx_battery(double volts, double t) { g_eng.set_battery(static_cast<float>(volts), ms(t)); }
+// A sound from a play output has ended (played out, or stopped by the page's mixer).
+API void bfx_sound_done(uint32_t id, double t) { g_eng.sound_done(id, ms(t)); }
 API void bfx_usb(int present, double t) { g_eng.set_usb(present != 0, ms(t)); }
 
 // Runs everything due by t (button timing too). Call each frame.
@@ -207,9 +225,21 @@ API const char* bfx_state() {
     o.set("on", Value::boolean(g_eng.on()));
     o.set("stopping", Value::boolean(g_eng.stopping()));
     o.set("idle", Value::boolean(g_eng.idle()));
-    o.set("mode", Value::number(g_eng.mode()));
-    o.set("ammo", Value::number(g_eng.ammo()));
-    o.set("capacity", Value::number(g_eng.capacity()));
+    const Profile& p = g_eng.profile();
+    Value vars = Value::object();
+    for (size_t i = 0; i < p.vars.size(); ++i) vars.set(p.vars[i].name, Value::number(g_eng.var(static_cast<int>(i))));
+    o.set("vars", vars);
+    const int sp = g_eng.state_page();
+    o.set("state", sp >= 0 ? Value::string(p.pages[static_cast<size_t>(sp)].name) : Value());
+    Value run = Value::array();
+    for (int i : g_eng.running()) run.push(Value::string(p.pages[static_cast<size_t>(i)].name));
+    o.set("running", run);
+    o.set("threads", Value::number(g_eng.threads()));
+    Value down = Value::array();
+    down.push(Value::boolean(g_eng.button_down(Button::Trigger)));
+    down.push(Value::boolean(g_eng.button_down(Button::Side)));
+    o.set("down", down);
+    o.set("battery", Value::number(g_eng.battery_percent()));
     o.set("pitch", Value::number(std::round(g_eng.pitch() * 10) / 10));
     o.set("roll", Value::number(std::round(g_eng.roll() * 10) / 10));
     Value lin = Value::array(), gyr = Value::array();
@@ -245,7 +275,8 @@ API const char* bfx_drain() {
     return g_ret.c_str();
 }
 
-API void bfx_select_mode(int i, double t) { g_eng.select_mode(i, ms(t)); }
+// Starts page i (an index in the load result's pages) as a start block with "restart" would.
+API void bfx_start_page(int i, double t) { g_eng.start_page(i, ms(t)); }
 
 // The motion after the last sample, without JSON (it is read 200 times a second): linear acceleration (g) and rate
 // (deg/s) in prop axes, then pitch and roll. 8 floats.
@@ -279,4 +310,4 @@ API const char* bfx_mount_from_axes(const char* forward, const char* up) {
     return ret(o);
 }
 
-API const char* bfx_version() { return "engine 1 (" __DATE__ ")"; }
+API const char* bfx_version() { return "engine 2 (" __DATE__ ")"; }

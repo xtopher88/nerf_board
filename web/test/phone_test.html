@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<!-- phone.html against its demo board, in a browser: edit, check, save, read back, calibrate, restart and reconnect.
+<!-- phone.html against its demo board, in a browser: edit, check, save, read back, calibrate, the Sensors and Sounds
+     tabs (converting a sound on the phone), restart and reconnect.
      Serve web/ (py -3 -m http.server 8000 -d web) and open http://localhost:8000/test/phone_test.html, or headless:
-       msedge --headless=new --virtual-time-budget=90000 --dump-dom http://localhost:8000/test/phone_test.html
+       py -3 tools/web_test.py phone_test
+     (real time: under msedge's --virtual-time-budget the browser never finishes decoding a sound).
      The result is in #result: "PASS n checks" or the failures. -->
 <html><head><meta charset="utf-8"><title>phone.html test</title></head>
 <body style="font:14px system-ui;background:#111;color:#ddd">
@@ -32,18 +34,25 @@ f.onload = async () => {
     check(!E('dirty().any') && doc.getElementById('savebar').hidden, 'nothing to save at first');
 
     // A profile edit through the page's own input
-    E("setTab('profile')"); E("S.open.add('p-ammo'); render()");
-    const cap = [...doc.querySelectorAll('label.fl')].find(l => l.textContent.startsWith('Capacity')).querySelector('input');
-    cap.value = '25'; cap.dispatchEvent(new w.Event('input'));
-    check(E('S.P.ammo.capacity') === 25 && E('dirty().p'), 'typing a capacity edits the profile');
+    E("setTab('profile')"); E("S.open.add('p-vars'); render()");
+    const most = [...doc.querySelectorAll('#view .item')].find(it => [...it.querySelectorAll('input')].some(i => i.value === 'ammo'))
+      .querySelectorAll('label.fl')[3].querySelector('input');
+    most.value = '25'; most.dispatchEvent(new w.Event('input'));
+    check(E('S.P.vars.ammo.max') === 25 && E('dirty().p'), 'typing a variable\'s most edits the profile');
     check(!doc.getElementById('savebar').hidden && /Unsaved/.test(doc.getElementById('savebar').textContent), 'the save bar shows');
-    const rules = E('S.P.rules.length'); E("S.open.add('p-all'); render()"); btn('+ Rule').click();
-    check(E('S.P.rules.length') === rules + 1, '+ Rule adds a rule');
-    // An error the engine finds
-    E("S.P.rules[S.P.rules.length - 1].when = 'nonsense.event'; recheck()");
-    check(E("S.check.issues.some(i => i.level === 'error')"), 'the engine reports a bad event');
+    // The block editor shows the profile; a block added on the Main page is a start block in the profile.
+    await until(() => E('PE.ed && PE.for === S.P && PE.ed.cur === ""'), 5000, 'the block editor shows the profile');
+    check(E('PE.ed.ws.getTopBlocks(false).filter(b => b.type === "bfx_when").length') === 14, 'the Main page shows the 14 start blocks');
+    check(E('PE.ed.ws.getRenderer().name') === 'zelos', 'the phone uses the touch-friendly renderer');
+    const starts = E('S.P.main.starts.length');
+    E(`(() => { const b = PE.ed.ws.newBlock('bfx_when'); b.setFieldValue('side.double', 'EVENT'); b.setFieldValue('No such page', 'PAGE'); b.initSvg(); b.render(); b.moveBy(0, 5000); window.__nb = b; })()`);
+    await until(() => E('S.P.main.starts.length') === starts + 1, 3000, 'the new start block reaches the profile');
+    check(E('S.P.main.starts[S.P.main.starts.length - 1].on') === 'side.double', 'it is the last start block, as it is the lowest');
+    await until(() => E("S.check.issues.some(i => i.level === 'error')"), 3000, 'the engine reports the missing page');
     check(/error/.test(doc.getElementById('savebar').textContent), 'the save bar counts the error');
-    E('S.P.rules.pop(); changed(); recheck(); render()');
+    check(E('S.P.vars.ammo.max') === 25, 'a block edit keeps the variable edited beside it');
+    E('window.__nb.dispose()');
+    await until(() => E('S.P.main.starts.length') === starts && !E("S.check.issues.some(i => i.level === 'error')"), 3000, 'the block deleted again');
 
     // Only the active profile changes: config.json keeps its comments
     E("setTab('setup')");
@@ -54,11 +63,12 @@ f.onload = async () => {
     let cfg = await file('config.json');
     check(cfg.includes('// The board\'s own settings') && /"profile": "charge_pistol"/.test(cfg), 'config.json keeps its comments, with the new profile');
     const prof = JSON.parse(await file('profiles/rifle/profile.json'));
-    check(prof.ammo.capacity === 25 && prof.rules.length === rules, 'profile.json saved with the edit');
+    check(prof.vars.ammo.max === 25 && prof.main.starts.length === starts && prof.format === 'blaster-fx-profile/2', 'profile.json saved with the edit');
     check(/Saved/.test(doc.getElementById('savebar').textContent), 'the bar says saved');
 
-    // Sound: the slider changes the board's volume as it moves, Save keeps it in config.json with its comments,
+    // Sounds: the slider changes the board's volume as it moves, Save keeps it in config.json with its comments,
     // Undo sends the saved volume back; sounds in sounds/ play on the board, and Stop stops them
+    E("setTab('sounds')");
     const lines = [], client = E('S.board.client'), exec0 = client.exec.bind(client);
     client.exec = line => { lines.push(line); return exec0(line); };
     const slider = () => doc.querySelector('input[type=range]');
@@ -76,7 +86,12 @@ f.onload = async () => {
     btn('Undo').click();
     await until(() => lines.lastIndexOf('snd.vol 0.40') > lines.indexOf('snd.vol 0.80'), 3000, 'undo restores the volume');
     check(!E('dirty().any') && slider().value === '40', 'undo puts the slider back');
-    const playBtns = [...doc.querySelectorAll('button')].filter(b => b.title === 'Play it on the board');
+    await until(() => E("S.snd.read === 'profiles/rifle' && !S.busy"), 8000, 'the open profile\'s sounds are read');
+    check(E('S.snd.files.length') > 3 && /fire1\.wav/.test(doc.getElementById('view').textContent), 'the profile\'s sounds are listed');
+    check(/used, .* free/.test(doc.getElementById('view').textContent), 'the space used shows');
+    E("S.snd.folder = 'sounds'; S.snd.read = null; render()");
+    await until(() => E("S.snd.read === 'sounds' && !S.busy"), 8000, 'sounds/ is read');
+    let playBtns = [...doc.querySelectorAll('button')].filter(b => b.title === 'Play it on the board');
     check(playBtns.length === 2, 'the shared sounds are listed with play buttons');
     playBtns[1].click();
     await until(() => !E('S.busy'), 5000, 'play');
@@ -87,6 +102,56 @@ f.onload = async () => {
     await until(() => !E('S.busy'), 5000, 'test tone');
     check(lines.includes('snd.tone 880 400 1') && !toasts.some(t => /Sound test|Play/.test(t)), 'test tone and play run without errors');
     delete client.exec;
+
+    // Converting on the phone: a 44.1 kHz stereo WAV becomes 22050 Hz mono 16-bit, then goes to the board
+    const wav44 = (() => {
+      const n = 22050, b = new Uint8Array(44 + n * 4), d = new DataView(b.buffer), tag = (o, x) => { for (let i = 0; i < x.length; i++) b[o + i] = x.charCodeAt(i); };
+      tag(0, 'RIFF'); d.setUint32(4, 36 + n * 4, true); tag(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 2, true);
+      d.setUint32(24, 44100, true); d.setUint32(28, 44100 * 4, true); d.setUint16(32, 4, true); d.setUint16(34, 16, true); tag(36, 'data'); d.setUint32(40, n * 4, true);
+      for (let i = 0; i < n; i++) { const v = Math.round(Math.sin(i * 2 * Math.PI * 440 / 44100) * 8000); d.setInt16(44 + i * 4, v, true); d.setInt16(46 + i * 4, v, true); }
+      return b;   // 0.5 s
+    })();
+    const added = await w.addSoundFiles([new w.File([wav44], 'Laser Shot.wav', { type: 'audio/wav' })]);
+    check(added.length === 1 && E('S.snd.pending.length') === 1, 'a sound file is converted');
+    const pend = E('S.snd.pending[0]');
+    check(pend.name === 'Laser Shot.wav' && Math.abs(pend.pcm.length - 11025) <= 2 && /44100 Hz stereo/.test(pend.from), `converted to 22050 Hz mono (${pend.pcm.length} samples, ${pend.from})`);
+    check(Math.abs(pend.peak - 8000 / 32768) < 0.02, `the peak is measured (${pend.peak.toFixed(3)})`);
+    check(/about \d+ s/.test(doc.getElementById('view').textContent), 'the transfer time is estimated');
+    [...doc.querySelectorAll('button')].find(b => /^Send 1 sound/.test(b.textContent)).click();
+    await until(() => !E('S.busy') && E('S.snd.pending.length') === 0, 10000, 'send');
+    let sent = await E("S.board.client.get('sounds/Laser Shot.wav')");
+    const hd = E(`wavHeader(new Uint8Array(${JSON.stringify([...sent.slice(0, 64)])}), ${sent.length})`);
+    check(hd.rate === 22050 && hd.ch === 1 && hd.bits === 16 && sent.length === 44 + pend.pcm.length * 2 && hd.best, `the board has it as 22050 Hz mono 16-bit (${sent.length} bytes)`);
+    check(E("S.snd.files.some(f => f.name === 'Laser Shot.wav')"), 'the list shows the new sound');
+
+    // Level: read it back, normalize it, send it again under the same name
+    await w.levelSound(E("S.snd.files.find(f => f.name === 'Laser Shot.wav')"));
+    check(E('S.snd.pending.length === 1 && S.snd.pending[0].replace && S.snd.pending[0].name') === 'Laser Shot.wav', 'Level puts the board\'s sound back in the converter');
+    E('S.snd.pending[0].normalize = true; render()');
+    [...doc.querySelectorAll('button')].find(b => /^Send 1 sound/.test(b.textContent)).click();
+    await until(() => !E('S.busy') && E('S.snd.pending.length') === 0, 10000, 'send levelled');
+    sent = await E("S.board.client.get('sounds/Laser Shot.wav')");
+    let pk = 0; const dv = new DataView(sent.buffer, sent.byteOffset); for (let i = 44; i + 1 < sent.length; i += 2) pk = Math.max(pk, Math.abs(dv.getInt16(i, true)));
+    check(pk > 28000 && pk < 30000, `normalized to -1 dB (peak ${pk})`);
+
+    // Rename and delete
+    w.prompt = () => 'pew pew';
+    await w.renameSound(E("S.snd.files.find(f => f.name === 'Laser Shot.wav')"));
+    check(E("S.snd.files.some(f => f.name === 'pew pew.wav') && !S.snd.files.some(f => f.name === 'Laser Shot.wav')"), 'rename');
+    await w.deleteSound(E("S.snd.files.find(f => f.name === 'pew pew.wav')"));
+    check(!E("S.snd.files.some(f => f.name === 'pew pew.wav')"), 'delete');
+    // Renaming a sound in the open profile's folder renames its uses in the profile
+    E("S.snd.folder = 'profiles/rifle'; S.snd.read = null; render()");
+    await until(() => E("S.snd.read === 'profiles/rifle' && !S.busy"), 8000, 'profile folder read');
+    w.prompt = () => 'boot sound';
+    await w.renameSound(E("S.snd.files.find(f => f.name === 'boot.wav')"));
+    check(E("JSON.stringify(S.P).includes('boot sound.wav') && !JSON.stringify(S.P).includes('\"boot.wav\"') && dirty().p"), 'the profile\'s uses are renamed too, to save');
+    w.prompt = () => 'boot';
+    await w.renameSound(E("S.snd.files.find(f => f.name === 'boot sound.wav')"));
+    E('S.P = JSON.parse(S.pSnap); changed(); render()');
+    check(!E('dirty().p') && E("S.snd.files.some(f => f.name === 'boot.wav')"), 'renamed back');
+    check(!toasts.some(t => /^(Send|Read|Rename|Delete):/.test(t)), `no errors on the Sounds tab (${toasts.filter(t => /:/.test(t)).slice(-2).join(' | ')})`);
+    E("setTab('setup')");
 
     // A setup edit: the whole file is written
     E('S.cfg.leds.count = 12; S.cfg.leds.groups.tip = "11"; changed(); recheck(); render()');
@@ -102,6 +167,35 @@ f.onload = async () => {
     await E("ledTest('fill', [60, 0, 0])"); await E("ledTest('off')");
     check(!toasts.slice(before).some(t => /LED test/.test(t)), 'LED tests run');
 
+    // The strip picture: tap LEDs to put them in the selected group; the board shows each tap.
+    const leds = () => [...doc.querySelectorAll('#view .strip .led')];
+    const chip = name => [...doc.querySelectorAll('#view .chips .chip')].find(b => b.textContent.startsWith(name));
+    check(leds().length === 12, 'the picture has one LED per LED of the count');
+    chip('muzzle').click();
+    check(E('S.ledSel') === 'muzzle' && leds().filter(l => l.classList.contains('in')).map(l => +l.dataset.led).join() === '0,1,2', 'the muzzle group\'s LEDs are marked');
+    check(leds()[5].querySelector('.dots i') != null, 'an LED in another group shows a dot');
+    const ledSent = [], exec1 = E('S.board.client.exec').bind(E('S.board.client'));
+    E('S.board.client').exec = line => { ledSent.push(line); return exec1(line); };
+    const live = [...doc.querySelectorAll('#view label.chk')].find(l => /as I tap/.test(l.textContent)).querySelector('input');
+    live.click();
+    await until(() => !E('S.busy') && ledSent.some(l => /^led\.set 2 /.test(l)), 5000, 'the group lights on the board');
+    leds()[5].click();
+    check(E('S.cfg.leds.groups.muzzle') === '0-2,5', 'tapping LED 5 adds it: 0-2,5');
+    leds()[1].click();
+    check(E('S.cfg.leds.groups.muzzle') === '0,2,5', 'tapping LED 1 takes it out: 0,2,5');
+    await until(() => ledSent.includes('led.set 1 0 0 0') && ledSent.some(l => /^led\.set 5 [1-9]/.test(l)), 3000, 'each tap reaches the board');
+    // Try an effect on the group, in the picture.
+    btn('▶ Try it').click();
+    await until(() => E('Fx.on') && leds()[0].style.boxShadow !== '', 5000, 'the effect shows in the picture');
+    check(leds()[1].style.boxShadow === '' && leds()[3].style.boxShadow === '', 'only the group\'s LEDs light');
+    btn('■ Stop').click();
+    check(!E('Fx.on'), 'the effect stops');
+    leds()[1].click(); leds()[5].click();
+    check(E('S.cfg.leds.groups.muzzle') === '0-2', 'tapped back: 0-2');
+    [...doc.querySelectorAll('#view label.chk')].find(l => /as I tap/.test(l.textContent)).querySelector('input').click();
+    await until(() => !E('S.busy') && ledSent.includes('led.off'), 3000, 'live off turns the LEDs off');
+    E('S.board.client').exec = exec1;
+
     // Calibration from the board's (pretend) sensor: level, then nose up 35
     check(E('S.imu.on'), 'the sensor streams while Setup is open');
     await until(() => /°/.test(doc.getElementById('livePitch').textContent), 5000, 'live pitch');
@@ -110,7 +204,16 @@ f.onload = async () => {
     await until(() => !E('S.cal'), 30000, 'calibration finishes');
     check(E('Array.isArray(S.cfg.imu.mount) && S.cfg.imu.mount.length === 3'), 'calibration wrote a mounting');
     check(E('dirty().c'), 'the calibration is a change to save');
-    E("setTab('profile')"); check(!E('S.imu.on'), 'the stream stops off the Setup tab');
+    // Sensors: the demo board's buttons and USB come and go; the graphs fill from the motion stream
+    E("setTab('sensors')");
+    check(E('S.imu.on') && E('S.sense.on'), 'both streams run on the Sensors tab');
+    await until(() => E('S.sense.st') && /V$/.test(doc.getElementById('sBat').textContent) && /%$/.test(doc.getElementById('sPct').textContent), 3000, 'the battery shows');
+    await until(() => E('S.sense.presses.trigger') >= 1 && E('S.sense.presses.side') >= 1, 10000, 'presses of both buttons arrive');
+    await until(() => doc.getElementById('lamp-trigger').classList.contains('down'), 4000, 'the trigger lamp lights while it is down');
+    await until(() => E('S.plot.buf.length') > 300, 5000, 'the graphs fill');
+    check(/°/.test(doc.getElementById('sPitch').textContent), 'pitch shows on the Sensors tab');
+    await until(() => E('S.sense.st.usb') && /charging/.test(doc.getElementById('sChg').textContent), 32000, 'USB in and charging shows');
+    E("setTab('profile')"); check(!E('S.imu.on') && !E('S.sense.on'), 'the streams stop off the Setup and Sensors tabs');
 
     // Switch to another profile
     E('discard()'); check(!E('dirty().any'), 'undo');
