@@ -1,6 +1,7 @@
 # Status and where to pick up
 
-Updated 2026-12-01. This page covers **revision B, the small board**, which has been the main version, on the branch `main`,
+Updated 2026-12-16 (the first bullet below). The rest of the page was last updated 2026-12-01, before the boards were ordered.
+This page covers **revision B, the small board**, which has been the main version, on the branch `main`,
 since 2026-11-30. It was made on `minimal_v2`. Start here, then read
 [rev-b.md](rev-b.md) for the decisions and numbers, and [TODO.md](TODO.md) for what is left.
 
@@ -8,6 +9,10 @@ since 2026-11-30. It was made on `minimal_v2`. Start here, then read
 
 ## In short
 
+- **Built and working.** The first revision B boards have been assembled, and tested since 2026-12-10. Every feature of the board
+  works: power on and off, charging, sound, the LED output, the trigger and mode switches, the motion sensor, USB and Bluetooth.
+  **Only 4-wire APA102-type LEDs have been used.** 3-wire WS2812-type LEDs have not been tested ([TODO.md](TODO.md#not-tested-yet)).
+  The firmware is in [firmware/](../firmware/README.md).
 - **20 x 30 mm, 4 layers, about 6.5 mm thick, fully routed.** 86 parts, 69 of them on the back.
 - **U1 and U8 have the makers' land patterns, and the board was re-routed (owner, 2026-12-01).** No part moved. The USB pair now passes
   through U1, as in ST's Figure 18 ([footprint change](rev-b.md#footprint-change-2026-12-01)). Clearing the copper under the connectors
@@ -18,7 +23,7 @@ since 2026-11-30. It was made on `minimal_v2`. Start here, then read
   owner has not decided about that. The DF57H board is commit `a71b942`.
 - **The owner chose this layout on 2026-11-30,** when it had Hirose DF57H connectors: USB-C on the front, and a cleaner layout
   ([what changed](rev-b.md#layout-change-2026-11-30)). The first revision B layout is in commit `ac84d10`.
-- **Not ready to order.** `checks.release` is off. With it on, in a copy, every check passes (22 passed, 10 skipped, 2026-12-01). Other
+- **Before ordering again:** `checks.release` is off. With it on, in a copy, every check passes (22 passed, 10 skipped, 2026-12-01). Other
   checks and decisions are still open ([TODO.md](TODO.md)). Draft JLC files can be made for checking JLC's quote and placement preview
   ([ordering.md](ordering.md)). The owner committed them on 2026-12-01 and they were made again for the new copper the same day. The CPL did not change. Revision A's files were removed, because they would
   build the wrong board.

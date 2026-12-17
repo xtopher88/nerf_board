@@ -3,7 +3,8 @@
 Drives the LED chain on the LED connector. It handles the LEDs' 5 V (`LED_EN`), the clocked types over SPI, the one-wire
 types over RMT, and the current estimate and limit.
 
-Nothing here has been tested on hardware yet. Only `led.selfcheck` has a fixed answer, and it needs no LEDs.
+**Runs on the revision B board.** The board's features were checked with it in December 2026. **Only 4-wire APA102-type LEDs (SPI) have been used. The 3-wire WS2812-type LEDs (RMT) have not been tested
+on the board.** `led.selfcheck` is the only command with a fixed answer, and it needs no LEDs.
 
 ## How it works
 
@@ -103,6 +104,8 @@ See `include/leds/leds.h`. Every call is thread-safe. The encoders, the current 
 and `leds::fx::self_test()` are the same checks that `led.selfcheck` runs.
 
 ## To measure on hardware
+
+This list was written before the boards were built. Which of its detailed measurements have been done is not recorded here. Item 5 (one-wire timings) needs 3-wire LEDs, which have not been tried.
 
 1. **5 V settle time.** Put a scope on the 5 V at the LED connector and trigger on `LED_EN` rising. Run `led.fill 32 32 32`
    with the LEDs connected. Measure the time until the rail is within 5% of 4.95 V and stays there. Set

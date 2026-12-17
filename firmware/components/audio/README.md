@@ -3,7 +3,7 @@
 I2S to the MAX98357A amplifier, the amplifier on/off order, a small mixer, tones and WAV files.
 Plan: `docs/firmware-plan.md` sections 4 (flash writes stall sound) and 7 (sound).
 
-**Nothing here has run on hardware yet.** It builds. Every item under "Check on hardware" is open.
+**Runs on the revision B board.** The board's features were checked with it in December 2026. The list under "Check on hardware" was written before the boards were built. Which of its detailed measurements have been done is not recorded here.
 
 ## How it works
 

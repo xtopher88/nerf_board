@@ -3,8 +3,10 @@
 ESP-IDF 6.0, C++, for the ESP32-S3-WROOM-1-N16R8 on revision B and on the ESP32-S3-DevKitC-1 (N16R8) test rig.
 The plan, the feature list and the decisions are in [docs/firmware-plan.md](../docs/firmware-plan.md).
 
-**Started 2026-12-03. This is the low-level drivers and a way to test the hardware, not the product firmware.** It
-builds. **Nothing has run on hardware yet.** Each component's README lists what must be checked on a board.
+**Started 2026-12-03. Runs on the revision B boards since 2026-12-10.** It has the drivers, the hardware test commands, the
+Bluetooth link for the web pages, and the profile engine (on the board since 2026-12-15). Every feature of the board has been
+checked with it. **Only 4-wire APA102-type LEDs have been used:** the 3-wire WS2812-type driver has not been tested on the board.
+Each component's README lists the detailed checks and measurements, written before the boards were built.
 
 ## What is here
 
@@ -24,7 +26,7 @@ registry). `main/main.cpp` starts the components in order and connects them to e
 | `imu` | BMI270 through Bosch's SensorAPI (vendored, BSD-3) | [imu](components/imu/README.md) |
 | `link` | The config protocol over Bluetooth LE, for the web page and `tools/nerf_link.py`: status, test commands and files | [link](components/link/README.md) |
 | `net` | Wi-Fi setup through a sign-in page, and the hardware test web page. **Off by default** (`config/wifi.defaults` turns it on) | [net](components/net/README.md) |
-| `engine` | Profiles, rules, LED effects, button timing, mounting and motion detection. Plain C++, also built for host tests and the web page. Not yet connected to the drivers | [engine](components/engine/README.md) |
+| `engine` | Profiles, rules, LED effects, button timing, mounting and motion detection. Plain C++, also built for host tests and the web page. Runs on the board through `main/player.cpp` (since 2026-12-15) | [engine](components/engine/README.md) |
 | `board` | Pins generated from `design.py`, design limits, the hardware choice (board or dev kit) | |
 | `nerf_core` | The test registry, the console, a JSON writer, the flash-write pause | |
 

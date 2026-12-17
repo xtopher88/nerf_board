@@ -2,7 +2,7 @@
 
 The BMI270 on I2C, through Bosch's BMI270 SensorAPI. Plan: `docs/firmware-plan.md` section 8 (motion).
 
-**Nothing here has run on hardware yet.** It builds. Every item under "Check on hardware" is open.
+**Runs on the revision B board.** The board's features were checked with it in December 2026. The list under "Check on hardware" was written before the boards were built. Which of its detailed measurements have been done is not recorded here.
 
 ## How it works
 

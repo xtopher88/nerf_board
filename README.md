@@ -11,17 +11,53 @@ The board only senses the trigger and other switches. It does not drive flywheel
 |---|---|
 | **Processor** | ESP32-S3 module with Bluetooth LE and Wi-Fi, 16 MB of flash and 8 MB of PSRAM |
 | **Sound** | Digital (I2S) mono amplifier for one speaker. Sounds are stored in the module's flash |
-| **Lights** | One output for 5 to 10 APA102 LEDs (clock and data), with its own 5 V supply |
+| **Lights** | One LED output with its own 5 V supply, for 4-wire APA102-type LEDs (clock and data). 3-wire WS2812-type LEDs (data only) are supported by the firmware but not tested yet |
 | **Switches** | Trigger and mode, each with its own connector |
 | **Motion** | 3-axis accelerometer and 3-axis gyroscope |
 | **Power** | 1S LiPo battery, USB-C charging, and trigger power-on |
 | **Size** | **20 x 30 mm**, or 20 x 36 mm with the antenna. About 6.5 mm thick with parts. 4 layers, no mounting holes. USB-C is on the front and the other connectors are on the back |
 
-> [!WARNING]
-> **This is revision B, a smaller design that has not been built or tested, or had a full design review.** The schematic is
-> complete and the board is routed, but it is **not ready to order** and has no order files here. See [docs/STATUS.md](docs/STATUS.md).
-> Revision A (30 x 46 mm) is on the `order-files-rev-a` branch, and [docs/rev-b.md](docs/rev-b.md) lists what changed.
-> **There is no firmware in this repository yet.** Figures below come from datasheets and calculations, not measurements.
+## Status
+
+**Revision B, the small board in this repository, has been built, and every feature of the board has been checked on it:**
+power on and off, charging, sound, the LED output, the trigger and mode switches, the motion sensor, USB and Bluetooth.
+
+> [!NOTE]
+> **Only 4-wire APA102-type LEDs (clock and data) have been used so far.** The firmware also drives 3-wire WS2812-type LEDs
+> (data only), but they have not been tested on the board.
+
+- **Firmware:** [firmware/](firmware/) (ESP-IDF). It has the drivers, the USB drive and console, firmware update by file, the
+  Bluetooth link for the web pages, and the profile engine that runs the lights and sounds.
+- **Measurements:** most figures below, such as currents, charge times and temperature limits, come from datasheets and
+  calculations, not from measurements on the board.
+- **Revision A** (30 x 46 mm) is on the `order-files-rev-a` branch, and [docs/rev-b.md](docs/rev-b.md) lists what changed.
+
+## Web pages
+
+Both pages are published on GitHub Pages. Scan a code with a phone's camera to open the page.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://xtopher88.github.io/nerf_board/"><img src="docs/images/qr-desktop.png" width="200"
+         alt="QR code for the desktop page, https://xtopher88.github.io/nerf_board/"></a><br>
+      <b>Desktop page</b><br>
+      Profile builder and simulator<br>
+      <a href="https://xtopher88.github.io/nerf_board/">xtopher88.github.io/nerf_board</a>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://xtopher88.github.io/nerf_board/phone.html"><img src="docs/images/qr-phone.png" width="200"
+         alt="QR code for the phone page, https://xtopher88.github.io/nerf_board/phone.html"></a><br>
+      <b>Phone page</b><br>
+      Setup, sounds, profiles and sensors<br>
+      <a href="https://xtopher88.github.io/nerf_board/phone.html">xtopher88.github.io/nerf_board/phone.html</a>
+    </td>
+  </tr>
+</table>
+
+The pages connect to the board over Web Bluetooth. This works in Chrome and Edge on a computer and in Chrome on Android. It
+does not work in Firefox or in Safari on an iPhone or iPad ([browsers](docs/firmware-plan.md#browsers)). The phone page has a
+demo board, so you can try it without a board. [Design files](#design-files) describes what each page does.
 
 ## Board and connectors
 
@@ -46,7 +82,7 @@ pale blue of the connectors comes from Molex's 3D models. The real ones are blac
 
 | Connector | Ref. | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Connects to |
 |---|---|---|---|---|---|---|
-| **LED** | J6 | 5 V | Clock (CI) | Data (DI) | Ground | APA102 LEDs |
+| **LED** | J6 | 5 V | Clock (CI) | Data (DI) | Ground | APA102-type LEDs. 3-wire WS2812-type LEDs (not tested): see [LED output](#led-output) |
 | **SPEAKER** | J5 | Speaker + | Speaker - | | | Speaker. **Never connect either wire to ground** |
 | **BATTERY** | J2 | Battery + | Not used | Battery - | | Protected 1S LiPo battery |
 | **TRIGGER** | J3 | Signal | Ground | | | Trigger switch |
@@ -54,21 +90,56 @@ pale blue of the connectors comes from Molex's 3D models. The real ones are blac
 | **USB-C** | J1 | | | | | 5 V for charging, and USB data |
 
 - **Finding pin 1:** with the board as pictured above (back view), pin 1 is at the antenna end of each left-edge connector and at
-  the USB end of each right-edge connector.
+  the USB end of each right-edge connector. The [close-ups below](#pins-of-each-connector) number every pin.
 - **Plugs:** Molex Pico-EZmate (78172 series), 1.2 mm pitch. They go on from above, with the cable leaving over the board's edge.
   Molex rates the 2-pin header for only **10 matings**, so do not unplug them often. How to remove them has not been checked.
 - **Ready-made cables:** Molex's 36920 series has a plug at each end, so no crimping is needed. Cut one in half to make two leads.
   **The two halves may be wired in opposite order,** so check every lead with a meter from its plug contacts.
 - **Wire:** use 28 AWG for the battery. Molex rates these connectors at 1.5 A per contact, and the board's limit is also 1.5 A, so
   **there is no margin.**
-- **The speaker, trigger and mode plugs are identical.** The board has no room for their names, so use the picture above and label
+- **The speaker, trigger and mode plugs are identical.** The board has no room for their names, so use the pictures here and label
   your cables. The battery has 3 pins and the LEDs have 4.
 
 > [!CAUTION]
 > **Check the battery plug's polarity with a meter before connecting it.** The board has **no reverse-battery protection**, so a
 > reversed battery can damage it. On the back, the **+** below the battery connector and the **-** beside it, level with
 > pin 3, show how the board is wired, not how your plug is wired. The small triangle near the **-** is only the charger's pin 1
-> mark. **No battery plug has been checked against this board.**
+> mark.
+
+### Pins of each connector
+
+Close-ups of the back, seen the same way as the picture above, with the antenna at the top. The left column shows the
+connectors on the left edge, and the right column shows those on the right edge. The small picture beside each close-up
+shows where it is on the board.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/pins-led.png" width="400"
+         alt="LED connector J6 on the left edge, top. From the antenna end down: pin 1 5 V, pin 2 CI (clock, or a second 3-wire strip), pin 3 DI (data), pin 4 ground."></td>
+    <td width="50%"><img src="docs/images/pins-speaker.png" width="400"
+         alt="Speaker connector J5 on the right edge, top. From the antenna end down: pin 2 speaker minus, pin 1 speaker plus."></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/pins-trigger.png" width="400"
+         alt="Trigger connector J3 on the left edge, below the LED connector. From the antenna end down: pin 1 signal, pin 2 ground."></td>
+    <td><img src="docs/images/pins-mode.png" width="400"
+         alt="Mode connector J4 on the right edge, middle. From the antenna end down: pin 2 ground, pin 1 signal."></td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <b>Colours</b><br>
+      Red: power (5 V, battery +)<br>
+      Black: ground<br>
+      Blue: signal or speaker<br>
+      Grey: not connected
+    </td>
+    <td><img src="docs/images/pins-battery.png" width="400"
+         alt="Battery connector J2 on the right edge, bottom. From the antenna end down: pin 3 battery minus, pin 2 not connected, pin 1 battery plus."></td>
+  </tr>
+</table>
+
+The dots are on the board's solder pads, from the board file. The pins are numbered as on the board. A plug's own markings
+may differ.
 
 ## How the board works
 
@@ -86,7 +157,8 @@ The board uses a *soft-power latch*: a transistor (Q1) that connects power to th
 USB power also turns the board on. **The board cannot turn off while USB is connected.**
 
 Simulations set the latch's component values, so that turning on does not draw too much current and the board stays off
-when it should, up to about 65 C. The results still need checking on a real board ([docs/STATUS.md](docs/STATUS.md)).
+when it should, up to about 65 C. The latch works on the built boards. The 65 C limit and the off current come from the
+simulations, not from measurements.
 
 ### Power
 
@@ -159,11 +231,17 @@ The processor sends digital audio over I2S to a MAX98357A class-D amplifier, whi
 
 ### LED output
 
-The output is for **APA102** LEDs and compatible types, which use separate clock and data wires. It is planned for 5 to 10 LEDs.
+The output is for **4-wire APA102-type LEDs** (APA102, SK9822, HD107S), which use separate clock and data wires. It is planned
+for 5 to 10 LEDs. These are the only LEDs that have been used on the board so far.
+
+**3-wire WS2812-type LEDs** (WS2812B, WS2813, WS2811, SK6812, SK6812 RGBW) are supported by the firmware but **have not been
+tested on the board.** Connect 5 V to pin 1, the strip's data in to pin 3 (DI) and ground to pin 4. Pin 2 (CI) can drive a
+second 3-wire strip. Choose the type with the console's `led.type` command or the firmware's `NERF_LED_TYPE` setting. The
+phone page offers only APA102 for now ([firmware/components/leds](firmware/components/leds/README.md)).
 
 - **Power:** a TPS61023 boost converter makes about 5 V. Setting `LED_EN` low disconnects the LEDs' power, so there is no separate
   LED switch. LED power stays off during startup and reset.
-- **Clock and data:** an SN74LVC2T45 raises both signals from 3.3 V to 5 V, because APA102s need a high level of at least about
+- **Clock and data:** an SN74LVC2T45 raises both signals from 3.3 V to 5 V, because 5 V LEDs need a high level of at least about
   3.5 V. Each line also has a 100 ohm series resistor and ESD protection.
 - **Turning off:** firmware should hold clock and data low before turning off LED power.
 - **Limits:** a dead short on the 5 V output is limited to about 0.35 A, but **a smaller overload is not limited to a safe
@@ -184,14 +262,15 @@ Every input has ESD protection.
 
 ### Motion sensing
 
-A Bosch BMI270 combines a 3-axis accelerometer and a 3-axis gyroscope. The firmware could use it to detect movements such as
-recoil, racking or holstering. It connects over I2C at address `0x68`, and it can alert the processor through `IMU_INT`.
+A Bosch BMI270 combines a 3-axis accelerometer and a 3-axis gyroscope. The firmware uses it to detect movements such as
+recoil, racking or holstering, and the phone page can show its readings. It connects over I2C at address `0x68`, and it can alert the processor through `IMU_INT`.
 After every power-up or soft reset, the firmware must load Bosch's 8 KB configuration file into it.
 
 ### USB and programming
 
-USB-C connects directly to the ESP32-S3 for programming and data. The data lines have ESD protection. Firmware
-could also use USB to let users copy sound files onto the board.
+USB-C connects directly to the ESP32-S3 for programming and data. The data lines have ESD protection. The firmware shows
+the board as a USB drive, for sounds and profiles, and as a USB serial console. To update the firmware, copy `firmware.bin` to
+the drive's `system` folder ([firmware/components/usbdev](firmware/components/usbdev/README.md)).
 
 To put the ESP32-S3 into bootloader mode, use either method:
 
@@ -208,13 +287,13 @@ To put the ESP32-S3 into bootloader mode, use either method:
 | [pcb/](pcb/) | KiCad 10 project. Its schematic and board files are generated, so [do not edit them by hand](docs/schematic.md#changing-it) |
 | [design.py](design.py) and [board.yaml](board.yaml) | The circuit, and the board's size, placement and design rules |
 | [docs/schematic.md](docs/schematic.md) | Schematic guide and GPIO table |
-| [web/index.html](web/index.html) and [docs/blocks.md](docs/blocks.md) | Profile builder (pages of blocks, in Blockly) and PC simulator (prototype): what the lights and sounds do for each button and motion. With a board connected over Bluetooth it sends the profile and its sounds, runs pages and start blocks on the board, shows which block each running page is at, and can send each edit live. Sounds are trimmed, levelled and sent as IMA ADPCM (a quarter of the size), and a Library panel adds shared sounds and profile packs ([blaster-fx-sounds](https://github.com/xtopher88/blaster-fx-sounds), not published yet). [docs/modes.md](docs/modes.md) is the earlier format, modes and rules |
+| [web/index.html](web/index.html) and [docs/blocks.md](docs/blocks.md) | [Published](https://xtopher88.github.io/nerf_board/). Profile builder (pages of blocks, in Blockly) and PC simulator (prototype): what the lights and sounds do for each button and motion. With a board connected over Bluetooth it sends the profile and its sounds, runs pages and start blocks on the board, shows which block each running page is at, and can send each edit live. Sounds are trimmed, levelled and sent as IMA ADPCM (a quarter of the size), and a Library panel adds shared sounds and profile packs ([blaster-fx-sounds](https://github.com/xtopher88/blaster-fx-sounds), not published yet). [docs/modes.md](docs/modes.md) is the earlier format, modes and rules |
 | [web/phone.html](web/phone.html) | Phone page: connect to a board over Bluetooth and change its setup (LEDs, mounting), sounds and profiles, watch its sensors, and run and watch the profile on it. Its Sounds tab trims, levels and converts sounds, and has the same Library. [Published](https://xtopher88.github.io/nerf_board/phone.html); `?demo` runs it with no board |
 | [docs/rev-b.md](docs/rev-b.md) | What changed for the small board, and how small it can go |
 | [docs/part-selection.md](docs/part-selection.md) | Revision A's part choices. They still apply to the parts both revisions use |
 | [docs/rev-a/](docs/rev-a/) | Revision A's status, layout, ordering and to-do notes |
 | [docs/floor-plan.md](docs/floor-plan.md) | Placement and routing notes |
-| [docs/STATUS.md](docs/STATUS.md) and [docs/TODO.md](docs/TODO.md) | Current progress and open work |
+| [docs/STATUS.md](docs/STATUS.md) and [docs/TODO.md](docs/TODO.md) | Status and open work. Most of STATUS.md is from before the boards were built (2026-12-01): see [Status](#status) for where the board is now |
 | [docs/original-concept.md](docs/original-concept.md) | The first concept, which is out of date but kept for reference |
 
 The board is built with a separate tool, `kicad_builder`, and a shared KiCad parts library. Neither is included here, so

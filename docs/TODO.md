@@ -2,6 +2,16 @@
 
 Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a/TODO.md). Many of its prototype tests still apply.
 
+**The first boards have been built (tested since 2026-12-10), and every feature of the board works.** Most of this list was written
+before the order. An item still open here is not recorded as done: tick it when it is confirmed.
+
+## Not tested yet
+
+- [ ] **3-wire WS2812-type LEDs.** Only 4-wire APA102-type LEDs have been used. Try a WS2812B or SK6812 strip with its data on J6 pin 3
+  (DI), check the pulse timings after the level shifter ([leds README](../firmware/components/leds/README.md#to-measure-on-hardware), item 5),
+  then a second strip on pin 2 (CI).
+- [ ] Offer the 3-wire types on the phone page's Setup tab. It offers only APA102 for now.
+
 ## Safety: before connecting a battery
 
 - [ ] **Check the new battery plug's polarity with a meter.** It is a different connector from revision A's, so the earlier polarity check does
@@ -59,7 +69,9 @@ Read [STATUS.md](STATUS.md) first. Revision A's list is in [rev-a/TODO.md](rev-a
 - [ ] Clock and data at the far end of the LED cable, at the intended speed.
 - [ ] Bluetooth range in the prop.
 
-## Before ordering
+## Before ordering again
+
+These were open before the first order. Check them again before the next one.
 
 - [ ] **Look at the battery marks again.** The - is level with pin 3, but the charger's pin 1 triangle is close to it. There is no other clear space,
   so moving it further away means moving parts.
@@ -83,19 +95,19 @@ The proposed feature set, structure and order of work are in [firmware-plan.md](
 How the lights and sounds react to the buttons and motion is proposed in [modes.md](modes.md) (2026-12-07), with a profile builder and
 simulator in [web/index.html](../web/index.html) that runs on a PC with no hardware. M3 (LED groups), M4 (calibrated mounting) and M5 (one
 C++ engine) are decided; M1, M2, M6 and M7 are open. The engine is in [firmware/components/engine](../firmware/components/engine/README.md)
-(2026-12-08), tested on the PC and running in the page, but not yet connected to the drivers.
+(2026-12-08). It is tested on the PC, runs in the pages, and runs on the board since 2026-12-15.
 
-The first drivers and the hardware test commands are in [firmware/](../firmware/README.md) (started 2026-12-03). They build
-but have not run on hardware. Each component's README lists what to check on a board. Two latch choices are open
-(D13, D14 in the plan).
+The firmware is in [firmware/](../firmware/README.md) (started 2026-12-03). It runs on the revision B boards since 2026-12-10, and
+every feature of the board has been checked with it. Each component's README lists the detailed checks and measurements. Two latch
+choices are open (D13, D14 in the plan).
 
-- [ ] **Limit the LED current.** Start at 0.4 A in total ([rev-b.md](rev-b.md#how-much-led-current)).
-- [ ] Use SPI for the LEDs: `LED_CLK` on GPIO7 and `LED_DATA` on GPIO15. Set `LED_EN` (GPIO11) high to turn on the 5 V, and
+- [x] **Limit the LED current.** Start at 0.4 A in total ([rev-b.md](rev-b.md#how-much-led-current)). The `leds` limiter: 400 mA on battery, 150 mA on USB.
+- [x] Use SPI for the LEDs: `LED_CLK` on GPIO7 and `LED_DATA` on GPIO15. Set `LED_EN` (GPIO11) high to turn on the 5 V, and
   **hold clock and data low before turning it off.**
 - [ ] Map the motion sensor's axes. It is on the back, and its position and angle have changed since revision A. The calibration
   (`imu.mount` in `config.json`) corrects any angle, but check its result on a real board: tip the nose up and the pitch should rise.
-- [ ] Connect the engine to the drivers ([engine README](../firmware/components/engine/README.md#using-it-on-the-board-to-do)): load
+- [x] Connect the engine to the drivers (done 2026-12-15, `main/player.cpp`; [engine README](../firmware/components/engine/README.md#using-it-on-the-board)): load
   `config.json` and the profile, `inputs.cpp` onto `ButtonFsm` (no release for the turn-on pull), `imu.cpp` onto the engine's mounting and
   filter (fixes the pitch sign), and the LED frame loop.
 - [ ] CI on GitHub Actions: `host_test.py`, `fw_pins.py --check`, `web_embed.py --check`, and an `idf.py build`.
-- [ ] Follow revision A's rules for `PWR_HOLD` ([rev-a/STATUS.md](rev-a/STATUS.md), "For the firmware").
+- [x] Follow revision A's rules for `PWR_HOLD` ([rev-a/STATUS.md](rev-a/STATUS.md), "For the firmware").

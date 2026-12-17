@@ -1,7 +1,8 @@
 # Firmware plan
 
-Started 2026-12-03. **The first drivers and the hardware test commands are in [`firmware/`](../firmware/README.md)** (started 2026-12-03,
-not yet run on hardware). The rest of this page is a proposal: the feature set, how the firmware could be built, and the order in which
+Started 2026-12-03. **The firmware is in [`firmware/`](../firmware/README.md)** (started 2026-12-03). It runs on the revision B boards since
+2026-12-10, and every feature of the board has been checked with it. Only 4-wire APA102-type LEDs have been used; 3-wire
+WS2812-type LEDs have not been tested. The rest of this page is a proposal: the feature set, how the firmware could be built, and the order in which
 to build it while the board is designed, ordered and assembled. Nothing here is decided until it is in [Decisions](#13-decisions-for-the-owner).
 
 The pin numbers come from `MCU_PINS` in `design.py` ([schematic.md](schematic.md#module-pins)). The hardware rules for the firmware come from
@@ -664,6 +665,9 @@ This is the main work while waiting for the board. Each driver gets a console co
 **Done when** a profile can be edited and a sound uploaded from Chrome, over USB and over Bluetooth.
 
 ### Phase 7: bring-up on the real board
+
+**Started 2026-12-10.** Every feature of the board works. 3-wire WS2812-type LEDs have not been tested. The measurements below
+are not recorded as done.
 
 1. First, the safety items in [TODO.md](TODO.md#safety-before-connecting-a-battery).
 2. Then the firmware's measurements:

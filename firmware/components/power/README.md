@@ -178,7 +178,8 @@ Status keys: `power`, `inputs`, `status_led`.
 
 ## To check on hardware
 
-None of this has run on hardware yet. It has only been built.
+The latch, the turn-off order, the battery and charger readings, the switches and the status LED work on the revision B board
+(December 2026). This list was written before the boards were built. Which of its detailed measurements have been done is not recorded here.
 
 **Dev kit (ESP32-S3-DevKitC-1, N16R8):**
 

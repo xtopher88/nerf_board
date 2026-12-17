@@ -1,7 +1,8 @@
 # Checking the board in JLCPCB (revision B)
 
-**These are draft files for checking JLC's quote and placement preview. Do not order from them yet.** Some checks and decisions are still
-open, and `checks.release` is off ([TODO.md](TODO.md)).
+**The first revision B boards have been built, and every feature of the board has been checked on them** ([README](../README.md#status)).
+This page was written before that order. Its notes and the open items in [TODO.md](TODO.md#before-ordering-again) still apply to the next
+order, and `checks.release` is still off.
 
 ## Files
 

@@ -8,7 +8,8 @@ Three components work together:
   serial port, and the restart into the ROM bootloader for esptool.
 - `fwupdate`: firmware update by copying `firmware.bin` to the drive, and the rollback check after an update.
 
-**Nothing here has been run on hardware yet.** It builds. The list of things to check is at the end.
+**Runs on the revision B board:** the USB drive, the USB serial console and firmware update by file are used with it. The
+list of things to check is at the end.
 
 ## The two USB modes
 
@@ -230,7 +231,7 @@ Firmware flashed with esptool is not on probation, so the call does nothing then
 
 ## To check on hardware
 
-None of this has run on a board or a dev kit.
+The drive, the console and firmware update by file work on the revision B board (December 2026). This list was written before the boards were built. Which of its detailed measurements have been done is not recorded here.
 
 1. **The drive appears** on Windows (and macOS or Linux if at hand) with the label `NERF` and the three folders.
    First boot formats it: check the log line and the time it takes.
