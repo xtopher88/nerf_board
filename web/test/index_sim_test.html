@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- index.html's block editor and simulator: the examples load into the blocks and run, renames follow into the blocks,
-     "play and wait until done" waits for the page's own sound, format 1 is refused. Serve web/ and open
+     "play and wait until done" waits for the page's own sound, format 1 is refused, loaded sounds are kept in IndexedDB. Serve web/ and open
      http://localhost:8000/test/index_sim_test.html, or: py -3 tools/web_test.py index_sim
      The result is in #result: "PASS n checks" or the failures. -->
 <html><head><meta charset="utf-8"><title>index.html simulator test</title></head>
@@ -107,6 +107,94 @@ f.onload = async () => {
       check(E(`BfxBlocks.same(ED.blocks.profile(), EXAMPLES.${k})`), `${k}: the blocks compile back to it`);
     }
     E("setProfile(clone(EXAMPLES.rifle))");
+
+    // Loaded sounds are kept in this browser with the profile's name (IndexedDB), and come back with it.
+    const wav = E('BfxSound.placeholderWav("zap.wav")');
+    await E(`importFiles([new File([BfxSound.placeholderWav("zap.wav")], "My Zap.wav", { type: "audio/wav" })])`);
+    await until(() => E('Snd.files.has("my zap.wav")'), 5000, 'sound loaded');
+    let kept = [];
+    for (let t = 0; t < 30 && !kept.length; t++) { kept = await E('SndStore.all("Rifle")'); await sleep(100); }
+    check(kept.length === 1 && kept[0].name === 'My Zap.wav' && kept[0].data.length === wav.length, `kept in IndexedDB under "Rifle" (${kept.map(k => k.name)})`);
+    E("setProfile(clone(EXAMPLES.blank)); Snd.files.clear(); Snd.lib.clear()");
+    check((await E('SndStore.all(profileKey())')).length === 0, 'another profile has none of them');
+    E("setProfile(clone(EXAMPLES.rifle))");
+    await until(() => E('Snd.files.has("my zap.wav")'), 5000, 'the sound comes back with the profile');
+    E("SndStore.remove('Rifle', 'my zap.wav'); Snd.files.clear(); Snd.lib.clear()");
+
+    // An IMA ADPCM file loads and plays in the simulator (decoded by sound.js); ✂ trims and levels a loaded sound.
+    const pad = new Float32Array(22050); for (let i = 5000; i < 15000; i++) pad[i] = 0.2 * Math.sin(i / 5);
+    w.__ad = E('BfxSound.encodeAdpcm')(pad);
+    await E(`importFiles([new File([__ad], "fire1.wav", { type: "audio/wav" })])`);
+    await until(() => E('Snd.files.has("fire1.wav")'), 5000, 'ADPCM sound loaded');
+    check(E('Snd.lib.get("fire1.wav").length') === 22050 && /IMA ADPCM/.test(E('Snd.files.get("fire1.wav").desc')) && !E('Snd.files.get("fire1.wav").warn'), `an ADPCM file decodes for the simulator (${E('Snd.files.get("fire1.wav").desc')})`);
+    E("ED.tab = 'sounds'; renderEditor()");
+    const cut = [...doc.querySelectorAll('table.snd button')].find(b => b.textContent === '✂');
+    check(!!cut, 'a ✂ button for a loaded sound'); if (cut) cut.click();
+    await until(() => doc.querySelector('#edBody .bfxprep'), 5000, 'the prepare card');
+    check(Math.abs(E('ED.prep.it.start') - 4780) < 150 && Math.abs(E('ED.prep.it.end') - 15220) < 150, `the silence is trimmed (${E('ED.prep.it.start')}..${E('ED.prep.it.end')})`);
+    E("ED.prep.it.level = 'peak'; ED.prep.it.peakDb = -3");
+    [...doc.querySelectorAll('#edBody button')].find(b => b.textContent === 'Apply').click();
+    await until(() => !E('ED.prep') && E('Snd.files.get("fire1.wav").orig'), 5000, 'applied');
+    const fd = E('Snd.files.get("fire1.wav")'), fw = E('BfxSound.decodeWav')(fd.data), fl = E('BfxSound.levels')(fw.pcm);
+    check(fd.data.length === E(`BfxSound.size(${fw.frames})`) && Math.abs(fw.frames - 10440) < 300 && Math.abs(20 * Math.log10(fl.peak) + 3) < 0.3,
+      `applied: ${fw.frames} frames, peak ${(20 * Math.log10(fl.peak)).toFixed(2)} dB, kept as ${fd.data.length} bytes of ADPCM`);
+    check(fd.board === fd.data && fd.orig.length === w.__ad.length, 'Send sends it as it is; the file as loaded is kept for ✂ again');
+
+    // The Library, from a folder (a checkout of blaster-fx-sounds): add a sound as one the profile names; install a pack.
+    const enc = new w.TextEncoder(), zap = E('BfxSound.placeholderWav("zap.wav")');
+    const ix = { format: 'blaster-fx-sounds/1', sounds: [{ id: 'zap-01', name: 'Zap 1', tags: ['fire'], ms: 220, rate: 22050, encoding: 'ima-adpcm', bytes: zap.length, author: 'generated', licence: 'CC0-1.0', file: 'sounds/zap-01.wav' }],
+      packs: [{ id: 'mini', name: 'Mini pack', licence: 'CC0-1.0', profile: 'packs/mini/profile.json', sounds: { 'pew.wav': 'zap-01' } }] };
+    const prof = { format: 'blaster-fx-profile/2', name: 'Mini pack', main: { idle: 'Ready', starts: [{ on: 'trigger.press', page: 'Fire' }] },
+      pages: { Ready: { kind: 'state', priority: 1, do: [] }, Fire: { kind: 'state', priority: 3, do: [{ sound: 'pew.wav' }] } } };
+    const ff = (p, data) => ({ webkitRelativePath: `lib/${p}`, name: p.split('/').pop(), text: async () => new TextDecoder().decode(data), arrayBuffer: async () => data.slice().buffer });
+    await E('BfxLib.loadFolder')([ff('index.json', enc.encode(JSON.stringify(ix))), ff('sounds/zap-01.wav', zap), ff('packs/mini/profile.json', enc.encode(JSON.stringify(prof)))]);
+    E('renderEditor()');
+    const lib = doc.querySelector('#edBody .bfxlib'), row = lib && lib.querySelector('.snd');
+    check(row && /Zap 1/.test(row.textContent) && /CC0-1.0, generated/.test(row.textContent), 'the Library lists the sound with its licence and author');
+    const asSel = row.querySelector('select');
+    check([...asSel.options].some(o => o.value === 'fire2.wav'), 'it can be added as one of the profile\'s sounds');
+    asSel.value = 'fire2.wav'; row.querySelector('button:last-child').click();
+    await until(() => E('Snd.files.has("fire2.wav")'), 5000, 'library sound added');
+    check(E('Snd.files.get("fire2.wav").data.length') === zap.length, 'added as fire2.wav, the profile\'s own name: Send sends it');
+    let kept2 = [];
+    for (let t = 0; t < 30 && !kept2.some(k => k.name === 'fire2.wav'); t++) { kept2 = await E('SndStore.all("Rifle")'); await sleep(100); }
+    check(kept2.some(k => k.name === 'fire2.wav'), 'and kept in this browser with the profile');
+    [...doc.querySelectorAll('#edBody .bfxlib button')].find(b => b.textContent === 'Install').click();
+    await until(() => E('P.name') === 'Mini pack' && E('Snd.files.has("pew.wav")'), 5000, 'pack installed');
+    check(E('Snd.files.get("pew.wav").data.length') === zap.length && E('Eng.issues.filter(i => i.level === "error").length') === 0, 'Install opens the pack with its sounds');
+    for (const k of ['fire1.wav', 'fire2.wav']) E(`SndStore.remove('Rifle', '${k}')`);
+    E("SndStore.remove('Mini_pack', 'pew.wav'); Snd.files.clear(); Snd.lib.clear(); ED.tab = 'blocks'; setProfile(clone(EXAMPLES.rifle))");
+
+    // Watch: simulator. The running page's block is outlined, with a label; start blocks flash when they fire, red when
+    // refused; the panel shows variables and events. No board: no "Run on board", no "Watch: board", no Live.
+    E("ED.tab = 'blocks'; renderEditor()");
+    const pick = $('#edBlocks .bfx-watchpick');
+    check(pick && [...pick.options].map(o => o.value).join() === ',sim', 'Watch: off, simulator (no board)');
+    check(!doc.querySelector('#edBlocks .bfx-live'), 'no Live without a board');
+    pick.value = 'sim'; pick.dispatchEvent(new w.Event('change'));
+    E('power(true)');
+    await until(() => E('ST().on') && E('ST().state') === 'Ready', 6000, 'on, Ready');
+    await until(() => /ammo \d+/.test($('#edBlocks .bfx-watch').textContent), 3000, 'the panel shows the variables');
+    E("ED.blocks.show('Reload')");
+    check(![...doc.querySelectorAll('#edBlocks .bfx-bar button')].some(b => b.textContent === '▶ Run on board'), 'no "Run on board" without a board');
+    [...doc.querySelectorAll('#edBlocks .bfx-bar button')].find(b => b.textContent === '▶').click();
+    await until(() => doc.querySelector('#edBlocks .bfx-run-0, #edBlocks .bfx-run') && doc.querySelector('#edBlocks .bfx-lbl'), 3000, 'the running block');
+    check(/waiting \d+ ms/.test(doc.querySelector('#edBlocks .bfx-lbl').textContent), 'the label: ' + doc.querySelector('#edBlocks .bfx-lbl').textContent);
+    // Fire (priority 3) while Reload (4) runs: refused, red. After Reload: fired, green.
+    E("ED.blocks.show('')");
+    const fi = E("P.main.starts.findIndex(s => s.page === 'Fire')"), ids = E('BfxBlocks.startIds(Blockly.serialization.workspaces.save(ED.blocks.ws))');
+    const cls = () => E(`[...ED.blocks.ws.getBlockById(${JSON.stringify(ids[fi])}).getSvgRoot().classList].join(' ')`);
+    E("Eng.startPage('Reload')");
+    E(`ED.blocks.fire(${JSON.stringify(ids[fi])})`);
+    await until(() => /bfx-refused/.test(cls()), 2000, 'refused flash');
+    await until(() => !E("ST().running.includes('Reload')"), 3000, 'Reload ends');
+    E(`ED.blocks.fire(${JSON.stringify(ids[fi])})`);
+    await until(() => /bfx-fired/.test(cls()), 2000, 'fired flash');
+    await until(() => /ammo = \d+/.test($('#edBlocks .bfx-tl').textContent), 2000, 'the timeline');
+    $('#edBlocks .bfx-bar button[title^="Stop every page"]').click();
+    pick.value = ''; pick.dispatchEvent(new w.Event('change'));
+    check($('#edBlocks .bfx-watch').hidden && !doc.querySelector('#edBlocks .bfx-run'), 'Watch off: no panel, no outline');
+    E('power(false)');
   } catch (e) { check(false, `threw: ${e.stack || e}`); }
   check(!errors.length, 'no page errors: ' + errors.join('; '));
   out.push(fails ? `${fails} of ${checks} checks failed` : `PASS ${checks} checks`);

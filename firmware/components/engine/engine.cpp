@@ -204,7 +204,9 @@ void Engine::assign(const Block& b, const Ctx& c) {
         const long long span = static_cast<long long>(d.max) - d.min + 1;
         n = d.min + (((n - d.min) % span) + span) % span;
     }
+    const int32_t was = v;
     v = static_cast<int32_t>(std::max<long long>(d.min, std::min<long long>(d.max, n)));
+    if (v != was) sink_.var(c.now, b.var, v);
 }
 
 // ---- Sounds ----
@@ -587,7 +589,9 @@ void Engine::settle(int64_t t) {
             becomes_[i] = v;
             if (v && !was) {
                 std::vector<int> started;
-                if (begin_page(s.page, s.restart, t)) started.push_back(s.page);
+                const bool ok = begin_page(s.page, s.restart, t);
+                sink_.start(t, static_cast<int>(i), ok);
+                if (ok) started.push_back(s.page);
                 sink_.event(t, "becomes", started);
                 more = true;
             }
@@ -619,10 +623,13 @@ void Engine::fire(const EventRef& e, int64_t t) {
         if (th.used && th.wait == Wait::Event && th.order <= before && th.block && matches(th.block->event, e)) ready(k);
     }
     std::vector<int> started;
-    for (const auto& s : p_.starts) {
+    for (size_t i = 0; i < p_.starts.size(); ++i) {
+        const Start& s = p_.starts[i];
         if (!matches(s.event, e)) continue;
         if (s.has_cond && !truthy(eval(s.cond, Ctx{t, t}))) continue;
-        if (begin_page(s.page, s.restart, t)) started.push_back(s.page);
+        const bool ok = begin_page(s.page, s.restart, t);
+        sink_.start(t, static_cast<int>(i), ok);
+        if (ok) started.push_back(s.page);
     }
     std::string n = event_name(p_, e);
     if (e.ev == Ev::Held || e.ev == Ev::Idle) n += " " + std::to_string(e.ms) + "ms";
@@ -748,6 +755,179 @@ void Engine::start_page(int i, int64_t now) {
     if (!on_ || stopping_) return;
     begin_page(i, true, now, true);
     settle(now);
+}
+
+// ---- By hand ----
+
+bool Engine::inject(const std::string& name, int64_t now, std::string* err) {
+    auto fail = [&](const std::string& why) {
+        if (err) *err = why;
+        return false;
+    };
+    // "trigger.held 1200" or "trigger.held 1200ms": a time after the name
+    std::string ev = name;
+    uint32_t ms = 0;
+    const size_t sp = name.find(' ');
+    if (sp != std::string::npos) {
+        ev = name.substr(0, sp);
+        std::string n = name.substr(sp + 1);
+        if (n.size() > 2 && n.compare(n.size() - 2, 2, "ms") == 0) n.resize(n.size() - 2);
+        if (n.empty() || n.find_first_not_of("0123456789") != std::string::npos || n.size() > 9)
+            return fail("the time after the name should be ms, such as \"trigger.held 1200\"");
+        ms = static_cast<uint32_t>(std::stoul(n));
+    }
+    EventRef e;
+    if (!parse_event(p_, ev, e)) return fail("no such event: " + ev);
+    if (e.ev == Ev::Shutdown) return fail("shutdown happens when the board turns off: use a turn-off block");
+    if (e.ev == Ev::Becomes) return fail("becomes happens when its condition turns true");
+    advance(now);
+    if (!on_ || stopping_) return fail("the engine is off");
+    const int b = e.arg & 1;
+    switch (e.ev) {
+        case Ev::Press: button(static_cast<Button>(b), ButtonEvent::Press, now); break;
+        case Ev::Release: button(static_cast<Button>(b), ButtonEvent::Release, now); break;
+        case Ev::Click: button(static_cast<Button>(b), ButtonEvent::Click, now); break;
+        case Ev::Double: button(static_cast<Button>(b), ButtonEvent::Double, now); break;
+        case Ev::Held:
+        case Ev::Idle: {
+            std::vector<uint32_t> times = e.ev == Ev::Held ? held_ms_[b] : idle_ms_;
+            if (ms) times.assign(1, ms);
+            if (times.empty()) times.push_back(e.ev == Ev::Held ? p_.timing.hold_ms : 0);
+            for (uint32_t x : times) {
+                if (e.ev == Ev::Held) activity(now);
+                else idle_ = true;
+                fire(EventRef{e.ev, e.arg, x}, now);
+            }
+            break;
+        }
+        case Ev::Motion:
+        case Ev::MotionEnd:
+            activity(now);
+            fire(e, now);
+            break;
+        default: fire(e, now); break;
+    }
+    settle(now);
+    return true;
+}
+
+bool Engine::fire_start(int i, int64_t now, std::string* err) {
+    auto fail = [&](const std::string& why) {
+        if (err) *err = why;
+        return false;
+    };
+    int k = -1;  // i is the place in the file; a start block with a problem was left out of p_.starts
+    for (size_t j = 0; j < p_.starts.size(); ++j)
+        if (p_.starts[j].index == i) k = static_cast<int>(j);
+    if (k < 0) return fail("no such start block");
+    advance(now);
+    if (!on_ || stopping_) return fail("the engine is off");
+    const Start& s = p_.starts[static_cast<size_t>(k)];
+    if (s.has_cond && !truthy(eval(s.cond, Ctx{now, now}))) return fail("its condition is false");
+    if (s.event.ev == Ev::Held || s.event.ev == Ev::Click || s.event.ev == Ev::Double || s.event.ev == Ev::Press ||
+        s.event.ev == Ev::Motion || s.event.ev == Ev::MotionEnd)
+        activity(now);
+    const bool ok = begin_page(s.page, s.restart, now);
+    sink_.start(now, k, ok);
+    settle(now);
+    if (!ok) return fail("its page was not started (a page of higher priority is running, or 8 are)");
+    return true;
+}
+
+bool Engine::set_var(int i, int32_t value, int64_t now) {
+    if (i < 0 || i >= static_cast<int>(vars_.size())) return false;
+    advance(now);
+    const VarDef& d = p_.vars[static_cast<size_t>(i)];
+    int32_t& v = vars_[static_cast<size_t>(i)];
+    const int32_t was = v;
+    v = std::max(d.min, std::min(d.max, value));
+    if (v != was) sink_.var(now, i, v);
+    if (on_) settle(now);
+    return true;
+}
+
+bool Engine::halt_page(int page, int64_t now) {
+    advance(now);
+    const int ti = thread_of_page(page);
+    if (ti < 0 || !on_) return false;
+    if (ti == state_thread_) state_page_ = state_thread_ = -1;
+    stop_page(page, ti, now);
+    settle(now);
+    return true;
+}
+
+void Engine::stop_all(int64_t now) {
+    advance(now);
+    for (int k = 0; k < kMaxThreads; ++k)
+        if (threads_[k].used && threads_[k].parent < 0) {
+            const int page = threads_[k].page;
+            kill(k);
+            sink_.page(now, page, PageEvent::Stop);
+        }
+    state_page_ = state_thread_ = -1;
+    stop_sounds("all", now);
+    lights_.clear();
+    if (on_) settle(now);
+}
+
+std::string Engine::path_of(int ti) const {
+    const Thread& th = threads_[ti];
+    std::string out;
+    const std::vector<Block>* root = th.depth ? th.stack[0].list : nullptr;
+    if (th.parent >= 0) {
+        // A branch: the parent's path (to its together block), then which branch.
+        const Thread& pt = threads_[th.parent];
+        out = path_of(th.parent);
+        if (pt.block && pt.block->kind == BlockKind::Together)
+            for (size_t i = 0; i < pt.block->branches.size(); ++i)
+                if (&pt.block->branches[i] == root) out += ".together." + std::to_string(i);
+    } else {
+        out = "do";
+    }
+    for (int k = 0; k < th.depth; ++k) {
+        const Frame& f = th.stack[k];
+        if (f.list->empty()) break;
+        const bool top = k == th.depth - 1;
+        uint32_t i = top && th.wait == Wait::Ready ? f.pc : (f.pc ? f.pc - 1 : 0);
+        if (i >= f.list->size()) i = static_cast<uint32_t>(f.list->size() - 1);
+        const Block& b = (*f.list)[i];
+        out += "." + std::to_string(b.src);
+        if (top) break;
+        const std::vector<Block>* next = th.stack[k + 1].list;
+        if (next == &b.body) out += b.kind == BlockKind::If ? ".then" : ".do";
+        else if (next == &b.other) out += ".else";
+        else break;
+    }
+    return out;
+}
+
+std::vector<ThreadView> Engine::snapshot(int64_t now) const {
+    std::vector<ThreadView> out;
+    auto add = [&](int k) {
+        const Thread& th = threads_[k];
+        ThreadView v;
+        v.thread = k;
+        v.parent = th.parent;
+        v.page = th.page;
+        v.path = path_of(k);
+        switch (th.wait) {
+            case Wait::Ready: v.wait = "ready"; break;
+            case Wait::Time: v.wait = "time"; break;
+            case Wait::Event: v.wait = "event"; break;
+            case Wait::Cond: v.wait = "until"; break;
+            case Wait::Sound: v.wait = "sound"; break;
+            case Wait::Children: v.wait = "together"; break;
+        }
+        if (th.due >= 0 && th.wait != Wait::Ready && th.wait != Wait::Children) v.left_ms = std::max<int64_t>(0, th.due - now);
+        if (th.wait == Wait::Sound) v.sound = th.sound;
+        if (th.wait == Wait::Event && th.block) v.event = event_name(p_, th.block->event);
+        out.push_back(std::move(v));
+    };
+    for (int k = 0; k < kMaxThreads; ++k)
+        if (threads_[k].used && threads_[k].parent < 0) add(k);
+    for (int k = 0; k < kMaxThreads; ++k)
+        if (threads_[k].used && threads_[k].parent >= 0) add(k);
+    return out;
 }
 
 // ---- Time ----

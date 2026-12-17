@@ -307,11 +307,27 @@
     // A file or folder to a new name (file.rename). The board refuses if the new name is taken.
     rename(path, to) { return this.request('file.rename', { path, to }); }
     reboot() { return this.request('reboot'); }
+    // Turn the board off (power.off). The reply comes first: {profile (its shutdown blocks run first), usb (on USB the
+    // board stays in standby until USB goes or the trigger is pressed), after_ms (when it turns off)}.
+    powerOff() { return this.request('power.off'); }
     // The motion stream: hz 1 to 200 starts "imu" events, 0 stops them.
     imuStream(hz) { return this.request('imu.stream', { hz }); }
     // The sensors stream: true starts "sense" events (both buttons, battery, USB, charger) on each change, false stops
     // them. The reply holds the state now: {on, t, trigger, side, mv, pct, usb, charge}.
     senseStream(on) { return this.request('sense.stream', { on: !!on }); }
+    // The behaviour engine (main/player.cpp). Each reply holds {on, profile, state, snap} as engine.state does; snap is
+    // a trace snapshot (engine/trace.h). A page that is not there, or an event the profile has not, fails.
+    engineRun(page) { return this.request('engine.run', { page }); }
+    engineStop(page = 'all') { return this.request('engine.stop', { page }); }
+    engineEvent(name) { return this.request('engine.event', { name }); }
+    engineFire(start) { return this.request('engine.fire', { start: +start }); }   // one start block, by its place in main.starts
+    engineButton(button, down) { return this.request('engine.button', { button, down: !!down }); }   // 'trigger' or 'side'
+    engineSet(v, value) { return this.request('engine.set', { var: v, value: +value }); }
+    engineState() { return this.request('engine.state'); }
+    engineReload() { return this.request('engine.reload', {}, { timeoutMs: 30000 }); }
+    // The trace: true starts "trace" events {t, rec: [records], drop, snap} (at most 10 a second, a snapshot only
+    // when something changed); the reply holds {on, t, profile, snap}.
+    traceStream(on) { return this.request('trace.stream', { on: !!on }); }
     // Whole file to the board: chunks to <path>.part, then a commit with the size and CRC-32. The old file stays if
     // anything goes wrong. progress(sent, total) after each chunk's reply. opts.depth 2 sends the next chunk before the
     // last reply is back, so the radio works while the board writes flash: the board handles requests in order from a
@@ -352,6 +368,23 @@
       return out;
     }
     async getText(path) { return utf8d.decode(await this.get(path)); }
+    // The size and CRC-32 of a file on the board (file.stat): {size, crc32, dir}. null if there is no such file;
+    // undefined if the board's firmware has no file.stat (older than 2026-12-15).
+    async stat(path) {
+      const r = await this.request('file.stat', { path }, { check: false, timeoutMs: 20000 });
+      if (r.ok) return { size: r.size, crc32: r.crc32 >>> 0, dir: !!r.dir };
+      if (/no such file/.test(r.error || '')) return null;
+      if (/unknown op/.test(r.error || '')) return undefined;
+      throw new LinkError(`file.stat: ${r.error || 'failed'}`, r);
+    }
+    // put(), unless the board already has the same bytes there. Resolves to true if it sent the file.
+    async putIfChanged(path, data, progress, opts) {
+      if (typeof data === 'string') data = utf8.encode(data);
+      const st = await this.stat(path);
+      if (st && st.size === data.length && st.crc32 === crc32(data)) return false;
+      await this.put(path, data, progress, opts);
+      return true;
+    }
   }
 
   return { REQUEST, REPLY, EVENT, MAX_FRAME, crc16, crc32, cobsEncode, cobsDecode, mpPack, mpUnpack, frameEncode, FrameReader, Client, LinkError };

@@ -78,6 +78,49 @@ r1 = B.renameInProfile(pistol, 'sound', 'stun.wav', 'zap.wav');
 check(r1.pages.Stun.do[0].sound === 'zap.wav', 'a sound rename reaches "play"');
 check(B.same(pistol, examples.charge_pistol), 'renameInProfile leaves the profile it is given as it was');
 
+// Block paths (the engine's ThreadView::path) map to Blockly ids and back: every path pathIds gives leads, in the
+// compiled profile, to the block made from the block with that id.
+function withIds(ws, tag) { let n = 0; B.walkJsonBlocks(ws, b => { b.id = `${tag}-${n++}`; }); return ws; }
+function resolve(page, path) {
+  const parts = path.split('.');
+  let list = page[parts[0]], blk = null;
+  for (let i = 1; i < parts.length;) {
+    blk = list[+parts[i++]];
+    if (i >= parts.length) return blk;
+    const key = parts[i++];
+    list = key === 'together' ? blk.together[+parts[i++]] : blk[key];
+  }
+  return blk;
+}
+function blockById(ws, id) { let f = null; B.walkJsonBlocks(ws, b => { if (b.id === id) f = b; }); return f; }
+{
+  const doc = B.decompile(every);
+  for (const n of doc.order) withIds(doc.pages[n], n);
+  withIds(doc.main, 'main');
+  const P = B.compile(doc);
+  let paths = 0, deep = 0, branch = 0;
+  for (const n of doc.order) {
+    const map = B.pathIds(doc.pages[n]);
+    for (const [path, id] of Object.entries(map)) {
+      paths++; if (path.split('.').length > 2) deep++; if (path.includes('together')) branch++;
+      const one = JSON.parse(JSON.stringify(B.compile({ ...doc, order: [n], pages: { [n]: { blocks: { languageVersion: 0, blocks: [{ ...B.pageCanvas(n, 'state', 1).blocks.blocks[0],
+        inputs: { DO: { block: { ...blockById(doc.pages[n], id), next: undefined } } } }] } } } }).pages[n].do[0]));
+      check(B.same(resolve(P.pages[n], path), one), `${n} ${path} is the block ${id}: ${JSON.stringify(resolve(P.pages[n], path))} vs ${JSON.stringify(one)}`);
+    }
+  }
+  check(paths > 20 && deep > 3 && branch > 0, `paths checked: ${paths}, nested ${deep}, in branches ${branch}`);
+  check(B.idAt({ 'do.1': 'x' }, 'do.1.then.4') === 'x' && B.idAt({}, 'do.0') === null, 'idAt falls back to the enclosing block');
+  // Start blocks: compile's order (top to bottom, then left to right), whatever order the canvas lists them in.
+  const m = withIds(B.decompile(examples.rifle).main, 's');
+  const blocks = m.blocks.blocks;
+  [blocks[0].y, blocks[1].y] = [blocks[1].y, blocks[0].y];
+  blocks.reverse();
+  const ids = B.startIds(m), Pm = B.compile({ ...B.decompile(examples.rifle), main: m });
+  check(ids.length === Pm.main.starts.length && ids.every((id, i) => blocks.find(b => b.id === id).fields.PAGE === Pm.main.starts[i].page),
+    'startIds in the compiled order');
+  check(B.waitText({ wait: 'time', left: 350 }) === 'waiting 350 ms' && B.waitText({ wait: 'sound', sound: 3 }) === 'waiting for sound', 'wait labels');
+}
+
 // The compiled examples load in the engine without an issue.
 const BlasterEngine = require('../engine.js');
 BlasterEngine().then(M => {
@@ -86,6 +129,21 @@ BlasterEngine().then(M => {
   for (const [name, P] of Object.entries(examples)) {
     const r = JSON.parse(load(JSON.stringify(B.compile(B.decompile(P))), cfg));
     check(r.ok && r.issues.length === 0, `${name} compiled loads cleanly: ${JSON.stringify(r.issues)}`);
+  }
+  // The engine's own paths land on the right blocks: the rifle's Fire page, waiting in its burst.
+  {
+    const api = { power: M.cwrap('bfx_power', null, ['number', 'number']), advance: M.cwrap('bfx_advance', null, ['number']),
+      inject: M.cwrap('bfx_inject', 'string', ['string', 'number']), trace: M.cwrap('bfx_trace', 'string', ['number', 'number']),
+      setVar: M.cwrap('bfx_set_var', 'number', ['string', 'number', 'number']), drain: M.cwrap('bfx_drain', 'string', []) };
+    const doc = B.decompile(examples.rifle);
+    for (const n of doc.order) withIds(doc.pages[n], n);
+    load(JSON.stringify(B.compile(doc)), cfg);
+    api.power(1, 0); api.advance(3000); api.setVar('mode', 1, 3000); api.trace(3000, 1);
+    api.inject('trigger.press', 3010);
+    const tr = JSON.parse(api.trace(3020, 1)), th = (tr.snap.threads || []).find(x => x.page === 'Fire');
+    const id = th && B.idAt(B.pathIds(doc.pages.Fire), th.path), blk = id && blockById(doc.pages.Fire, id);
+    check(blk && blk.type === 'bfx_wait' && th.wait === 'time', `engine path ${th && th.path} is the burst's wait block: ${blk && blk.type}`);
+    api.power(0, 3100); api.advance(9000); api.drain();
   }
   const r = JSON.parse(load(JSON.stringify(B.compile(B.decompile(every))), cfg));
   check(r.ok && r.issues.some(i => /unknown block/.test(i.msg)), 'the engine still sees the unknown block');

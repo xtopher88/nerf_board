@@ -931,6 +931,7 @@ const char* to_string(OffReason r) {
         case OffReason::CriticalBattery: return "critical_battery";
         case OffReason::Remote: return "remote";
         case OffReason::Test: return "test";
+        case OffReason::Profile: return "profile";
     }
     return "?";
 }

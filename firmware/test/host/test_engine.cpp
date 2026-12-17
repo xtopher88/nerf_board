@@ -1,6 +1,7 @@
 // The behaviour engine (engine/engine.h): the example profiles, and small profiles for each rule of docs/blocks.md.
 #include "check.h"
 #include "helpers.h"
+#include "engine/trace.h"
 
 using namespace engine;
 
@@ -663,4 +664,229 @@ TEST(lights_for_ms_and_bar_of_any_variable) {
     CHECK_EQ(px[3 * 9 + 1], 0);
     r.eng.render(200, px);
     CHECK_EQ(px[0], 0);  // for_ms has passed
+}
+
+// ---- By hand (the web page's Run, Fire and Stop; the console's eng.*) and the trace ----
+
+TEST(inject_events_by_name) {
+    Rig r("rifle");
+    r.eng.power_on(0);
+    r.eng.advance(5000);
+    r.rec.clear();
+    std::string err;
+    CHECK(r.eng.inject("trigger.press", 5000, &err));
+    CHECK(r.rec.has("5000 page Fire start"));
+    CHECK(r.eng.button_down(Button::Trigger));  // as a real press: down until released
+    CHECK(r.eng.inject("trigger.release", 5100, &err));
+    CHECK(!r.eng.button_down(Button::Trigger));
+    CHECK(!r.eng.inject("trigger.sneeze", 5200, &err));
+    CHECK(err.find("no such event") != std::string::npos);
+    CHECK(!r.eng.inject("shutdown", 5200, &err));
+    CHECK(r.eng.on());
+    CHECK(!r.eng.inject("trigger.held 12x", 5200, &err));
+    r.eng.request_off(6000);
+    r.eng.advance(9000);
+    CHECK(!r.eng.inject("trigger.press", 9000, &err));
+    CHECK_EQ(err, std::string("the engine is off"));
+}
+
+TEST(inject_held_and_idle_fire_the_start_blocks_times) {
+    const char* json = R"({
+      "name": "Held",
+      "main": { "idle": "Idle", "starts": [
+        { "on": "trigger.held", "ms": 500, "page": "Short" },
+        { "on": "trigger.held", "ms": 2000, "page": "Long" },
+        { "on": "idle", "s": 30, "page": "Nap" }
+      ] },
+      "pages": {
+        "Idle": { "do": [] },
+        "Short": { "kind": "background", "do": [ { "sound": "short.wav" } ] },
+        "Long": { "kind": "background", "do": [ { "sound": "long.wav" } ] },
+        "Nap": { "kind": "background", "do": [ { "sound": "nap.wav" } ] }
+      }
+    })";
+    Rig r(json);
+    r.eng.power_on(0);
+    CHECK(r.eng.inject("trigger.held", 100));
+    CHECK_EQ(count(r.rec, "short.wav"), 1);
+    CHECK_EQ(count(r.rec, "long.wav"), 1);
+    CHECK(r.eng.inject("trigger.held 2000ms", 200));
+    CHECK_EQ(count(r.rec, "short.wav"), 1);
+    CHECK_EQ(count(r.rec, "long.wav"), 2);
+    CHECK(r.eng.inject("idle", 300));
+    CHECK_EQ(count(r.rec, "nap.wav"), 1);
+}
+
+TEST(fire_start_runs_one_start_block) {
+    const char* json = R"({
+      "name": "Fire",
+      "vars": { "armed": { "start": 0, "min": 0, "max": 1 } },
+      "main": { "idle": "Idle", "starts": [
+        { "on": "trigger.press", "page": "A" },
+        { "on": "trigger.press", "page": "B" },
+        { "on": "side.click", "if": "armed", "page": "B" },
+        { "on": "side.press", "page": "Low" }
+      ] },
+      "pages": {
+        "Idle": { "do": [] },
+        "A": { "kind": "background", "do": [ { "sound": "a.wav" } ] },
+        "B": { "kind": "background", "do": [ { "sound": "b.wav" } ] },
+        "Hi": { "priority": 4, "do": [ { "wait": 5000 } ] },
+        "Low": { "priority": 2, "do": [ { "sound": "low.wav" } ] }
+      }
+    })";
+    Rig r(json);
+    std::string err;
+    CHECK(!r.eng.fire_start(1, 0, &err));
+    CHECK_EQ(err, std::string("the engine is off"));
+    r.eng.power_on(0);
+    r.eng.advance(10);
+    r.rec.clear();
+    CHECK(r.eng.fire_start(1, 100, &err));  // B only, not A
+    CHECK_EQ(count(r.rec, "b.wav"), 1);
+    CHECK_EQ(count(r.rec, "a.wav"), 0);
+    CHECK(!r.eng.fire_start(9, 200, &err));
+    CHECK_EQ(err, std::string("no such start block"));
+    CHECK(!r.eng.fire_start(2, 200, &err));  // its condition is false
+    CHECK(err.find("condition") != std::string::npos);
+    r.eng.set_var(0, 1, 250);
+    CHECK(r.eng.fire_start(2, 300, &err));
+    CHECK_EQ(count(r.rec, "b.wav"), 2);
+    r.eng.start_page(3, 400);  // Hi, priority 4: Low (2) is refused
+    r.rec.starts.clear();
+    CHECK(!r.eng.fire_start(3, 500, &err));
+    CHECK(err.find("not started") != std::string::npos);
+    CHECK(!r.rec.starts.empty() && r.rec.starts.back().find("start 3 refused") != std::string::npos);
+}
+
+TEST(set_var_halt_page_and_stop_all) {
+    std::string json = R"({
+      "name": "Hand",
+      "vars": { "n": { "init": 0, "min": 0, "max": 10 } },
+      "main": { "idle": "Idle", "starts": [ { "on": "becomes", "if": [">=", "n", 3], "page": "Three" } ] },
+      "pages": {
+        "Idle": { "do": [ { "sound": "hum.wav", "loop": true, "channel": "hum" }, { "wait": 100000 } ] },
+        "Three": { "kind": "background", "do": [ { "wait": 5000 } ], "stopped": [ { "set": "n", "to": 1 } ] }
+      }
+    })";
+    Rig r(json);
+    r.eng.power_on(0);
+    CHECK(r.eng.set_var(r.eng.profile().find_var("n"), 50, 10));
+    CHECK_EQ(r.var("n"), 10);  // within its limits
+    CHECK_EQ(r.rec.vars.back(), std::string("10 var 0 10"));
+    CHECK(r.rec.has("10 page Three start"));
+    CHECK_EQ(r.rec.starts.back(), std::string("10 start 0 ok"));
+    CHECK(!r.eng.set_var(5, 1, 10));
+    CHECK(r.eng.halt_page(r.page("Three"), 20));
+    CHECK(r.rec.has("20 page Three stop"));
+    CHECK_EQ(r.var("n"), 1);  // its stopped blocks ran
+    CHECK(!r.eng.halt_page(r.page("Three"), 30));
+    r.rec.clear();
+    r.eng.stop_all(40);
+    CHECK(r.rec.has("40 page Idle stop"));
+    CHECK(r.rec.has("40 stop all"));
+    CHECK(r.rec.has("40 page Idle start"));  // the Idle page starts again
+}
+
+TEST(snapshot_paths_follow_the_file) {
+    const char* json = R"({
+      "name": "Paths",
+      "vars": { "x": 0 },
+      "main": { "idle": "Idle", "starts": [ { "on": "trigger.press", "page": "P" } ] },
+      "pages": {
+        "Idle": { "do": [ { "wait_for": "side.press" } ] },
+        "P": { "priority": 2, "do": [
+          { "nope": 1 },
+          { "wait": 100 },
+          { "if": [">", 1, 0], "then": [ { "set": "x", "to": 1 }, { "wait": 200 } ] },
+          { "repeat": 2, "do": [ { "wait": 50 } ] },
+          { "together": [ [ { "wait": 30 } ], [ { "wait": 40 }, { "play": "x" }, { "sound": "s.wav", "wait": true } ] ] }
+        ] }
+      }
+    })";
+    Recorder rec;
+    Engine eng(rec);
+    Profile p;
+    std::vector<Issue> is;
+    load_profile(json, p, is);
+    CHECK_EQ(count_errors(is), 2);  // { "nope": 1 } and { "play": "x" } are left out
+    eng.set_profile(p);
+    rec.prof = &eng.profile();
+    eng.power_on(0);
+    auto v = eng.snapshot(0);
+    CHECK_EQ(v.size(), size_t(1));
+    if (v.size() != 1) return;
+    CHECK_EQ(v[0].path, std::string("do.0"));
+    CHECK_EQ(std::string(v[0].wait), std::string("event"));
+    CHECK_EQ(v[0].event, std::string("side.press"));
+    eng.button(Button::Trigger, ButtonEvent::Press, 1000);
+    v = eng.snapshot(1030);
+    CHECK_EQ(v.size(), size_t(1));
+    if (v.size() != 1) return;
+    CHECK_EQ(v[0].page, eng.profile().find_page("P"));
+    CHECK_EQ(v[0].path, std::string("do.1"));  // the file's index: block 0 could not be read
+    CHECK_EQ(std::string(v[0].wait), std::string("time"));
+    CHECK_EQ(v[0].left_ms, int64_t(70));
+    eng.advance(1100);
+    v = eng.snapshot(1100);
+    CHECK_EQ(v[0].path, std::string("do.2.then.1"));
+    CHECK_EQ(v[0].left_ms, int64_t(200));
+    eng.advance(1300);
+    v = eng.snapshot(1300);
+    CHECK_EQ(v[0].path, std::string("do.3.do.0"));
+    eng.advance(1400);
+    v = eng.snapshot(1400);
+    CHECK_EQ(v.size(), size_t(3));
+    if (v.size() != 3) return;
+    CHECK_EQ(v[0].path, std::string("do.4"));
+    CHECK_EQ(std::string(v[0].wait), std::string("together"));
+    CHECK_EQ(v[1].path, std::string("do.4.together.0.0"));
+    CHECK_EQ(v[2].path, std::string("do.4.together.1.0"));
+    CHECK_EQ(v[1].parent, v[0].thread);
+    eng.advance(1440);
+    v = eng.snapshot(1440);
+    CHECK_EQ(v.size(), size_t(2));
+    if (v.size() != 2) return;
+    CHECK_EQ(v[1].path, std::string("do.4.together.1.2"));  // the file's index again: { "play" } was left out
+    CHECK_EQ(std::string(v[1].wait), std::string("sound"));
+    CHECK(v[1].sound != 0u);
+    CHECK_EQ(rec.vars.size(), size_t(1));
+}
+
+TEST(trace_records_and_snapshots) {
+    Rig r("rifle");
+    Trace tr(4);
+    const Profile& p = r.eng.profile();
+    tr.start(10, p, 0, true);
+    tr.page(10, p, r.page("Fire"), PageEvent::Refused);
+    tr.sound(11, "fire1.wav", 7);
+    tr.done(300, 7);
+    tr.var(12, p, p.find_var("ammo"), 29);
+    CHECK_EQ(tr.pending(), size_t(4));
+    CHECK_EQ(tr.dropped(), 1u);  // the oldest went
+    std::string js;
+    write_json(tr.take(2), js);
+    CHECK_EQ(js, std::string(R"([{"k":"page","t":10,"page":"Fire","what":"refused"},{"k":"sound","t":11,"file":"fire1.wav","id":7}])"));
+    CHECK_EQ(tr.pending(), size_t(2));
+
+    r.eng.power_on(0);
+    r.eng.advance(5000);
+    r.eng.set_var(p.find_var("mode"), 1, 5000);  // burst: Fire waits 90 ms between shots
+    r.press(Button::Trigger, 5000);
+    uint8_t px[30] = {255, 0, 16};
+    Value s = Trace::snapshot(r.eng, 5001, px, 10);
+    CHECK_EQ(s["state"].as_string(), std::string("Fire"));
+    CHECK_EQ(s["vars"]["ammo"].as_number(), 29.0);
+    CHECK_EQ(s["leds"].as_string().substr(0, 6), std::string("ff0010"));
+    CHECK(s["threads"].items().size() >= 1u);
+    if (s["threads"].items().empty()) return;
+    const Value& t0 = s["threads"].items()[0];
+    CHECK_EQ(t0["page"].as_string(), std::string("Fire"));
+    CHECK_EQ(t0["path"].as_string(), std::string("do.3.then.0.do.0"));
+    CHECK_EQ(t0["wait"].as_string(), std::string("time"));
+    CHECK_EQ(t0["left"].as_number(), 89.0);
+    CHECK(tr.changed(s));
+    CHECK(!tr.changed(Trace::snapshot(r.eng, 5002, px, 10)));  // only the time left differs
+    px[0] = 0;
+    CHECK(tr.changed(Trace::snapshot(r.eng, 5002, px, 10)));
 }

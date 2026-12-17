@@ -51,6 +51,41 @@
       "frame": "1a010682a26f70ac73656e73652e73747265616da26f6ec3baf500"
     },
     {
+      "name": "file_stat",
+      "json": "{\"op\":\"file.stat\",\"path\":\"sounds/fire1.wav\"}",
+      "seq": 7,
+      "msgpack": "82a26f70a966696c652e73746174a470617468b0736f756e64732f66697265312e776176",
+      "frame": "29010782a26f70a966696c652e73746174a470617468b0736f756e64732f66697265312e77617678d800"
+    },
+    {
+      "name": "engine_event",
+      "json": "{\"op\":\"engine.event\",\"name\":\"trigger.held 1200\"}",
+      "seq": 8,
+      "msgpack": "82a26f70ac656e67696e652e6576656e74a46e616d65b1747269676765722e68656c642031323030",
+      "frame": "2d010882a26f70ac656e67696e652e6576656e74a46e616d65b1747269676765722e68656c642031323030a0c600"
+    },
+    {
+      "name": "engine_set",
+      "json": "{\"op\":\"engine.set\",\"var\":\"ammo\",\"value\":-3}",
+      "seq": 9,
+      "msgpack": "83a26f70aa656e67696e652e736574a3766172a4616d6d6fa576616c7565fd",
+      "frame": "24010983a26f70aa656e67696e652e736574a3766172a4616d6d6fa576616c7565fdc5fc00"
+    },
+    {
+      "name": "trace_stream",
+      "json": "{\"op\":\"trace.stream\",\"on\":true}",
+      "seq": 10,
+      "msgpack": "82a26f70ac74726163652e73747265616da26f6ec3",
+      "frame": "1a010a82a26f70ac74726163652e73747265616da26f6ec3904c00"
+    },
+    {
+      "name": "engine_button",
+      "json": "{\"op\":\"engine.button\",\"button\":\"trigger\",\"down\":true}",
+      "seq": 11,
+      "msgpack": "83a26f70ad656e67696e652e627574746f6ea6627574746f6ea774726967676572a4646f776ec3",
+      "frame": "2b010b83a26f70ad656e67696e652e627574746f6ea6627574746f6ea774726967676572a4646f776ec38c0100"
+    },
+    {
       "name": "sense_event",
       "json": "{\"ev\":\"sense\",\"t\":123456,\"trigger\":true,\"side\":false,\"mv\":3880,\"pct\":68,\"usb\":true,\"charge\":\"charging\"}",
       "seq": 0,

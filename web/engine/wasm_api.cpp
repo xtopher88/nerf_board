@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "engine/engine.h"
+#include "engine/trace.h"
 #include "leds/core.h"
 
 #ifdef __EMSCRIPTEN__
@@ -22,6 +23,8 @@
 using namespace engine;
 
 namespace {
+
+Trace g_trace(256);  // the same records and snapshots the board sends (trace.stream)
 
 // Collects outputs as JSON objects until the page drains them.
 struct Outbox : Sink {
@@ -52,6 +55,7 @@ struct Outbox : Sink {
         if (c.loop) o.set("loop", Value::boolean(true));
         if (!c.channel.empty()) o.set("channel", Value::string(c.channel));
         add(o);
+        g_trace.sound(t, c.file, id);
         return id;
     }
     void stop(int64_t t, const std::string& target) override {
@@ -61,6 +65,7 @@ struct Outbox : Sink {
     }
     void power_off(int64_t t) override { add(base("off", t)); }
     void event(int64_t t, const std::string& name, const std::vector<int>& started) override {
+        if (prof) g_trace.event(t, name);
         Value o = base("event", t);
         o.set("name", Value::string(name));
         Value f = Value::array();
@@ -69,10 +74,17 @@ struct Outbox : Sink {
         add(o);
     }
     void page(int64_t t, int page, PageEvent e) override {
+        if (prof) g_trace.page(t, *prof, page, e);
         Value o = base("page", t);
         o.set("page", page_name(page));
         o.set("what", Value::string(name(e)));
         add(o);
+    }
+    void start(int64_t t, int i, bool ok) override {
+        if (prof) g_trace.start(t, *prof, i, ok);
+    }
+    void var(int64_t t, int i, int32_t v) override {
+        if (prof) g_trace.var(t, *prof, i, v);
     }
     void motion(int64_t t, const std::string& name) override {
         Value o = base("motion", t);
@@ -178,7 +190,10 @@ API void bfx_motion(double t, double ax, double ay, double az, double gx, double
 
 API void bfx_battery(double volts, double t) { g_eng.set_battery(static_cast<float>(volts), ms(t)); }
 // A sound from a play output has ended (played out, or stopped by the page's mixer).
-API void bfx_sound_done(uint32_t id, double t) { g_eng.sound_done(id, ms(t)); }
+API void bfx_sound_done(uint32_t id, double t) {
+    g_trace.done(ms(t), id);
+    g_eng.sound_done(id, ms(t));
+}
 API void bfx_usb(int present, double t) { g_eng.set_usb(present != 0, ms(t)); }
 
 // Runs everything due by t (button timing too). Call each frame.
@@ -307,6 +322,56 @@ API const char* bfx_mount_from_axes(const char* forward, const char* up) {
     } else {
         o.set("msg", Value::string(err));
     }
+    return ret(o);
+}
+
+// ---- Running parts of a profile by hand, and the trace: the same as the board's engine.* and trace.stream ----
+
+// An event by name, as if it happened ("trigger.press", "side.held 1200", "motion.rack"). {"ok":bool,"error":"..."}
+API const char* bfx_inject(const char* name, double t) {
+    std::string err;
+    Value o = Value::object();
+    const bool ok = g_eng.inject(name ? name : "", ms(t), &err);
+    o.set("ok", Value::boolean(ok));
+    if (!ok) o.set("error", Value::string(err));
+    return ret(o);
+}
+// The start block at place i in main.starts alone, as if its event happened: {"ok":true} or {"ok":false,"error":...}.
+API const char* bfx_fire_start(int i, double t) {
+    std::string err;
+    Value o = Value::object();
+    const bool ok = g_eng.fire_start(i, ms(t), &err);
+    o.set("ok", Value::boolean(ok));
+    if (!ok) o.set("error", Value::string(err));
+    return ret(o);
+}
+// 1 if there is such a variable.
+API int bfx_set_var(const char* name, int value, double t) {
+    return g_eng.set_var(g_eng.profile().find_var(name ? name : ""), value, ms(t)) ? 1 : 0;
+}
+// Stops page i as an interruption does (its stopped blocks run); 1 if it was running. -1: every page, quietly.
+API int bfx_stop_page(int i, double t) {
+    if (i < 0) {
+        g_eng.stop_all(ms(t));
+        return 1;
+    }
+    return g_eng.halt_page(i, ms(t)) ? 1 : 0;
+}
+// The trace since the last call: {"rec": [records], "drop": n, "snap": snapshot or null}. snap is null when nothing
+// but the time left on waits changed, unless all is 1. The LEDs are those of the last bfx_render. all 2: only
+// {"t", "snap"}, leaving the records and what counts as changed for the next call (engine.state on the pretend board).
+API const char* bfx_trace(double t, int all) {
+    Value o = Value::object();
+    o.set("t", Value::number(static_cast<double>(ms(t))));
+    if (all == 2) {
+        o.set("snap", Trace::snapshot(g_eng, ms(t), g_frame.empty() ? nullptr : g_frame.data(), static_cast<int>(g_frame.size() / 3)));
+        return ret(o);
+    }
+    o.set("rec", g_trace.take(256));
+    o.set("drop", Value::number(g_trace.dropped()));
+    Value snap = Trace::snapshot(g_eng, ms(t), g_frame.empty() ? nullptr : g_frame.data(), static_cast<int>(g_frame.size() / 3));
+    const bool ch = g_trace.changed(snap);
+    o.set("snap", ch || all ? snap : Value());
     return ret(o);
 }
 

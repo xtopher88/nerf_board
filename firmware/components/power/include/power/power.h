@@ -25,6 +25,7 @@ enum class OffReason : uint8_t {
     CriticalBattery,  // below the critical voltage, even under load
     Remote,           // a request from the web page or the config protocol
     Test,             // pwr.off
+    Profile,          // the profile's "turn off" block, after its shutdown blocks (main/player.cpp)
 };
 const char* to_string(OffReason r);
 

@@ -1,7 +1,10 @@
 // A pretend board for phone.html?demo: the page works the same with no board and no Bluetooth. It answers the real
 // protocol (link.js frames, MessagePack and all) from files in memory, seeded with the example profiles that
 // index.html carries, and streams a sensor that sits level, then tips its nose up, over and over. Its buttons press
-// themselves now and then, and USB comes and goes, for the sensors stream (sense.stream).
+// themselves now and then, and USB comes and goes, for the sensors stream (sense.stream). When engine.js is on the
+// page, the board runs its active profile with a copy of it, as the real board does (main/player.cpp): engine.*,
+// trace.stream, and a reload when the profile or config.json is saved. Its own pretend buttons do not press the
+// engine; engine.button does.
 //
 //   const board = await NerfDemo.connect({ onEvent, onDisconnect, onLog });   // the same shape as NerfBle.connect
 (function (root) {
@@ -119,6 +122,120 @@
         send(L.EVENT, 0, { ev: 'sense', t: Math.round(now - t0), ...s });
       }, 10);
     }
+    // ---- the engine: a copy of engine.js running the active profile ----
+    const E = { f: null, M: null, timer: 0, trace: false, next: 0, profile: '', playing: new Map(), rgb: null };
+    const now = () => Math.round(performance.now() - t0);
+    const text = p => { const d = files.get(p); return d ? new TextDecoder().decode(d) : null; };
+    const strip = t => (typeof root.stripComments === 'function' ? root.stripComments(t) : t.replace(/^\s*\/\/.*$/gm, ''));
+    function engineLoad() {
+      let cfg = {};
+      try { cfg = JSON.parse(strip(text('config.json') || '{}')); } catch (e) { /* defaults */ }
+      E.profile = cfg.profile || '';
+      const prof = E.profile ? text(`profiles/${E.profile}/profile.json`) : null;
+      const r = JSON.parse(E.f.load(prof || '{"format":"blaster-fx-profile/2","name":"none"}', JSON.stringify(cfg)));
+      E.issues = r.issues || [];
+      E.pageNames = r.pages || [];
+      return `profile ${E.profile || '(none)'}: ${E.issues.filter(i => i.level === 'error').length} error(s)`;
+    }
+    // A sound plays for its WAV's length (or 300 ms if the board has no such file), then the engine hears it ended.
+    function soundLength(file) {
+      for (const p of [`profiles/${E.profile}/${file}`, `sounds/${file}`]) {
+        const d = files.get(p);
+        if (d && d.length > 44) return Math.round((d.length - 44) / 44.1);
+      }
+      return 300;
+    }
+    function engineOutputs() {
+      for (const o of JSON.parse(E.f.drain())) {
+        if (o.type === 'play') {
+          if (o.channel) for (const v of E.playing.values()) if (v.channel === o.channel) v.end = 0;   // replaced
+          E.playing.set(o.id, { end: o.loop ? Infinity : performance.now() + soundLength(o.file), file: String(o.file).toLowerCase(), channel: o.channel || '' });
+        }
+        if (o.type === 'stop') {
+          const tg = String(o.target), lt = tg.toLowerCase();
+          for (const v of E.playing.values()) if (lt === 'all' || v.channel === tg || v.file === lt) v.end = 0;
+        }
+      }
+    }
+    function engineTick() {
+      if (!E.f || closed) return;
+      const t = performance.now();
+      for (const [id, v] of E.playing) if (t >= v.end) { E.playing.delete(id); E.f.soundDone(id, now()); }
+      E.f.advance(now());
+      E.f.render(now(), 1);   // the LEDs, for the trace's snapshot
+      engineOutputs();
+      if (E.trace && t >= E.next) {
+        E.next = t + 100;
+        const tr = JSON.parse(E.f.trace(now(), 0));
+        if (tr.rec.length || tr.snap) send(L.EVENT, 0, { ev: 'trace', t: tr.t, rec: tr.rec, ...(tr.drop ? { drop: tr.drop } : {}), ...(tr.snap ? { snap: tr.snap } : {}) });
+      }
+    }
+    async function engineStart() {
+      if (typeof root.BlasterEngine !== 'function') return;
+      try { E.M = await root.BlasterEngine(); } catch (e) { return; }
+      const w = (n, r, a) => E.M.cwrap(n, r, a), N = 'number', S = 'string';
+      E.f = { load: w('bfx_load', S, [S, S]), power: w('bfx_power', null, [N, N]), advance: w('bfx_advance', null, [N]),
+        render: w('bfx_render', N, [N, N]), drain: w('bfx_drain', S, []), soundDone: w('bfx_sound_done', null, [N, N]),
+        startPage: w('bfx_start_page', null, [N, N]), inject: w('bfx_inject', S, [S, N]), setVar: w('bfx_set_var', N, [S, N, N]),
+        stopPage: w('bfx_stop_page', N, [N, N]), trace: w('bfx_trace', S, [N, N]), state: w('bfx_state', S, []),
+        fire: w('bfx_fire_start', S, [N, N]), button: w('bfx_button', null, [N, N, N]) };
+      engineLoad();
+      E.f.power(1, now());
+      E.timer = setInterval(engineTick, 20);
+    }
+    const engState = () => {
+      const st = JSON.parse(E.f.state()), tr = JSON.parse(E.f.trace(now(), 2));   // 2: leaves the trace's records
+      return { ok: true, on: st.on, profile: E.profile, state: st.state || '', snap: tr.snap };
+    };
+    function engineRequest(req) {
+      if (!E.f) return { ok: false, error: `unknown op: ${req.op}` };
+      const st = JSON.parse(E.f.state());
+      const pageIndex = name => { const r = E.pageNames || []; return r.findIndex(n => n.toLowerCase() === String(name || '').toLowerCase()); };
+      switch (req.op) {
+        case 'engine.state': return engState();
+        case 'engine.run': {
+          const i = pageIndex(req.page);
+          if (i < 0) return { ok: false, error: `no such page: ${req.page}` };
+          if (!st.on) return { ok: false, error: 'the engine is off' };
+          E.f.startPage(i, now()); engineOutputs(); return engState();
+        }
+        case 'engine.stop': {
+          if (!req.page || String(req.page).toLowerCase() === 'all') { E.f.stopPage(-1, now()); engineOutputs(); return engState(); }
+          const i = pageIndex(req.page);
+          if (i < 0) return { ok: false, error: `no such page: ${req.page}` };
+          if (!E.f.stopPage(i, now())) return { ok: false, error: `${req.page} is not running` };
+          engineOutputs(); return engState();
+        }
+        case 'engine.event': {
+          const r = JSON.parse(E.f.inject(String(req.name || ''), now()));
+          engineOutputs();
+          return r.ok ? engState() : { ok: false, error: r.error };
+        }
+        case 'engine.fire': {
+          if (typeof req.start !== 'number') return { ok: false, error: 'start should be a number (its place in main.starts)' };
+          const r = JSON.parse(E.f.fire(req.start, now()));
+          engineOutputs();
+          return r.ok ? engState() : { ok: false, error: r.error };
+        }
+        case 'engine.button': {
+          if (req.button !== 'trigger' && req.button !== 'side') return { ok: false, error: 'button should be "trigger" or "side"' };
+          E.f.button(req.button === 'trigger' ? 0 : 1, req.down ? 1 : 0, now()); engineOutputs();
+          return { ok: true, down: !!req.down };
+        }
+        case 'engine.set': {
+          if (typeof req.value !== 'number') return { ok: false, error: 'value should be a number' };
+          if (!E.f.setVar(String(req.var || ''), Math.round(req.value), now())) return { ok: false, error: `no such variable: ${req.var}` };
+          engineOutputs(); return engState();
+        }
+        case 'engine.reload': { const summary = engineLoad(); return { ...engState(), summary, issues: E.issues }; }
+        case 'trace.stream': {
+          E.trace = !!req.on; E.next = 0;
+          const tr = JSON.parse(E.f.trace(now(), 1));
+          return E.trace ? { ok: true, on: true, t: tr.t, profile: E.profile, snap: tr.snap } : { ok: true, on: false };
+        }
+      }
+      return null;
+    }
     const used = () => [...files.values()].reduce((s, d) => s + d.length, 0);
     function list(path) {
       const pre = path ? `${path.replace(/\/$/, '')}/` : '', seen = new Map();
@@ -134,6 +251,7 @@
       requests++;
       const p = (req.path || '').replace(/^\//, '');
       const reply = r => setTimeout(() => !closed && send(L.REPLY, seq, r), 12 + Math.random() * 18);
+      if (/^(engine\.|trace\.stream$)/.test(req.op)) { const r = engineRequest(req); if (r) return reply(r); }
       switch (req.op) {
         case 'hello': return reply({ ok: true, fw: 'demo', built: 'not a real board', proto: 1, max_frame: 8192, chunk: 4096, mtu: 247, transport: 'demo', name: 'NERF-DEMO', hw: 'rev B' });
         case 'status': return reply({ ok: true, status: {
@@ -150,6 +268,7 @@
           return reply({ ok: true, on, t: Math.round(performance.now() - t0), ...senseAt(performance.now() - t0) });
         }
         case 'reboot': reply({ ok: true }); setTimeout(() => drop(), 200); return;
+        case 'power.off': reply({ ok: true, profile: true, usb: false, after_ms: 1500 }); setTimeout(() => drop(), 1500); return;
         case 'file.list': return reply({ ok: true, entries: list(p) });
         case 'file.read': {
           const d = files.get(p); if (!d) return reply({ ok: false, error: `read ${p}: no such file` });
@@ -165,7 +284,12 @@
         case 'file.commit': {
           const d = parts.get(p);
           if (!d || d.length !== req.size || L.crc32(d) !== req.crc32) return reply({ ok: false, error: 'check failed: the old file is kept' });
-          files.set(p, d); parts.delete(p); return reply({ ok: true, size: d.length });
+          files.set(p, d); parts.delete(p);
+          // As the board: a saved config.json or a file of the active profile reloads the engine, keeping its variables.
+          if (E.f && (p === 'config.json' || (E.profile && p.toLowerCase().startsWith(`profiles/${E.profile.toLowerCase()}/`)))) {
+            clearTimeout(E.reloadT); E.reloadT = setTimeout(() => { if (!closed) engineLoad(); }, 400);
+          }
+          return reply({ ok: true, size: d.length });
         }
         case 'file.rename': {
           const to = String(req.to || '').replace(/^\//, '');
@@ -176,6 +300,11 @@
           if (!inside.length) return reply({ ok: false, error: `rename /${p}: no such file` });
           for (const k of inside) { files.set(to + k.slice(p.length), files.get(k)); files.delete(k); }
           return reply({ ok: true });
+        }
+        case 'file.stat': {
+          const d = files.get(p);
+          if (d) return reply({ ok: true, size: d.length, crc32: L.crc32(d) });
+          return reply(list(p).length ? { ok: true, size: 0, dir: true } : { ok: false, error: `stat ${p}: no such file` });
         }
         case 'file.delete': {
           if (files.delete(p)) return reply({ ok: true });
@@ -188,15 +317,17 @@
     client = new L.Client(async frame => { await new Promise(r => setTimeout(r, 2)); reader.feed(frame); },
       { onEvent: opts.onEvent, onLog: log, timeoutMs: opts.timeoutMs });
     function drop() {
-      if (closed) return; closed = true; clearInterval(streamT); clearInterval(senseT); client.close('the board disconnected');
+      if (closed) return; closed = true; clearInterval(streamT); clearInterval(senseT); clearInterval(E.timer); client.close('the board disconnected');
       if (opts.onDisconnect) opts.onDisconnect();
     }
+    await engineStart();
     await new Promise(r => setTimeout(r, 300));
     const hello = await client.start();
     log('connected to the demo board');
     const device = { name: 'NERF-DEMO', demo: true };
     return {
       device, client, hello, name: device.name, writeSize: 244,
+      files,   // the drive, path -> bytes: for the tests
       get connected() { return !closed; },
       async batteryPercent() { return 71; },
       disconnect() { const was = opts.onDisconnect; opts.onDisconnect = null; drop(); if (was) was(); },

@@ -4,6 +4,13 @@
 //   BfxBlocks.compile(doc) -> profile     and back
 //   BfxBlocks.define(Blockly)             registers the blocks (in a browser, once Blockly has loaded)
 //   new BfxBlocks.Editor(div, opts)       the editor: a bar to pick the Main page or a page, and one Blockly canvas
+//   BfxBlocks.pathIds(canvasJson)         the engine's block paths ("do.3.then.0") -> Blockly block ids, for watching
+//
+// Running and watching (all optional, the host decides where things run): opts.board() says whether a board is
+// connected; onStartPage(name) (▶, simulator), onRunOnBoard(name), onFire(i, start, src) (a start block, by its place
+// in main.starts), onStopAll(src), onSetVar(name, value, src), onLive(on), onWatch(src) with src '', 'sim' or
+// 'board' (opts.sim false: no simulator to watch). The host feeds editor.watch({src, t, rec, drop, snap}) with the
+// trace (engine/trace.h) of what it watches.
 //
 // A doc is { settings, idle, order, main, pages }: settings is the profile without "main" and "pages" (name, vars,
 // motions ...); idle is the Idle page's name; order lists the page names; main and pages[name] are Blockly's own save
@@ -289,6 +296,85 @@ function compile(doc) {
   return P;
 }
 
+// ---------- block paths: where a running page is, as the engine says it ----------
+// The engine names a thread's block by its place in the compiled JSON (engine.h ThreadView::path): "do.3" is the 4th
+// block of the page's "do", "do.3.then.0" the first block inside it, "do.3.else.1", "do.2.do.0" (inside a repeat), and
+// "do.4.together.1.0" the first block of a together's second branch. These map those paths to Blockly block ids and
+// back, for a canvas's save JSON (ids included), the way compile() reads it.
+function pathIds(pageWs) {
+  const out = {};
+  const visit = (first, prefix) => {
+    let i = 0;
+    for (let b = first; b; b = b.next ? b.next.block : null) {
+      if (stmtOf(b) === undefined) continue;
+      const p = prefix + '.' + i++, inp = b.inputs || {};
+      if (b.id) out[p] = b.id;
+      if (b.type === 'bfx_if' || b.type === 'bfx_ifelse') { visit(inBlock(inp.THEN), p + '.then'); visit(inBlock(inp.ELSE), p + '.else'); }
+      else if (b.type === 'bfx_repeat' || b.type === 'bfx_repeat_while') visit(inBlock(inp.DO), p + '.do');
+      else if (b.type === 'bfx_together') for (let k = 0; k < 6; k++) visit(inBlock(inp['B' + k]), p + '.together.' + k);
+    }
+  };
+  const top = topBlocks(pageWs).find(b => b.type === 'bfx_page');
+  if (top) { visit(inBlock((top.inputs || {}).DO), 'do'); visit(inBlock((top.inputs || {}).STOPPED), 'stopped'); }
+  return out;
+}
+// The Main page's start blocks' ids, in the order compile() writes main.starts (the engine's start index).
+function startIds(mainWs) {
+  return topBlocks(mainWs).filter(b => b.type === 'bfx_when' || b.type === 'bfx_raw_start')
+    .map((b, i) => ({ b, i })).sort((p, q) => ((p.b.y || 0) - (q.b.y || 0)) || ((p.b.x || 0) - (q.b.x || 0)) || (p.i - q.i)).map(p => p.b.id);
+}
+// A path's block id, or the nearest enclosing block's when the path goes deeper than the canvas (an edit since).
+function idAt(map, path) {
+  for (let p = String(path || ''); p; p = p.replace(/\.[^.]*$/, '')) { if (map[p]) return map[p]; if (!p.includes('.')) break; }
+  return null;
+}
+// What a thread waits on, in words, for the label by its block.
+function waitText(th) {
+  switch (th.wait) {
+    case 'time': return th.left != null ? `waiting ${th.left} ms` : 'waiting';
+    case 'sound': return 'waiting for sound';
+    case 'event': return `waiting for ${th.event || 'an event'}${th.left != null ? ` (${th.left} ms)` : ''}`;
+    case 'until': return `waiting until${th.left != null ? ` (${th.left} ms)` : ''}`;
+    case 'together': return 'waiting for its branches';
+    default: return 'running';
+  }
+}
+
+// A trace record in words, for the event timeline.
+function recText(r) {
+  const t = r.t != null ? (r.t / 1000).toFixed(2) + ' ' : '';
+  switch (r.k) {
+    case 'event': return t + r.name;
+    case 'start': return t + `start block ${r.i + 1} → ${r.page}${r.ok ? '' : ' refused (priority)'}`;
+    case 'page': return t + `${r.page} ${r.what === 'refused' ? 'refused: a page of higher priority runs' : r.what === 'no room' ? 'not started: 8 pages run' : r.what}`;
+    case 'sound': return t + `sound ${r.file}${r.id ? '' : ' (not played)'}`;
+    case 'done': return t + `sound ${r.id} ended`;
+    case 'var': return t + `${r.name} = ${r.v}`;
+    case 'drop': return t + `(${r.n} records dropped)`;
+  }
+  return t + JSON.stringify(r);
+}
+const RUN_COLOURS = ['#ffd400', '#38bdf8', '#f472b6', '#a3e635', '#fb923c', '#c084fc', '#2dd4bf', '#f87171'];
+const RUN_CLS = RUN_COLOURS.map((_, i) => 'bfx-run-' + i);
+function injectStyle() {
+  if (typeof document === 'undefined' || document.getElementById('bfx-run-style')) return;
+  const st = document.createElement('style');
+  st.id = 'bfx-run-style';
+  st.textContent = RUN_COLOURS.map((c, i) => `.bfx-run-${i}>.blocklyPath{stroke:${c}!important;stroke-width:4px!important}`).join('') +
+    '.bfx-fired>.blocklyPath{stroke:#3ddc84!important;stroke-width:6px!important}.bfx-refused>.blocklyPath{stroke:#ff4d4d!important;stroke-width:6px!important}' +
+    '.bfx-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5}' +
+    '.bfx-lbl{position:absolute;font:11px/1.4 system-ui,sans-serif;padding:1px 6px;border-radius:4px;background:#000c;color:#fff;border-left:4px solid #ffd400;white-space:nowrap}' +
+    '.bfx-watch{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start;padding:5px 12px;font-size:12px;border-bottom:1px solid #2a3340}' +
+    '.bfx-watch[hidden]{display:none}.bfx-wl{display:flex;flex-direction:column;gap:4px;min-width:140px}' +
+    '.bfx-leds{display:flex;flex-wrap:wrap;gap:2px;max-width:340px}.bfx-leds span{width:10px;height:10px;border-radius:2px;border:1px solid #0008}' +
+    '.bfx-vars,.bfx-threads{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.bfx-threads{flex:1 1 220px}' +
+    '.bfx-chip{font-size:12px;padding:1px 7px;border-radius:10px;border:1px solid #3a4656;background:#1b222c;color:inherit;cursor:pointer;min-height:0}' +
+    '.bfx-chip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.bfx-muted{color:#8b97a6}' +
+    '.bfx-tl{flex:1 1 260px;max-height:6.6em;overflow:auto;font:11px/1.35 ui-monospace,Consolas,monospace}' +
+    '.bfx-rec-start{color:#3ddc84}.bfx-bad,.bfx-rec-drop{color:#ff6b6b}.bfx-rec-var{color:#c4b5fd}.bfx-rec-sound,.bfx-rec-done{color:#7dd3fc}.bfx-rec-page{color:#cbd5e1}';
+  document.head.append(st);
+}
+
 // ---------- names in the doc: pages, for renaming ----------
 
 function walkJsonBlocks(ws, fn) {
@@ -463,7 +549,8 @@ function define(Blockly) {
     this.setColour(COLOURS.event);
     if (ctx.narrow) this.setInputsInline(false);  // on a phone: three short rows
     this.setTooltip('A start block. The number after the event: ms for "is held", seconds for "no input". The condition is optional ("becomes" needs one). Restart: may replace a page of the same priority, or start a running background page again.');
-  } };
+  },
+  customContextMenu(options) { if (ctx.fire) options.push({ text: 'Fire this start block', enabled: true, callback: () => ctx.fire(this.id) }); } };
   B.bfx_raw_start = { init() {
     this.appendDummyInput().appendField('start block (JSON)').appendField(F.text('{}'), 'JSON');
     this.setColour(COLOURS.raw); this.setTooltip('A start block the editor cannot show as blocks, kept as written');
@@ -684,8 +771,15 @@ class Editor {
     const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; };
     this.el = el;
     this.bar = el('div', { className: 'bfx-bar' });
+    this.watchEl = el('div', { className: 'bfx-watch', hidden: true });
     this.canvas = el('div', { className: 'bfx-canvas' });
-    host.replaceChildren(this.bar, this.canvas);
+    this.canvas.style.position = 'relative';
+    this.labels = el('div', { className: 'bfx-labels' });
+    host.replaceChildren(this.bar, this.watchEl, this.canvas);
+    this.live = false;       // Live: the host sends each edit to the board
+    this.watchSrc = '';      // '', 'sim' or 'board': whose trace the canvas shows
+    this.W = { snap: null, recs: [], marks: new Map(), maps: null };
+    injectStyle();
     if (typeof Blockly === 'undefined') { this.canvas.textContent = 'The block editor (web/vendor/blockly) did not load.'; return; }
     ctx.narrow = !!opts.phone;
     define(Blockly);
@@ -695,8 +789,12 @@ class Editor {
       move: { scrollbars: true, drag: true, wheel: true }, grid: { spacing: 24, length: 2, colour: '#2a3340', snap: false },
       theme: darkTheme(Blockly),
     });
+    this.canvas.append(this.labels);
+    ctx.fire = id => this.fire(id);
     this.ws.addChangeListener(e => {
-      if (this.loading || e.isUiEvent) return;
+      if (e.isUiEvent) { if (e.type === Blockly.Events.VIEWPORT_CHANGE || e.type === Blockly.Events.SELECTED) this.placeLabels(); return; }
+      this.W.maps = null;   // block paths change with any edit
+      if (this.loading) return;
       this.dirty = true;
       clearTimeout(this.t);
       this.t = setTimeout(() => this.emit(), 250);
@@ -772,7 +870,9 @@ class Editor {
     Blockly.svgResize(this.ws);
     this.toTopLeft();
     this.loading = false;
+    this.W.maps = null; this.W.marks = new Map();
     this.renderBar();
+    this.drawMarks();
     setTimeout(() => { Blockly.svgResize(this.ws); }, 0);
   }
   resize() { if (this.ws) Blockly.svgResize(this.ws); }
@@ -802,11 +902,159 @@ class Editor {
       idle.value = d.idle;
       idle.onchange = () => { d.idle = idle.value; this.renderBar(); this.emit(); };
       kids.push(el('label', { className: 'bfx-idle' }, 'Idle page ', idle));
+      if (this.opts.onFire) kids.push(btn('Fire', 'Fire the selected start block, as if its event happened (also: right-click a start block)', () => {
+        const sel = Blockly.getSelected ? Blockly.getSelected() : Blockly.common && Blockly.common.getSelected();
+        if (sel && sel.type === 'bfx_when') this.fire(sel.id); else this.note('Select a start block first');
+      }));
     } else {
       kids.push(btn('Rename', 'Rename this page', () => this.renamePage()), btn('Delete', 'Delete this page', () => this.deletePage()));
       if (this.opts.onStartPage) kids.push(btn('▶', 'Start this page in the simulator', () => this.opts.onStartPage(this.cur)));
+      if (this.opts.onRunOnBoard && this.board()) kids.push(btn('▶ Run on board', 'Start this page on the board, whatever its priority', () => this.opts.onRunOnBoard(this.cur)));
+    }
+    if (this.opts.onStopAll) kids.push(btn('■ Stop all', 'Stop every page and sound (in the simulator, or on the board when watching it)', () => this.opts.onStopAll(this.watchSrc)));
+    if (this.opts.onWatch) {
+      const w = el('select', { className: 'bfx-watchpick', title: 'Show the running blocks, variables, events and LEDs of the simulator or the board' });
+      w.append(el('option', { value: '', textContent: 'Watch: off' }));
+      if (this.opts.sim !== false) w.append(el('option', { value: 'sim', textContent: 'Watch: simulator' }));
+      if (this.board()) w.append(el('option', { value: 'board', textContent: 'Watch: board' }));
+      if (this.watchSrc === 'board' && !this.board()) this.watchSrc = '';
+      w.value = this.watchSrc;
+      w.onchange = () => this.setWatch(w.value);
+      kids.push(w);
+    }
+    if (this.opts.onLive && this.board()) {
+      const live = el('input', { type: 'checkbox', checked: this.live });
+      live.onchange = () => { this.live = live.checked; this.opts.onLive(this.live); };
+      kids.push(el('label', { className: 'bfx-idle bfx-live', title: 'Send each edit to the board (profile.json only, about a second after you stop). The board reloads it and keeps going. Sounds still go with Send' }, live, 'Live'));
     }
     this.bar.replaceChildren(...kids);
+  }
+  board() { return !!(this.opts.board && this.opts.board()); }
+  // The board connected or went: the bar shows or hides what needs it.
+  boardChanged() {
+    if (!this.board()) { if (this.watchSrc === 'board') this.setWatch(''); if (this.live) { this.live = false; if (this.opts.onLive) this.opts.onLive(false); } }
+    if (this.ws && this.doc) this.renderBar();
+  }
+  note(msg) { (this.opts.toast || (m => console.log(m)))(msg); }
+  // Start block by id: the host fires it (simulator or board) by its place in main.starts.
+  fire(id) {
+    if (!this.opts.onFire || this.cur !== '') return;
+    this.save();
+    const ids = startIds(this.doc.main), i = ids.indexOf(id);
+    if (i < 0) return this.note('That is not a start block on the Main page');
+    const b = topBlocks(this.doc.main).find(x => x.id === id);
+    this.opts.onFire(i, b ? startOf(b) : null, this.watchSrc);
+  }
+
+  // ---------- watching: the running blocks, variables, events and LEDs ----------
+  setWatch(src) {
+    if (src === this.watchSrc) return;
+    this.watchSrc = src;
+    this.W.snap = null; this.W.recs = []; this.W.drop = null;
+    this.watchEl.hidden = !src;
+    this.drawMarks(); this.drawWatch();
+    if (this.opts.onWatch) this.opts.onWatch(src);
+    if (this.bar.querySelector('.bfx-watchpick')) this.bar.querySelector('.bfx-watchpick').value = src;
+    this.resize();
+  }
+  // A trace from the host: {src, t, rec: [records], drop, snap} (snap null or absent: unchanged), as the board's
+  // trace events and the simulator's bfx_trace give it.
+  watch(tr) {
+    if (!tr || tr.src !== this.watchSrc) return;
+    if (tr.snap) this.W.snap = tr.snap;
+    const recs = Array.isArray(tr.rec) ? tr.rec : [];
+    for (const r of recs) {
+      this.W.recs.push(r);
+      if (r.k === 'start') this.flashStart(r.i, r.ok);
+    }
+    // drop counts up from when the trace started: a record for each rise. The first trace sets where it starts.
+    const drop = +tr.drop || 0, rise = this.W.drop == null ? 0 : drop - this.W.drop;
+    this.W.drop = drop;
+    if (rise > 0) this.W.recs.push({ k: 'drop', t: tr.t, n: rise });
+    if (this.W.recs.length > 60) this.W.recs.splice(0, this.W.recs.length - 60);
+    if (tr.snap || recs.length || rise > 0) { this.drawMarks(); this.drawWatch(); }
+  }
+  maps() {
+    if (!this.W.maps && this.ws && this.cur !== null) {
+      const j = Blockly.serialization.workspaces.save(this.ws);
+      this.W.maps = this.cur === '' ? { starts: startIds(j) } : { paths: pathIds(j) };
+    }
+    return this.W.maps || {};
+  }
+  flashStart(i, ok) {
+    if (this.cur !== '' || !this.ws) return;
+    const id = (this.maps().starts || [])[i], b = id && this.ws.getBlockById(id);
+    if (!b) return;
+    const g = b.getSvgRoot(), cls = ok ? 'bfx-fired' : 'bfx-refused';
+    g.classList.remove('bfx-fired', 'bfx-refused'); g.classList.add(cls);
+    clearTimeout(b.bfxFlashT); b.bfxFlashT = setTimeout(() => g.classList.remove(cls), 700);
+  }
+  // The running threads' blocks on this canvas: an outline in the thread's colour and a label.
+  drawMarks() {
+    const want = new Map();
+    const snap = this.watchSrc ? this.W.snap : null;
+    if (snap && this.ws && this.cur) {
+      const paths = this.maps().paths || {};
+      for (const th of snap.threads || []) {
+        if (th.page !== this.cur) continue;
+        const id = idAt(paths, th.path);
+        if (id && !want.has(id)) want.set(id, th);
+      }
+    }
+    for (const [id] of this.W.marks) if (!want.has(id)) { const b = this.ws && this.ws.getBlockById(id); if (b) b.getSvgRoot().classList.remove('bfx-run', ...RUN_CLS); }
+    for (const [id, th] of want) {
+      const b = this.ws.getBlockById(id); if (!b) continue;
+      const g = b.getSvgRoot();
+      g.classList.remove(...RUN_CLS); g.classList.add('bfx-run', RUN_CLS[(th.n || 0) % RUN_CLS.length]);
+    }
+    this.W.marks = want;
+    this.placeLabels();
+  }
+  placeLabels() {
+    if (!this.labels) return;
+    const out = [];
+    if (this.ws && this.W.marks.size) {
+      const c = this.canvas.getBoundingClientRect();
+      for (const [id, th] of this.W.marks) {
+        const b = this.ws.getBlockById(id); if (!b) continue;
+        const path = b.getSvgRoot().querySelector(':scope > .blocklyPath'); if (!path) continue;
+        const r = path.getBoundingClientRect();
+        if (r.bottom < c.top || r.top > c.bottom) continue;
+        const d = this.el('div', { className: 'bfx-lbl', textContent: waitText(th) });
+        d.style.left = Math.round(Math.min(r.right - c.left + 6, c.width - 150)) + 'px';
+        d.style.top = Math.round(r.top - c.top) + 'px';
+        d.style.borderLeftColor = RUN_COLOURS[(th.n || 0) % RUN_COLOURS.length];
+        out.push(d);
+      }
+    }
+    this.labels.replaceChildren(...out);
+  }
+  // The panel above the canvas: LEDs, variables, threads, events.
+  drawWatch() {
+    if (!this.watchSrc) { this.watchEl.replaceChildren(); return; }
+    const el = this.el, snap = this.W.snap || {};
+    const leds = el('div', { className: 'bfx-leds', title: 'The LEDs, as the engine draws them' });
+    const hex = String(snap.leds || '');
+    for (let i = 0; i + 6 <= hex.length && i < 6 * 64; i += 6) { const sp = el('span'); sp.style.background = '#' + hex.slice(i, i + 6); leds.append(sp); }
+    const vars = el('div', { className: 'bfx-vars' });
+    for (const [k, v] of Object.entries(snap.vars || {})) {
+      const chip = el('button', { type: 'button', className: 'bfx-chip', textContent: `${k} ${v}`, title: this.opts.onSetVar ? `Set ${k}` : k });
+      if (this.opts.onSetVar) chip.onclick = () => { const nv = this.ask(`New value for ${k}`, String(v)); if (nv != null && nv !== '' && Number.isFinite(+nv)) this.opts.onSetVar(k, +nv, this.watchSrc); };
+      vars.append(chip);
+    }
+    const ths = el('div', { className: 'bfx-threads' });
+    if (snap.state) ths.append(el('span', { className: 'bfx-muted', textContent: `state ${snap.state}` }));
+    for (const th of snap.threads || []) {
+      const chip = el('button', { type: 'button', className: 'bfx-chip', title: `${th.page} at ${th.path}: open the page` });
+      const dot = el('i'); dot.style.background = RUN_COLOURS[(th.n || 0) % RUN_COLOURS.length];
+      chip.append(dot, `${th.page}${th.parent != null && th.parent >= 0 ? ' (branch)' : ''}: ${waitText(th)}`);
+      chip.onclick = () => { if (this.doc.order.includes(th.page)) this.show(th.page); };
+      ths.append(chip);
+    }
+    if (!(snap.threads || []).length) ths.append(el('span', { className: 'bfx-muted', textContent: this.W.snap ? 'no page running' : 'waiting for the first trace…' }));
+    const tl = el('div', { className: 'bfx-tl', title: 'What happened, newest first (board ms)' });
+    for (const r of this.W.recs.slice().reverse()) tl.append(el('div', { className: 'bfx-rec bfx-rec-' + r.k + (r.ok === false ? ' bfx-bad' : '') }, recText(r)));
+    this.watchEl.replaceChildren(el('div', { className: 'bfx-wl' }, el('b', { textContent: this.watchSrc === 'board' ? 'Board' : 'Simulator' }), leds, vars), ths, tl);
   }
   ask(msg, def) { return (this.opts.prompt || (m => window.prompt(m, def)))(msg, def); }
   addPage() {
@@ -852,7 +1100,7 @@ function same(a, b) {
 }
 
 const api = { decompile, compile, define, Editor, ctx, same, renamePageRefs, renameInDoc, renameInProfile, pageCanvas, pageToolbox, mainToolbox,
-  walkJsonBlocks };
+  walkJsonBlocks, pathIds, startIds, idAt, waitText, recText };
 root.BfxBlocks = api;
 if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

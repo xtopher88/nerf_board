@@ -59,6 +59,14 @@ void set_pixels(uint16_t first, const Rgbw* px, uint16_t n);
 void fill(Rgbw c);
 void clear();
 
+// ---- The behaviour engine's frame ----
+// 3 bytes per LED (r, g, b) from LED 0, before brightness and the current limit, like set_pixels() but it gives way:
+// for kManualHoldMs after a pixel call above, a test effect or hold_on(), and while a test effect runs, engine frames
+// are ignored (returns false), so a test command's result stays to be seen. give_way(ms) does the same on request.
+constexpr uint32_t kManualHoldMs = 10000;
+bool set_engine_frame(const uint8_t* rgb, uint16_t n);
+void give_way(uint32_t ms);
+
 // ---- Test effects (stopped by any pixel call above) ----
 
 void effect_solid(Rgbw c);
@@ -94,6 +102,8 @@ struct Status {
     Effect effect;
     uint32_t frames;  // frames sent since start
     uint32_t errors;  // failed transfers or driver starts
+    uint32_t engine_frames;   // set_engine_frame() calls taken
+    uint32_t engine_ignored;  // and given way
 };
 Status status();
 const char* effect_name(Effect e);

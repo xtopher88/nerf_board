@@ -21,12 +21,13 @@ FW = ROOT / "firmware" / "components"
 OUT = ROOT / "web" / "engine.js"
 
 SRCS = [ROOT / "web" / "engine" / "wasm_api.cpp",
-        *(FW / "engine" / f for f in ("value.cpp", "profile.cpp", "motion.cpp", "lights.cpp", "buttons.cpp", "engine.cpp")),
+        *(FW / "engine" / f for f in ("value.cpp", "profile.cpp", "motion.cpp", "lights.cpp", "buttons.cpp", "engine.cpp", "trace.cpp")),
         FW / "leds" / "core.cpp"]
 
 EXPORTS = ["bfx_load", "bfx_seed", "bfx_button", "bfx_power", "bfx_motion", "bfx_battery", "bfx_usb", "bfx_advance",
            "bfx_render", "bfx_led_count", "bfx_state", "bfx_drain", "bfx_cal_start", "bfx_cal_cancel",
-           "bfx_mount_from_axes", "bfx_version", "bfx_start_page", "bfx_sound_done", "bfx_motion_view"]
+           "bfx_mount_from_axes", "bfx_version", "bfx_start_page", "bfx_sound_done", "bfx_motion_view",
+           "bfx_inject", "bfx_fire_start", "bfx_set_var", "bfx_stop_page", "bfx_trace"]
 
 
 def emsdk_dir() -> Path | None:

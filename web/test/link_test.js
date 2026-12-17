@@ -134,6 +134,11 @@ function fakeBoard(opts = {}) {
       }
       case 'file.list': return reply({ ok: true, entries: [...files.keys()].map(name => ({ name, size: files.get(name).length, dir: false })) });
       case 'file.delete': return reply(files.delete(p) ? { ok: true } : { ok: false, error: `delete ${p}: no such file` });
+      case 'file.stat': {
+        if (b.noStat) break;
+        const d = files.get(p); if (!d) return reply({ ok: false, error: `stat /${p}: no such file` });
+        return reply({ ok: true, size: d.length, crc32: L.crc32(d) });
+      }
       case 'file.rename': {
         if (!files.has(p)) return reply({ ok: false, error: `rename ${p}: no such file` });
         if (files.has(req.to)) return reply({ ok: false, error: `rename: ${req.to} already exists` });
@@ -205,6 +210,20 @@ async function clientTests() {
   let rerr = null; try { await c.rename('p/zero.bin', 'p/f4096.bin'); } catch (e) { rerr = e; }
   check(rerr && /already exists/.test(rerr.message) && board.files.has('p/zero.bin'), 'rename refuses to replace a file');
   for (const k of [...board.files.keys()]) if (k.startsWith('p/')) board.files.delete(k);
+
+  // file.stat: size and CRC-32; null for no file; putIfChanged sends only what differs.
+  const sd = Uint8Array.from({ length: 5000 }, (_, i) => (i * 7) & 0xFF);
+  check((await c.stat('s/a.wav')) === null, 'stat of a missing file is null');
+  check((await c.putIfChanged('s/a.wav', sd)) === true && same(board.files.get('s/a.wav'), sd), 'putIfChanged sends a new file');
+  const st0 = await c.stat('s/a.wav');
+  check(st0 && st0.size === 5000 && st0.crc32 === L.crc32(sd), `stat gives size and CRC-32 (${JSON.stringify(st0)})`);
+  const nw = board.requests.filter(r => r.op === 'file.write').length;
+  check((await c.putIfChanged('s/a.wav', sd)) === false && board.requests.filter(r => r.op === 'file.write').length === nw, 'putIfChanged leaves an unchanged file');
+  const sd2 = sd.slice(); sd2[100] ^= 1;
+  check((await c.putIfChanged('s/a.wav', sd2)) === true && same(board.files.get('s/a.wav'), sd2), 'putIfChanged sends a changed file');
+  board.noStat = true;
+  check((await c.stat('s/a.wav')) === undefined && (await c.putIfChanged('s/a.wav', sd2)) === true, 'older firmware with no file.stat: undefined, and the file is sent');
+  board.noStat = false; board.files.delete('s/a.wav');
 
   // Errors come back as LinkError with the board's message, and the client carries on.
   let err = null; try { await c.request('file.read', { path: 'nope', at: 0, len: 10 }); } catch (e) { err = e; }

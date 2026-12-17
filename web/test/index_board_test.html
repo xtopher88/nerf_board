@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- index.html's Board panel against the demo board: volume slider, save, stop, play. Serve web/ and open
+<!-- index.html's Board panel against the demo board: volume slider, save, stop, play, Send with sounds. Serve web/ and open
      http://localhost:8000/test/index_board_test.html, or headless:
        msedge --headless=new --virtual-time-budget=60000 --dump-dom http://localhost:8000/test/index_board_test.html
      The result is in #result: "PASS n checks" or the failures. -->
@@ -24,7 +24,7 @@ f.onload = async () => {
   try {
     // The demo board, loaded into the page, stands in for Bluetooth.
     await new Promise((res, rej) => { const sc = doc.createElement('script'); sc.src = 'demo.js'; sc.onload = res; sc.onerror = rej; doc.head.append(sc); });
-    const board = await w.NerfDemo.connect({});
+    const board = await w.NerfDemo.connect({ onEvent: ev => { if (ev.ev === 'trace') w.bdTrace(ev); } });   // as bdConnect routes them
     E('BD').board = board;
     await E('bdReadConfig()');
     check($('#bdVol').value === '100' && $('#bdVolPct').textContent === '100%', 'the slider shows the saved volume (none: 100%)');
@@ -49,6 +49,102 @@ f.onload = async () => {
     play[1].click();
     await until(() => lines.includes('snd.play /data/sounds/power up.wav'), 3000, 'play');
     await until(() => !E('BD.busy'), 3000, 'play done');
+
+    // Send: every sound the profile names. The demo board's rifle folder has its own sounds for most names (kept), and none
+    // for some: those get the simulator's placeholder, rendered to WAV. A second Send sends nothing (file.stat).
+    E("setProfile(clone(EXAMPLES.rifle)); P.name = 'rifle'; BD.config = null");
+    const names = [...E('soundRefs()').keys()], before = new Map(names.map(n => [n, board.files.get(`profiles/rifle/${n}`)]));
+    const puts = [], put0 = board.client.put.bind(board.client);
+    board.client.put = (path, data, ...r) => { puts.push(path); return put0(path, data, ...r); };
+    await E('bdSendProfile()');
+    const missing = names.filter(n => !before.get(n));
+    check(missing.length > 0 && names.length > missing.length, `the demo board has some of the rifle's sounds (${names.length - missing.length} of ${names.length})`);
+    check(missing.every(n => { const d = board.files.get(`profiles/rifle/${n}`), want = w.BfxSound.placeholderWav(n); return d && d.length === want.length && d.every((x, i) => x === want[i]); }),
+      'a sound with no file gets its placeholder');
+    check(names.filter(n => before.get(n)).every(n => board.files.get(`profiles/rifle/${n}`) === before.get(n)), "the board's own sounds are kept");
+    check(puts[puts.length - 1] === 'config.json' && puts[puts.length - 2] === 'profiles/rifle/profile.json', `profile.json goes last, then config.json (${puts.slice(-2)})`);
+    puts.length = 0;
+    await E('bdSendProfile()');
+    check(puts.length === 0, `a second Send sends nothing unchanged (${puts.join(', ')})`);
+
+    // A loaded 44.1 kHz stereo file goes as 22050 Hz mono IMA ADPCM (the default format).
+    const n0 = names[0], sr = 44100, len = sr / 2, st = new w.Uint8Array(44 + len * 4), dv = new w.DataView(st.buffer);   // the page's own Uint8Array: link.js packs those as bytes
+    const tag = (o, x) => { for (let i = 0; i < x.length; i++) st[o + i] = x.charCodeAt(i); };
+    tag(0, 'RIFF'); dv.setUint32(4, 36 + len * 4, true); tag(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 2, true);
+    dv.setUint32(24, sr, true); dv.setUint32(28, sr * 4, true); dv.setUint16(32, 4, true); dv.setUint16(34, 16, true); tag(36, 'data'); dv.setUint32(40, len * 4, true);
+    for (let i = 0; i < len; i++) { const v = Math.round(Math.sin(i / 10) * 8000); dv.setInt16(44 + i * 4, v, true); dv.setInt16(46 + i * 4, v, true); }
+    w.__st = st; await E(`addSound(${JSON.stringify(n0)}, __st)`);
+    puts.length = 0;
+    await E('bdSendProfile()');
+    const got = board.files.get(`profiles/rifle/${n0}`), hd = got && w.BfxSound.wavHeader(got);
+    check(puts.length === 1 && hd && hd.best && hd.adpcm && Math.abs(hd.frames - 11025) < 4 && got.length === w.BfxSound.size(hd.frames), `a loaded file is converted to 22050 Hz mono IMA ADPCM (${puts}, ${got && got.length} bytes, ${JSON.stringify(hd)})`);
+
+    // The Sounds tab shows what is on the board.
+    E("ED.tab = 'sounds'; renderEditor()");
+    await until(() => !E('BD.checking') && E('BD.snd') && !doc.querySelector('#editor .tag.un[title="Checking the board"]') && doc.querySelectorAll('table.snd th').length === 7, 10000, 'sounds tab board column');
+    const tags = [...doc.querySelectorAll('table.snd tr')].map(tr => tr.children[5] && tr.children[5].textContent);
+    check(tags.includes('on the board') && tags.includes('placeholder') && tags.includes("board's own"), `the Board column (${tags.join(', ')})`);
+
+    // Running and watching on the board: the demo board runs engine.js on its active profile (rifle) as the board runs
+    // its engine. Send above made the rifle profile.json on it the same as this page's.
+    E("ED.tab = 'blocks'; renderEditor()");
+    await until(() => E('ED.blocks && ED.blocks.ws'), 5000, 'block editor');
+    E('ED.blocks.boardChanged(); bdButtonsUi()');
+    check(!$('#btnBoardWrap').hidden, 'the "buttons press the board" box shows while connected');
+    const st0 = await board.client.engineState();
+    check(st0.ok && st0.profile === 'rifle' && st0.on === true && st0.snap && st0.snap.vars.ammo === 30, `engine.state: ${JSON.stringify(st0).slice(0, 160)}`);
+    const pick = $('#edBlocks .bfx-watchpick');
+    check(pick && [...pick.options].map(o => o.value).join() === ',sim,board', 'Watch: off, simulator, board');
+    pick.value = 'board'; pick.dispatchEvent(new w.Event('change'));
+    await until(() => E('BD.tracing') && E('ED.blocks.W.snap'), 3000, 'watching the board');
+    check(!$('#edBlocks .bfx-watch').hidden && $('#edBlocks .bfx-watch').textContent.includes('ammo 30'), 'the watch panel shows the variables');
+    check($('#edBlocks .bfx-leds span'), 'and the LEDs');
+
+    // Fire one start block: Fire (trigger.press, ammo > 0). The trace says start block i fired, and it flashes.
+    E("ED.blocks.show('')");
+    const fi = E("P.main.starts.findIndex(s => s.page === 'Fire')");
+    const ids = E('BfxBlocks.startIds(Blockly.serialization.workspaces.save(ED.blocks.ws))');
+    E(`ED.blocks.fire(${JSON.stringify(ids[fi])})`);
+    await until(() => E(`ED.blocks.W.recs.some(r => r.k === 'start' && r.i === ${fi} && r.ok)`), 3000, 'the start record');
+    check(E(`ED.blocks.ws.getBlockById(${JSON.stringify(ids[fi])}).getSvgRoot().classList.contains('bfx-fired')`), 'the fired start block flashes');
+    await until(() => E("ED.blocks.W.snap.vars.ammo") === 29, 3000, 'ammo 29 on the board');
+    check($('#edBlocks .bfx-tl').textContent.includes('ammo = 29'), 'the timeline shows the variable change');
+
+    // Run on board: Reload waits 350 ms after its sound. Its block is outlined in the thread's colour, with a label.
+    E("ED.blocks.show('Reload')");
+    const run = [...doc.querySelectorAll('#edBlocks .bfx-bar button')].find(b => b.textContent === '▶ Run on board');
+    check(!!run, 'a page has "Run on board"');
+    run.click();
+    await until(() => doc.querySelector('#edBlocks .bfx-run') && doc.querySelector('#edBlocks .bfx-lbl'), 3000, 'the running block');
+    const lbl = doc.querySelector('#edBlocks .bfx-lbl');
+    check(lbl && /waiting \d+ ms/.test(lbl.textContent), `the label says what it waits for (${lbl && lbl.textContent})`);
+    check(E("ED.blocks.ws.getAllBlocks(false).find(b => b.getSvgRoot().classList.contains('bfx-run')).type") === 'bfx_wait', 'the wait block is the one outlined');
+    await until(() => !doc.querySelector('#edBlocks .bfx-run'), 3000, 'the outline goes when the page ends');
+    await until(() => E("ED.blocks.W.snap.vars.ammo") === 30, 3000, 'Reload filled the ammo');
+
+    // A variable chip sets it on the board; Stop all.
+    E("ED.blocks.opts.onSetVar('mode', 2, 'board')");
+    await until(() => E("ED.blocks.W.snap.vars.mode") === 2, 3000, 'mode 2 on the board');
+    // The simulator's trigger presses the board's: full auto (mode 2) fires while it is held.
+    E("btn('trigger', true)");
+    await until(() => E("ED.blocks.W.snap.threads.some(t => t.page === 'Fire')"), 3000, 'Fire runs on the board while the trigger is down');
+    E("btn('trigger', false)");
+    await until(() => !E("ED.blocks.W.snap.threads.some(t => t.page === 'Fire')"), 3000, 'and stops when let go');
+    check(E("ED.blocks.W.snap.vars.ammo") < 30, 'shots were fired on the board');
+    $('#edBlocks .bfx-bar button[title^="Stop every page"]').click();
+
+    // Live: an edit goes to the board as profile.json about a second later, and the board reloads it.
+    E("ED.blocks.live = true; bdLive(true)");
+    await sleep(300);
+    E("P.vars.ammo.max = 40; P.vars.ammo.start = 40; ED.blocks.setSettings(settingsOf(P)); changed()");
+    await until(() => { try { return JSON.parse(new TextDecoder().decode(board.files.get('profiles/rifle/profile.json'))).vars.ammo.max === 40; } catch (e) { return false; } }, 4000, 'live sent profile.json');
+    await until(() => E("ED.blocks.W.snap.vars.ammo") <= 40 && E('BD.liveSent') >= 1, 3000, 'live sent');
+    await sleep(800);   // the board reloads 400 ms after the last file
+    const r1 = await board.client.engineSet('ammo', 99);
+    check(r1.snap.vars.ammo === 40, `the board reloaded the edited profile (ammo now goes to 40, set 99 gives ${r1.snap.vars.ammo})`);
+    E("ED.blocks.live = false; bdLive(false)");
+    pick.value = ''; pick.dispatchEvent(new w.Event('change'));
+    await until(() => !E('BD.tracing'), 3000, 'watch off');
   } catch (e) { check(false, `threw: ${e.stack || e}`); }
   log(fails ? `${fails} of ${checks} checks failed` : `PASS ${checks} checks`);
 };

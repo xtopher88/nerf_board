@@ -36,9 +36,20 @@ frame:  COBS( [type:1][seq:1][MessagePack body][crc16:2, big-endian] ) 0x00
 | `file.commit` | `path`, `size`, `crc32` | `size`. Checks `<path>.part`, then renames it to `<path>` |
 | `file.delete` | `path` | Removes a file or an empty folder |
 | `file.rename` | `path`, `to` | Renames a file or folder, also into another folder (made if needed). Refuses if `to` exists |
+| `file.stat` | `path` | `size`, `crc32` of the whole file (read through once), or `dir` true and `size` 0 for a folder. `stat <path>: no such file` if there is none. Since 2026-12-15 |
 | `reboot` | | Restarts after the reply |
+| `power.off` | | `profile`, `usb`, `after_ms`. Turns the board off after the reply, in order (`power::shutdown`, reason `remote`): with a profile running, its `shutdown` start blocks first (1.5 s), otherwise 300 ms later. On USB the board cannot cut its power: it stays in standby (`usb` true) until USB goes or the trigger is pressed. The pages' **Turn off** button. Since 2026-12-16 |
 | `imu.stream` | `hz`: 1 to 200 starts, 0 stops | `hz`, `every_ms`. Then `imu` events until `hz` 0 or the client goes (below) |
 | `sense.stream` | `on`: true starts, false stops | `on`, and the state now as in the `sense` event. Then `sense` events on each change (below) |
+| `engine.state` | | `on`, `profile`, `state` (the state page), `snap`: a trace snapshot (below). Since 2026-12-15, as the rest of `engine.*` |
+| `engine.run` | `page` | Starts the page whatever its priority (as ▶ in the simulator). Fails for a page the profile has not, or while off. Replies as `engine.state` |
+| `engine.stop` | `page` or `"all"` | Stops a page as an interruption does (its stopped blocks run), or every page and sound |
+| `engine.event` | `name` | An event as if it happened: `trigger.press`, `side.click`, `trigger.held 1200` (ms after the name), `motion.rack`, `idle`, `usb.in` ... Not `shutdown` or `becomes` |
+| `engine.fire` | `start` | One start block alone, by its place in `main.starts` (from 0): its condition and the priority rules apply. Fails with the reason |
+| `engine.button` | `button` (`trigger`, `side`), `down` | A press or release, as the real button, through the board's own button timing (click, double, held) |
+| `engine.set` | `var`, `value` | Sets a variable, within its limits |
+| `engine.reload` | | Reads `config.json`, the profile and its sounds again. `summary`, `issues`, and the state |
+| `trace.stream` | `on` | `on`, `t`, `profile`, `snap`. Then `trace` events (below) until off or the client goes |
 
 **The motion stream.** Every 40 ms the board sends an event with the samples since the last one, in the sensor's own
 axes: `{"ev": "imu", "t": [us, ...], "a": [x, y, z, ...] in mg, "g": [x, y, z, ...] in 0.1 deg/s, "lost": n}`. At
@@ -54,6 +65,18 @@ Service (3.3 V is 0 %, 4.15 V is 100 %). `charge` is `no_usb`, `charging`, `char
 every 10 ms while it streams; a press is at least two 10 ms debounce times long, so none is missed. The rules are in
 `sense.cpp` (portable, host-tested). The phone page's Sensors tab uses it.
 
+**The trace.** `trace.stream` sends `{"ev": "trace", "t": ms, "rec": [records], "drop": n, "snap": {...}}` at most 10 times a
+second (2 while a file request came in the last 300 ms), and only when there is something new. Records, each with its board
+`t` in ms and `k`: `event` (`name`), `start` (`i` in `main.starts`, `page`, `ok`: false when the priority rules refused it),
+`page` (`page`, `what`: `start`, `end`, `stop`, `refused`, `no room`), `sound` (`file`, `id`, 0 if not played), `done` (`id`),
+`var` (`name`, `v`). At most 24 records an event; the board keeps 64, and `drop` counts those lost since the stream started.
+`snap` is there when something but the time left changed: `threads` (`n` slot, `page`, `path`, `wait`: `ready`, `time`,
+`event`, `until`, `sound` or `together`, and `left` ms, `sound` id, `event` name, `parent` slot when they apply), `state`,
+`vars` and `leds` (hex RGB of the last frame). The path is the block's place in the compiled profile, as the engine
+README says; the block editor maps it to its blocks. The simulator's engine gives the same JSON (`bfx_trace`). With the
+trace on, the IMU stream still runs at 200 Hz with nothing lost (measured: 806 samples in 4 s, 37 trace events), and
+uploads keep their speed.
+
 Events have no `ok` (since 2026-12-15; before that every event also carried `"ok": true`).
 
 A failed request replies `{"ok": false, "error": "..."}`. Paths are relative to the top of the drive. A leading `/`
@@ -67,7 +90,13 @@ drive back 3 s after the last file request, or when the client disconnects.
 
 **Changed files.** After a successful `file.commit`, `file.delete` or `file.rename` (both names), the link calls the listener set with
 `nerf_link::set_file_listener()`, with the path from the drive's top. `main.cpp` sets it so the board applies a
-saved `config.json` (the sound volume) at once. The reply waits for the listener.
+saved `config.json` (the sound volume) at once, and the engine reloads the active profile 400 ms after the last of its
+files. The reply waits for the listener.
+
+**Other components' requests and events.** `nerf_link::add_command(op, handler)` adds a request (the engine's
+`engine.*` and `trace.stream` come from `main/player.cpp`); handlers run in the link task. `set_pump(fn)` is called every
+loop (every 10 ms while it says it has more to send) to send events with `send_event`; `files_busy()` says a file
+transfer is going on.
 
 ## Bluetooth
 
@@ -96,6 +125,8 @@ py -3 tools/nerf_link.py hello
 py -3 tools/nerf_link.py exec "led.fill 0 0 40"
 py -3 tools/nerf_link.py imu 5 200    # the motion stream as CSV (5 s at 200 Hz), as the console's imu.stream
 py -3 tools/nerf_link.py sense 30     # the buttons, battery, USB and charger on each change, for 30 s
+py -3 tools/nerf_link.py engine state # the profile running: threads, variables, LEDs; also run, stop, event, fire, set, reload
+py -3 tools/nerf_link.py trace 10     # what the profile does, as it runs, for 10 s
 py -3 tools/nerf_link.py test         # the whole suite; report in build/link_test_report.md
 py -3 tools/host_test.py link         # codec and request handling on the PC, no board
 py -3 tools/nerf_link.py --selftest   # the Python codec against the shared vectors
@@ -114,11 +145,30 @@ and counters: requests, errors, bad frames, bytes, dropped bytes and notificatio
 - Connecting switches the page's motion source to **The board's sensor** (`imu.stream`), unless a phone or a
   recording is in use. The Board tab's live angle and **Calibrate** then follow the real board.
 - `web/board.js`: the **Board** panel. It shows status every 5 s and has a file browser and a console for test commands.
-  - **Send to board** writes `profiles/<name>/profile.json` and the profile's sounds.
+  - **Send to board** writes every sound the profile names to `profiles/<name>/`, then `profile.json`. A loaded
+    file goes as mono 22050 Hz 16-bit WAV, converted in the browser (`web/sound.js`, shared with the phone page). For
+    a name with no file, it offers the simulator's placeholder sound, rendered to WAV, unless the board already has a
+    file of that name (kept). A file the board already has with the same size and CRC-32 (`file.stat`) is skipped,
+    so a second Send sends only what changed. With firmware that has no `file.stat`, everything goes.
+  - The Sounds tab has a column for the board: on the board, placeholder, differs, the board's own, or not on it.
+  - Loaded sounds are kept in the browser (IndexedDB) under the profile's folder name, and come back when that
+    profile is opened again or the page is reloaded.
   - It can also set `"profile"` in `config.json`. The file's comments and layout are kept. If the change cannot be
     checked, it is refused.
   - **Open the board's profile** reads the active profile and its sounds into the page, and the LEDs and mounting
     from `config.json`.
+- The block editor (Blocks tab) runs and watches the profile on the board while one is connected:
+  - **▶ Run on board** on a page (`engine.run`). **Fire** (the bar, or right-click a start block) runs one start block
+    (`engine.fire`); **■ Stop all** (`engine.stop`); a variable's chip in the watch panel sets it (`engine.set`). Fire, Stop
+    all and the chips go to the board while one is connected, unless the simulator is being watched.
+  - **Watch: simulator / board** outlines the block each running page is at, a colour per thread, with what it waits for
+    ("waiting 350 ms", "waiting for sound"); start blocks flash green when they fire, red when refused. A panel shows the
+    LEDs, the variables, the threads and the last events. From the board this is `trace.stream`; from the simulator,
+    the same records from its engine.
+  - **Live** sends `profile.json` about a second after each edit (only if it changed). The board reloads it if it is
+    the active profile; if not, the page says so once. Sounds and `config.json` still go with **Send**.
+  - **The buttons press the board's too** (under the simulator's buttons, while connected): TRIGGER and SIDE send
+    `engine.button`, so the board's own button timing makes click, double and held.
 
 **The phone page,** `web/phone.html` (https://xtopher88.github.io/nerf_board/phone.html), is for changing a board
 from a phone: no simulator, and it works on the board's files directly.
@@ -139,7 +189,9 @@ from a phone: no simulator, and it works on the board's files directly.
   time to send. **Level** reads a sound back into the converter to send it again with a new gain.
 - **Profile:** any profile under `profiles/` on the board: its modes, rules, motions, sequences and ammo, with the
   profile's sounds against the files in its folder. **▶** plays a sound on the board (`snd.play`). Sounds can be
-  added from the Sounds tab.
+  added from the Sounds tab. **Send placeholders** sends the simulator's made-up sound for each missing name. The
+  block editor has **▶ Run on board**, **Fire**, **■ Stop all**, **Watch: board** and **Live** as on the computer page
+  (no simulator: everything goes to the board). Live saves `profile.json` only; the save bar's Save does the rest.
 - Nothing is written until **Save**, except sounds, which go when **Send** is pressed. The engine (`engine.js`) checks every change against the setup first.
   Unsaved changes stay on the page if the board disconnects, until it reconnects.
 - `phone.html?demo` runs it against a pretend board (`web/demo.js`), with no Bluetooth. `web/test/phone_test.html`

@@ -4,6 +4,10 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <mutex>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "esp_log.h"
 #include "esp_system.h"
@@ -38,6 +42,18 @@ std::atomic<uint32_t> g_rx_dropped{0};
 std::atomic<uint32_t> g_tx_bytes{0};
 std::atomic<uint32_t> g_tx_failed{0};
 esp_err_t g_init_err = ESP_ERR_INVALID_STATE;
+
+// Requests and the pump from other modules (link.h). Commands added before the server exists wait here.
+std::mutex g_ext_mx;
+std::vector<std::pair<std::string, Server::Handler>> g_ext_pending;
+std::atomic<Pump> g_pump{nullptr};
+bool g_pump_wants = false;  // link task only
+
+void take_ext_commands() {
+    std::lock_guard<std::mutex> l(g_ext_mx);
+    for (auto& c : g_ext_pending) g_server->add(c.first.c_str(), std::move(c.second));
+    g_ext_pending.clear();
+}
 
 void send(const std::string& bytes) {
     if (ble::send(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size()))
@@ -157,17 +173,24 @@ void link_task(void*) {
     static uint8_t buf[512];
     for (;;) {
         // While streaming, wake often enough to send an event every kStreamEveryUs.
-        const TickType_t wait = pdMS_TO_TICKS(g_stream.hz || g_sense_on ? 10 : 250);
+        const TickType_t wait = pdMS_TO_TICKS(g_stream.hz || g_sense_on || g_pump_wants ? 10 : 250);
         const size_t n = xStreamBufferReceive(g_rx, buf, sizeof buf, wait ? wait : 1);
-        if (g_reset.exchange(false)) {
+        const bool was_reset = g_reset.exchange(false);
+        if (was_reset) {
             g_server->reset();
             g_stream.hz = 0;
             g_sense_on = false;
             files_tick(true);
         }
+        take_ext_commands();
         if (n) g_server->feed(buf, n);
         stream_tick();
         sense_tick();
+        if (Pump pump = g_pump.load()) {
+            const int64_t t = now_ms();
+            if (was_reset) pump(false, t);
+            g_pump_wants = ble::subscribed() && pump(true, t);
+        }
         files_tick(false);
         if (g_reboot.load()) {
             vTaskDelay(pdMS_TO_TICKS(500));  // let the reply's notifications leave
@@ -232,6 +255,19 @@ void on_disconnect() {
 
 void reboot_after_reply() { g_reboot = true; }
 
+void add_command(const char* op, Server::Handler handler) {
+    std::lock_guard<std::mutex> l(g_ext_mx);
+    g_ext_pending.emplace_back(op, std::move(handler));
+}
+
+void set_pump(Pump fn) { g_pump.store(fn); }
+
+void send_event(const char* ev, const std::function<void(Reply&)>& fill) {
+    if (g_server) g_server->event(ev, fill);
+}
+
+bool files_busy() { return files_active(); }
+
 esp_err_t init() {
     hwtest::add_status("link", status);
     hwtest::add({"link.status", "", "Bluetooth link: name, connection, MTU and counters", cmd_status, hwtest::kAuto});
@@ -240,6 +276,7 @@ esp_err_t init() {
     if (!g_rx) return g_init_err = ESP_ERR_NO_MEM;
     g_server = new Server(send);
     add_commands(*g_server);
+    take_ext_commands();
     g_server->add("imu.stream", cmd_imu_stream);
     g_server->add("sense.stream", cmd_sense_stream);
     if (xTaskCreatePinnedToCore(link_task, "link", kTaskStack, nullptr, kTaskPriority, nullptr, 0) != pdPASS)

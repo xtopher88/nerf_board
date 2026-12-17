@@ -23,6 +23,11 @@ BlasterEngine().then(M => {
     calStart: M.cwrap('bfx_cal_start', null, ['number']),
     soundDone: M.cwrap('bfx_sound_done', null, ['number', 'number']),
     startPage: M.cwrap('bfx_start_page', null, ['number', 'number']),
+    inject: M.cwrap('bfx_inject', 'string', ['string', 'number']),
+    fire: M.cwrap('bfx_fire_start', 'string', ['number', 'number']),
+    setVar: M.cwrap('bfx_set_var', 'number', ['string', 'number', 'number']),
+    stopPage: M.cwrap('bfx_stop_page', 'number', ['number', 'number']),
+    trace: M.cwrap('bfx_trace', 'string', ['number', 'number']),
   };
   const res = JSON.parse(api.load(read('firmware/examples/profiles/rifle/profile.json'), read('firmware/examples/config.json')));
   check(res.ok && res.issues.length === 0 && res.board_issues.length === 0, 'rifle loads cleanly: ' + JSON.stringify(res));
@@ -49,6 +54,31 @@ BlasterEngine().then(M => {
   const n = api.count();
   const px = M.HEAPU8.slice(p, p + n * 3);
   check(n === 10 && px[0] === 255, 'muzzle LEDs white-hot after the shot');
+
+  // By hand, and the trace: the same records and snapshots as the board's trace.stream.
+  JSON.parse(api.trace(1300, 1));
+  check(api.setVar('mode', 1, 1300) === 1 && JSON.parse(api.state()).vars.mode === 1, 'set a variable');
+  let r = JSON.parse(api.inject('trigger.press', 1310));
+  check(r.ok, 'inject trigger.press: ' + JSON.stringify(r));
+  let tr = JSON.parse(api.trace(1320, 0));
+  check(tr.rec.some(x => x.k === 'start' && x.page === 'Fire' && x.ok) && tr.rec.some(x => x.k === 'var' && x.name === 'ammo' && x.v === 28)
+    && tr.rec.some(x => x.k === 'sound' && /^fire/.test(x.file)), 'trace records: start, var, sound: ' + JSON.stringify(tr.rec));
+  const th = tr.snap && tr.snap.threads[0];
+  check(th && th.page === 'Fire' && th.path === 'do.3.then.0.do.0' && th.wait === 'time' && th.left === 80, 'snapshot: Fire waits in the burst: ' + JSON.stringify(tr.snap));
+  check(JSON.parse(api.trace(1330, 0)).snap === null, 'no snapshot when only the time left changed');
+  r = JSON.parse(api.inject('trigger.sneeze', 1340));
+  check(!r.ok && /no such event/.test(r.error), 'unknown event refused');
+  check(api.stopPage(-1, 1350) === 1, 'stop all');
+  api.inject('trigger.release', 1360); api.setVar('mode', 0, 1360); api.advance(1400); api.drain();
+  // One start block alone: the rifle's Reload start block (side.click) by its place in main.starts.
+  const rifle = JSON.parse(read('firmware/examples/profiles/rifle/profile.json').replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*/g, (m, str) => str || ''));
+  const ri = rifle.main.starts.findIndex(s => s.page === 'Reload');
+  JSON.parse(api.trace(1400, 1));
+  r = JSON.parse(api.fire(ri, 1410));
+  tr = JSON.parse(api.trace(1420, 0));
+  check(r.ok && tr.rec.some(x => x.k === 'start' && x.i === ri && x.page === 'Reload' && x.ok), 'fire one start block: ' + JSON.stringify(r) + JSON.stringify(tr.rec));
+  check(!JSON.parse(api.fire(99, 1430)).ok, 'fire a start block that is not there');
+  api.stopPage(-1, 1440); api.advance(1450); api.drain();
 
   // A page that waits for its sound: nothing more until the page says the sound ended.
   const wait = {

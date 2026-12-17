@@ -39,19 +39,36 @@ write, the next sound starts normally.
 
 - **Tones:** sine from a 256-point table with interpolation, 5 ms fade in and out. `sweep()` glides exponentially.
 - **WAV files:** `play_file()` loads the whole file into PSRAM, converts it to 16-bit mono at the output rate, and
-  plays it. It blocks the caller while it loads. It accepts PCM 8-bit or 16-bit, mono or stereo (downmixed as
-  (L+R)/2), 4000 to 96000 Hz. Other rates are resampled by linear interpolation. Downsampling has no filter, so
-  convert files to 22050 Hz on the PC for the best sound. A clip may be at most 2 MB after conversion (about 47 s
-  at 22050 Hz, `CONFIG_NERF_AUDIO_MAX_CLIP_KB`). Clips get a 1 ms fade at both ends.
-- Clear errors, for example: "IMA ADPCM WAV is not supported yet; save as 16-bit PCM", "only 8-bit and 16-bit PCM
-  are supported", "only mono and stereo are supported", "not a WAV file (no RIFF header)".
-- `wav.cpp` (parser, conversion, resampler) has no ESP-IDF code, so the host tests can build it later.
+  plays it. It blocks the caller while it loads. It accepts PCM 8-bit or 16-bit, and 4-bit IMA ADPCM, mono or stereo
+  (downmixed as (L+R)/2), 4000 to 96000 Hz. Other rates are resampled by linear interpolation. Downsampling has no
+  filter, so convert files to 22050 Hz on the PC for the best sound. A clip may be at most 2 MB after conversion
+  (about 47 s at 22050 Hz, `CONFIG_NERF_AUDIO_MAX_CLIP_KB`), whatever the file's format. Clips get a 1 ms fade at
+  both ends.
+- **IMA ADPCM (2026-12-16).** Format 0x0011, 4 bits a sample, so a quarter of the size of 16-bit: a quarter of the
+  Bluetooth time and of the drive. The loader decodes it block by block (`wav::ima_decode_block`, the reference
+  decoder built from shifts, so it matches other decoders to the sample) into the same 16-bit PSRAM buffer, so
+  `play_file()`, `snd.play` and `load_clip()` (the engine's preloading) all take it and playing costs nothing more.
+  Any block size whose data is whole 4-byte groups per channel, the block's own samples-per-block if smaller, a
+  short last block (its header and whole groups), and the `fact` chunk's length (encoders fill out the last block).
+  A step index past 88 in a block header is taken as 88. The web pages send ADPCM by default (`web/sound.js`: 512-byte
+  blocks, 1017 frames). Measured on the rev B board: a 5 s sound loads in 61 ms as ADPCM (55 KB) and 67 ms as 16-bit
+  (221 KB), so reading less makes up for decoding; the Rifle's 11 sounds as ADPCM preload in 46 ms. Not listened to yet.
+- Clear errors, for example: "only 8-bit and 16-bit PCM, and 4-bit IMA ADPCM, are supported", "only mono and stereo
+  are supported", "not a WAV file (no RIFF header)", "WAV fmt chunk is damaged" (an ADPCM block size that does not fit).
+- `wav.cpp` (parser, conversion, ADPCM, resampler) has no ESP-IDF code: the host tests build it
+  (`firmware/test/host/test_wav.cpp`, with ffmpeg-made vectors in `test/host/data`).
 - **Ids and loops (2026-12-15).** Every sound `play_file()` starts has an id (never 0). When the sound ends, played
   out, stopped, replaced because every voice was busy, or dropped while the flash is written, its id goes on a list of
   32 that `take_finished()` empties, oldest first. This is the behaviour engine's "play and wait until done"
   ([docs/blocks.md](../../../docs/blocks.md)). `loop` plays the clip again from the start, with no fade at the join,
-  until `stop_id()` or `stop()` ends it. Nothing on the board takes the list yet: until the engine runs on the board,
-  old ids are dropped. `snd.ids` checks it on the board.
+  until `stop_id()` or `stop()` ends it. The engine (`main/player.cpp`) takes the list each step. `snd.ids` checks it on
+  the board.
+- **Clips loaded in advance (2026-12-15).** `load_clip()` loads and converts a WAV file once into PSRAM; `play_clip()`
+  plays it with no load, so a trigger does not wait on the drive. A clip is counted: a voice playing it holds a
+  reference, so `release_clip()` while it plays is safe, and the memory goes when the last voice ends. The engine
+  preloads the active profile's sounds this way (293 KB for the rifle's 11 placeholder sounds) and keeps a clip across
+  a reload when its file has not changed. `new_id()` and `play_file_as()` let a caller hand out an id at once and load
+  the file later in another task.
 
 ### Volume
 
@@ -79,6 +96,8 @@ Audio does not depend on `storage` itself.
 | `sweep(from, to, ms, volume)` | Gliding tone |
 | `play_file(path, volume, &reason, &id, loop)` | Load and play a WAV file; `reason` says why it failed. `id` gets the sound's id (0 if it does not play). `loop`: again from the start until stopped |
 | `take_finished(out, max)` | The ids of sounds that ended since the last call, oldest first |
+| `new_id()`, `play_file_as(id, path, volume, loop, &reason)` | An id now, and the file played with it later (the engine's loader task) |
+| `load_clip(path, &clip, &reason)`, `play_clip(clip, volume, id, loop)`, `release_clip(clip)` | A sound loaded into PSRAM in advance, played with no load. `clip_bytes`, `clip_ms` |
 | `stop_id(id)` | Fade out one sound |
 | `stop()` | Fade out every sound |
 | `set_volume(v)`, `volume()` | Master volume 0..1 |
@@ -93,13 +112,13 @@ Audio does not depend on `storage` itself.
 |---|---|---|
 | `snd.tone [hz] [ms] [vol]` | I | Tone (default 1000 Hz, 500 ms, 0.5), then `ask:` whether it was clean |
 | `snd.sweep [from] [to] [ms]` | I | Glide (default 100 Hz to 45 % of the rate, 3 s), then `ask:` about rattles and dropouts |
-| `snd.play <path>` | | Load and play a WAV file. Prints the format, the length and the load time. The path may have spaces. Borrows the drive from the PC for the load |
+| `snd.play <path>` | | Load and play a WAV file (PCM or IMA ADPCM). Prints the format, the length and the load time. The path may have spaces. Borrows the drive from the PC for the load |
 | `snd.stop` | | Fade out every sound |
 | `snd.ids <path>` | | Play a short file and wait for its id to be reported done; then loop it, check it is still playing after twice its length, and `stop_id` it. Passed on the rev B board, 2026-12-15: a 400 ms clip reported done after 410 ms, the loop stopped in 9 ms |
 | `snd.vol [0..1]` | | Show or set the master volume |
 | `snd.amp <0\|1>` | | 1: amplifier on and held on, I2S sending silence (for measuring idle current and hiss). 0: off now |
 | `snd.test` | I | Three rising tones (440, 880, 1760 Hz), then `ask:` whether they were clean |
-| `snd.selfcheck` | A | I2S channel created, BCLK within 1 % of 32 x rate, task running, WAV parser on in-memory headers (good and bad), stereo downmix, 8-bit conversion, resampler lengths and values. No listening |
+| `snd.selfcheck` | A | I2S channel created, BCLK within 1 % of 32 x rate, task running, WAV parser on in-memory headers (good and bad), stereo downmix, 8-bit conversion, an IMA ADPCM block decoded to known values, resampler lengths and values. No listening. Passed on the rev B board, 2026-12-16 |
 
 Interactive commands play the sound, print one line starting with `ask:`, and return INFO. The test runner or web
 page asks the person.
@@ -131,7 +150,7 @@ One buffer is 64 / 22050 = **2.90 ms** (1.45 ms at 44100 Hz). The DMA ring holds
 
 These count from the moment the request reaches the audio task to the first sample on DOUT. They do not include
 the trigger's debounce, the event path, or loading a WAV file. `play_file()` loads the file first, so it is not the
-trigger path: profile sounds will be loaded into PSRAM in advance (plan section 4).
+trigger path: the engine plays the profile's sounds from clips loaded in advance (`play_clip`).
 
 ## Check on hardware
 
@@ -154,6 +173,8 @@ trigger path: profile sounds will be loaded into PSRAM in advance (plan section 
    and a sound after the write must play normally.
 8. **WAV files.** Play 8-bit and 16-bit, mono and stereo, at 8, 11.025, 22.05, 44.1 and 48 kHz. Note the load time
    that `snd.play` prints.
+11. **IMA ADPCM by ear.** Play the same sound as ADPCM and as 16-bit (the web page's "Send sounds as" setting makes
+    either): the ADPCM one may hiss a little on quiet tails. Decide with the owner whether ADPCM stays the default.
 9. **Volume ceiling.** Measure the amplifier current at `snd.vol 1` with a loud sound and the real speaker, then
    choose the ceiling with the owner.
 10. **Amplifier current when idle.** With `snd.amp 1` and silence, and with the amplifier off.

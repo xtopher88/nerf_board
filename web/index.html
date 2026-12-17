@@ -150,6 +150,7 @@ code{background:#0e1115;border-radius:4px;padding:0 4px}
         <label class="f"><span>Battery</span><input id="bat" type="range" min="3.0" max="4.2" step="0.01" value="3.90"><output id="batv">3.90 V</output></label>
         <label class="f chk"><input id="usb" type="checkbox"><span>USB connected (lower LED limit)</span></label>
         <label class="f chk"><input id="autoRecoil" type="checkbox"><span>Each trigger press also kicks (recoil)</span></label>
+        <label class="f chk" id="btnBoardWrap" hidden title="The buttons above also press the board's, through its own button timing (engine.button)"><input id="btnBoard" type="checkbox" checked><span>The buttons press the board's too</span></label>
       </div>
     </div>
     <details id="boardPanel" hidden>
@@ -168,6 +169,7 @@ code{background:#0e1115;border-radius:4px;padding:0 4px}
       <div class="row">
         <button id="bdRefresh">Refresh</button>
         <button id="bdReboot">Restart board</button>
+        <button id="bdOff" title="The profile's turn-off blocks run, then the board turns off. On USB it stays in standby until unplugged">Turn off board</button>
         <button id="bdDisc">Disconnect</button>
       </div>
       <div id="bdProgress"></div>
@@ -228,6 +230,9 @@ code{background:#0e1115;border-radius:4px;padding:0 4px}
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
 <script src="format.js"></script>
+<script src="sound.js"></script>
+<script src="soundprep.js"></script>
+<script src="library.js"></script>
 <script src="blocks.js"></script>
 <script src="link.js"></script>
 <script src="ble.js"></script>
@@ -368,50 +373,12 @@ const Snd = {
   stop(ch) { for (const v of [...this.voices]) if (ch === 'all' || v.channel === ch || v.name.toLowerCase() === String(ch).toLowerCase()) this.kill(v); },
 };
 
-// Placeholder sounds, made up from the file name, so a profile can be tried before it has sounds. 22050 Hz like the board.
+// Placeholder sounds, made up from the file name (sound.js), so a profile can be tried before it has sounds. 22050 Hz like
+// the board; Send can render them to WAV for the board too.
 function makeSynth(ctx, key) {
-  const s = key.replace(/\.[a-z0-9]+$/, '');
-  const rnd = mulberry32(strHash(s)); const noise = () => rnd() * 2 - 1;
-  const v = 0.85 + rnd() * 0.3, SR = 22050;
-  let ph = 0, lp = 0; const osc = f => { ph += 2 * Math.PI * f / SR; return Math.sin(ph); };
-  const kind = /shut|power_?down|off/.test(s) ? 'down' : /boot|power|start/.test(s) ? 'up' : /big|boom|heavy/.test(s) ? 'boom'
-    : /charge/.test(s) ? 'charge' : /empty|click|dry/.test(s) ? 'click' : /reload|rack|cock|load/.test(s) ? 'reload'
-    : /hum|idle|loop|ambient/.test(s) ? 'hum' : /stun|electric/.test(s) ? 'stun' : /fire|shot|shoot|pew|blast|laser|zap/.test(s) ? 'zap'
-    : /mode|switch|select|beep/.test(s) ? 'mode' : /low|batt|warn|alarm/.test(s) ? 'warn' : /scan|aim|target|lock/.test(s) ? 'scan'
-    : /spin|whoosh|swing|flick|shake|sparkle/.test(s) ? 'whoosh' : 'beep';
-  const R = {
-    zap: [0.22, t => (Math.tanh(osc(1700 * v * Math.exp(-t * 13) + 160) * 3) * 0.55 + noise() * 0.15 * Math.exp(-t * 40)) * Math.exp(-t * 9)],
-    stun: [0.35, t => { const o = osc(900 * v + 300 * Math.sin(t * 90)); return (Math.sign(o) * 0.3 + noise() * 0.25) * Math.exp(-t * 7); }],
-    boom: [0.8, t => { lp += (noise() - lp) * (0.25 * Math.exp(-t * 3) + 0.02); return (lp * 1.6 + osc(110 * Math.exp(-t * 2.5) + 35) * 0.6) * Math.exp(-t * 4.5); }],
-    charge: [1.2, t => osc(180 * Math.pow(7, t / 1.2) * v + 8 * Math.sin(t * 40)) * 0.35 * Math.min(1, t * 4)],
-    click: [0.05, t => noise() * 0.7 * Math.exp(-t * 250) + osc(2400) * 0.5 * Math.exp(-t * 150)],
-    reload: [0.5, t => { let y = 0; for (const c of [0, 0.09, 0.32]) { const d = t - c; if (d >= 0 && d < 0.04) y += noise() * Math.exp(-d * 220) * 0.8; }
-      if (t > 0.12 && t < 0.28) y += noise() * 0.25 * (Math.sin(t * 2 * Math.PI * 45) > 0.6 ? 1 : 0.1); return y; }],
-    hum: [2.0, t => (Math.sin(2 * Math.PI * 110 * t) + 0.5 * Math.sin(2 * Math.PI * 220 * t) + 0.25 * Math.sin(2 * Math.PI * 330 * t)) * 0.22 * (1 + 0.15 * Math.sin(2 * Math.PI * 2 * t))],
-    up: [0.8, t => osc(150 * Math.pow(6, Math.min(t, 0.6) / 0.6)) * 0.4 * Math.min(1, t * 20) * (t > 0.6 ? Math.exp(-(t - 0.6) * 12) : 1)
-      + (t > 0.55 ? Math.sin(2 * Math.PI * 1320 * t) * 0.25 * Math.exp(-(t - 0.55) * 6) : 0)],
-    down: [0.8, t => osc(900 * Math.pow(0.1, t / 0.8)) * 0.4 * (1 - t / 0.8)],
-    mode: [0.18, t => (t < 0.06 ? Math.sin(2 * Math.PI * 880 * t) : t > 0.09 && t < 0.15 ? Math.sin(2 * Math.PI * 1320 * t) : 0) * 0.35],
-    warn: [0.5, t => ((t % 0.17) < 0.1 ? Math.sin(2 * Math.PI * 440 * t) : 0) * 0.4],
-    scan: [0.5, t => osc(600 + 600 * Math.abs(Math.sin(Math.PI * t / 0.25))) * 0.25 * Math.sin(Math.PI * t / 0.5)],
-    whoosh: [0.6, t => { lp += (noise() - lp) * (0.05 + 0.4 * Math.sin(Math.PI * t / 0.6)); return lp * 0.9 * Math.sin(Math.PI * t / 0.6); }],
-    beep: [0.12, t => Math.sin(2 * Math.PI * 660 * v * t) * 0.35],
-  };
-  const [dur, f] = R[kind]; const n = Math.round(dur * SR);
-  const buf = ctx.createBuffer(1, n, SR); const ch = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) ch[i] = clamp(f(i / SR), -1, 1);
-  if (kind !== 'hum') { const e = Math.round(SR * 0.003); for (let i = 0; i < e && i < n; i++) { ch[i] *= i / e; ch[n - 1 - i] *= i / e; } }
+  const pcm = BfxSound.placeholder(key);
+  const buf = ctx.createBuffer(1, pcm.length, BfxSound.RATE); buf.getChannelData(0).set(pcm);
   return buf;
-}
-function wavInfo(u8) {
-  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); const tag = o => String.fromCharCode(...u8.subarray(o, o + 4));
-  if (u8.length < 12 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
-  for (let p = 12; p + 8 <= u8.length;) {
-    const id = tag(p), size = dv.getUint32(p + 4, true);
-    if (id === 'fmt ') return { fmt: dv.getUint16(p + 8, true), ch: dv.getUint16(p + 10, true), rate: dv.getUint32(p + 12, true), bits: dv.getUint16(p + 22, true) };
-    p += 8 + size + (size & 1);
-  }
-  return null;
 }
 
 // ---------- the board's mounting ----------
@@ -576,6 +543,8 @@ const Eng = {
       drain: w('bfx_drain', S, []), calStart: w('bfx_cal_start', null, [N]), calCancel: w('bfx_cal_cancel', null, []),
       startPage: w('bfx_start_page', null, [N, N]), soundDone: w('bfx_sound_done', null, [N, N]),
       view: w('bfx_motion_view', N, []), version: w('bfx_version', S, []),
+      inject: w('bfx_inject', S, [S, N]), fire: w('bfx_fire_start', S, [N, N]), setVar: w('bfx_set_var', N, [S, N, N]),
+      stopPage: w('bfx_stop_page', N, [N, N]), trace: w('bfx_trace', S, [N, N]),
     };
     this.f.seed((Math.random() * 4294967295) >>> 0);
     this.st = JSON.parse(this.f.state());
@@ -594,6 +563,24 @@ const Eng = {
     Snd.ensure();
     if (!ST().on) { power(true); toast('Turned on first. Press ▶ again once it is ready'); return; }
     this.f.startPage(i, now()); pump();
+  },
+  // One start block, by its place in main.starts (the block editor's Fire).
+  fire(i) {
+    if (!this.f) return;
+    Snd.ensure();
+    if (!ST().on) { power(true); toast('Turned on first. Fire again once it is ready'); return; }
+    const r = JSON.parse(this.f.fire(i, now())); pump();
+    if (!r.ok) toast(`Start block ${i + 1}: ${r.error}`);
+  },
+  stopAll() { if (this.f) { this.f.stopPage(-1, now()); pump(); } },
+  setVar(name, v) { if (this.f) { this.f.setVar(name, Math.round(v), now()); pump(); } },
+  // Watch: simulator. The trace every 100 ms, as the board sends it (engine/trace.h).
+  watchT: 0, watchFirst: false,
+  watch(t) {
+    if (!this.f || !ED.blocks || ED.blocks.watchSrc !== 'sim' || t < this.watchT) return;
+    this.watchT = t + 100;
+    const tr = JSON.parse(this.f.trace(t, this.watchFirst ? 1 : 0)); this.watchFirst = false;
+    ED.blocks.watch({ src: 'sim', ...tr });
   },
   motion(t, a, g, dt) { if (this.f) this.f.motion(t, a[0], a[1], a[2], g[0], g[1], g[2], dt); },
   view() { if (!this.f) return M.view; const p = this.f.view() >> 2; return Array.from(this.M.HEAPF32.subarray(p, p + 8)); },
@@ -626,6 +613,7 @@ const BTN = { trigger: false, side: false };
 function btn(n, down) {
   if (BTN[n] === down) return;
   BTN[n] = down; uiBtn(n, down);
+  if (typeof bdButton === 'function') bdButton(n, down);
   if (!Eng.f) return;
   if (down) Snd.ensure();
   const wasOn = ST().on;
@@ -664,6 +652,7 @@ function changed() {
   buttonNames();
   if (ED.blocks && ED.tab !== 'blocks') ED.blocks.setSettings(settingsOf(P));
   clearTimeout(saveT); saveT = setTimeout(() => { Eng.load(); refreshProblems(); saveLocal(); }, 150);
+  if (typeof bdLiveChanged === 'function') bdLiveChanged();
 }
 const settingsOf = p => Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'main' && k !== 'pages'));
 // A new profile in P (opened, an example, the JSON tab): the block editor reads it.
@@ -681,6 +670,14 @@ function blocksEditor() {
       sounds: () => [...Snd.files.values()].map(f => f.name),
       onChange: p => { P = p; changed(); },
       onStartPage: name => Eng.startPage(name),
+      // The board (board.js): Run on board, and Fire, Stop all and the variable chips while one is connected.
+      board: () => !!BD.board, toast,
+      onRunOnBoard: name => bdRunPage(name),
+      onFire: (i, start, src) => runTarget(src) === 'board' ? bdFire(i, start) : Eng.fire(i),
+      onStopAll: src => runTarget(src) === 'board' ? bdStopAll() : Eng.stopAll(),
+      onSetVar: (name, v, src) => runTarget(src) === 'board' ? bdSetVar(name, v) : Eng.setVar(name, v),
+      onLive: on => bdLive(on),
+      onWatch: src => { bdWatch(src === 'board'); if (src === 'sim') { Eng.watchT = 0; Eng.watchFirst = true; } },
     });
     ED.blocks.load(P);
   } else ED.blocks.refresh();
@@ -828,22 +825,73 @@ function updateBoardLive(s) {
 const soundRefs = () => profileSounds(P);
 function renderSounds(root) {
   const refs = soundRefs();
-  root.append(h('p', { class: 'hint' }, 'The sounds this profile names. Drop sound files anywhere on the page, or use Open. A sound with no file plays a made-up placeholder, so a profile can be tried before it has sounds. The board plays 16-bit PCM WAV; 22050 Hz mono is best. Files are kept only until the page is reloaded: export a pack to keep them with the profile.'));
+  const fmt = BfxSound.getFormat();
+  root.append(h('p', { class: 'hint' }, `The sounds this profile names. Drop sound files anywhere on the page, or use Open, or add them from the Library below. A sound with no file plays a made-up placeholder, so a profile can be tried before it has sounds. ✂ trims a sound's silence and sets its level. Send converts each file to what the board plays best (22050 Hz mono, ${fmt === 'pcm' ? '16-bit PCM' : 'IMA ADPCM'} WAV), and can send the placeholders too. This browser keeps the files you load with the profile's name, for your next visit; export a pack to keep them with the profile elsewhere.`));
+  root.append(h('div', { class: 'addrow' }, h('span', { class: 'hint' }, 'Send sounds as'),
+    h('select', { title: 'IMA ADPCM is a quarter of the size, so a quarter of the Bluetooth time and of the drive; the board decodes it to 16-bit as it loads it. 16-bit PCM keeps every bit of the sound',
+      onchange: e => { BfxSound.setFormat(e.target.value); for (const f of Snd.files.values()) f.board = null; if (typeof BD !== 'undefined') BD.snd = null; renderEditor(); } },
+      h('option', { value: 'adpcm', selected: fmt === 'adpcm' }, 'IMA ADPCM (4:1, the default)'), h('option', { value: 'pcm', selected: fmt === 'pcm' }, '16-bit PCM'))));
   const rows = [];
+  const onBoard = typeof bdSoundState === 'function' && BD.board, BS = {
+    same: ['ok', 'on the board', 'The board has this file, the same as Send would send'], placeholder: ['ph', 'placeholder', 'The board has the placeholder sound for this name'],
+    differs: ['ph', 'differs', 'The board has a different file of this name: Send replaces it'], board: ['ok', 'board\'s own', 'The board has its own file of this name, which Send keeps'],
+    missing: ['un', 'not on the board', 'Send sends it'], unknown: ['un', '?', 'This firmware cannot tell (no file.stat)'], checking: ['un', '…', 'Checking the board'] };
+  const boardCell = name => { if (!onBoard) return null; const [cls, txt, title] = BS[bdSoundState(name)] || BS.checking; return h('td', {}, h('span', { class: `tag ${cls}`, title }, txt)); };
   const names = new Set([...refs.keys()].map(s => s.toLowerCase()));
   let bytes = 0;
   for (const [name, n] of refs) {
     const f = Snd.files.get(name.toLowerCase());
-    if (f) bytes += f.boardBytes;
+    if (f) bytes += BfxSound.size(f.frames, fmt);
     rows.push(h('tr', {}, h('td', {}, name), h('td', {}, f ? h('span', { class: 'tag ok' }, 'file') : h('span', { class: 'tag ph' }, 'placeholder')),
-      h('td', {}, f ? f.desc : ''), h('td', { class: 'hint' }, f?.warn || ''), h('td', {}, `${n} use${n > 1 ? 's' : ''}`),
-      h('td', {}, h('button', { onclick: () => Snd.play({ sound: name }) }, '▶'))));
+      h('td', {}, f ? f.desc : ''), h('td', { class: 'hint' }, f?.warn || ''), h('td', {}, `${n} use${n > 1 ? 's' : ''}`), boardCell(name),
+      h('td', {}, h('button', { onclick: () => Snd.play({ sound: name }) }, '▶'), f ? prepBtn(name.toLowerCase()) : null)));
   }
-  for (const [k, f] of Snd.files) if (!names.has(k)) rows.push(h('tr', {}, h('td', {}, f.name), h('td', {}, h('span', { class: 'tag un' }, 'not used')), h('td', {}, f.desc), h('td', { class: 'hint' }, f.warn || ''), h('td', {}, ''),
-    h('td', {}, h('button', { onclick: () => Snd.play({ sound: f.name }) }, '▶'), h('button', { title: 'Remove', onclick: () => { Snd.files.delete(k); Snd.lib.delete(k); renderEditor(); } }, '✕'))));
-  root.append(h('table', { class: 'snd' }, h('tr', {}, h('th', {}, 'Sound'), h('th', {}, ''), h('th', {}, 'File'), h('th', {}, 'Note'), h('th', {}, 'Used'), h('th', {}, '')), rows));
-  root.append(h('p', { class: 'hint' }, `On the board, the loaded sounds would take about ${(bytes / 1048576).toFixed(2)} MB as 22050 Hz 16-bit mono, of about 10 MB of storage.`));
+  for (const [k, f] of Snd.files) if (!names.has(k)) rows.push(h('tr', {}, h('td', {}, f.name), h('td', {}, h('span', { class: 'tag un' }, 'not used')), h('td', {}, f.desc), h('td', { class: 'hint' }, f.warn || ''), h('td', {}, ''), onBoard ? h('td', {}) : null,
+    h('td', {}, h('button', { onclick: () => Snd.play({ sound: f.name }) }, '▶'), prepBtn(k), h('button', { title: 'Remove', onclick: () => { Snd.files.delete(k); Snd.lib.delete(k); SndStore.remove(profileKey(), k); renderEditor(); } }, '✕'))));
+  root.append(h('table', { class: 'snd' }, h('tr', {}, h('th', {}, 'Sound'), h('th', {}, ''), h('th', {}, 'File'), h('th', {}, 'Note'), h('th', {}, 'Used'), onBoard ? h('th', {}, `On ${BD.board.name}`) : null, h('th', {}, '')), rows));
+  root.append(h('p', { class: 'hint' }, `On the board, the loaded sounds would take about ${(bytes / 1048576).toFixed(2)} MB as 22050 Hz mono ${fmt === 'pcm' ? '16-bit PCM' : 'IMA ADPCM'}, of about 10 MB of storage, and about ${Math.round(bytes / (typeof UP_BPS === 'number' ? UP_BPS : 11000))} s to send over Bluetooth.`));
   root.append(h('div', { class: 'addrow' }, h('button', { onclick: () => $('#openIn').click() }, 'Load sounds…')));
+  if (ED.prep && Snd.files.has(ED.prep.key)) {
+    const { it } = ED.prep;
+    root.append(h('h3', {}, `Prepare ${it.name}`), BfxPrep.card(it, { upBps: typeof UP_BPS === 'number' ? UP_BPS : 11000 }),
+      h('div', { class: 'addrow' }, h('button', { onclick: applyPrep, title: 'Keep the trimmed and levelled sound in place of this one (in this browser too); Send sends it' }, 'Apply'),
+        h('button', { onclick: () => { ED.prep = null; renderEditor(); } }, 'Cancel'),
+        Snd.files.get(ED.prep.key).orig ? h('span', { class: 'hint' }, 'From the file as it was loaded') : null));
+  }
+  root.append(h('h3', {}, 'Library'), BfxLib.panel({
+    note: 'Shared sounds, free to use (CC0, or CC-BY with the author named). Add one under its own name, or as one of the sounds this profile names; Install opens a pack (a profile with its sounds).',
+    names: () => [...soundRefs().keys()],
+    add: async (s, u8, name) => {
+      Snd.ensure(); await addSound(name, u8); SndStore.put(profileKey(), base(name), u8);
+      if (ED.blocks) ED.blocks.syncCtx();
+      renderEditor(); toast(`${s.name} added as ${base(name)}`);
+    },
+    install: async (pack, text, files) => {
+      if (!confirm(`Open the pack "${pack.name}" in place of the current profile? Save or export it first if you want to keep it.`)) return;
+      Snd.ensure();
+      await importFiles([new File([text], 'profile.json', { type: 'application/json' }), ...files.map(f => new File([f.data], f.name, { type: 'audio/wav' }))]);
+    } }));
+}
+// ✂: the sound's trim and level (soundprep.js), from the file as it was first loaded in this visit.
+const prepBtn = k => h('button', { title: 'Trim its silence, set its level, see its size', onclick: () => openPrep(k) }, '✂');
+async function openPrep(k) {
+  const f = Snd.files.get(k); if (!f) return;
+  const src = f.orig || f.data, hd = BfxSound.wavHeader(src);
+  try {
+    const d = await BfxSound.decode(src);
+    const from = hd.bad ? (f.name.split('.').pop() || '').toUpperCase() : `WAV ${hd.rate} Hz ${hd.ch === 1 ? 'mono' : hd.ch === 2 ? 'stereo' : `${hd.ch} ch`} ${hd.adpcm ? 'ADPCM' : `${hd.bits}-bit`}`;
+    ED.prep = { key: k, it: BfxPrep.item(f.name, d, { bytes: src.length, from }) };
+  } catch (e) { toast(`${f.name}: ${e.message}`); return; }
+  renderEditor();
+}
+async function applyPrep() {
+  const { key, it } = ED.prep, f = Snd.files.get(key); if (!f) return;
+  const data = BfxPrep.encode(it), orig = f.orig || f.data;
+  await addSound(f.name, data);
+  const nf = Snd.files.get(key); if (nf) { nf.orig = orig; nf.board = data; }
+  SndStore.put(profileKey(), f.name, data);
+  ED.prep = null; renderEditor();
+  toast(`${f.name}: ${(it.end - it.start) / BfxSound.RATE < 10 ? ((it.end - it.start) / BfxSound.RATE).toFixed(2) : Math.round((it.end - it.start) / BfxSound.RATE)} s, ${kb(data.length)}`);
 }
 function renderProfile(root) {
   P.timing ||= {}; P.buttons ||= {};
@@ -906,6 +954,41 @@ function setProfile(obj) {
   P = obj;
   Snd.stop('all');   // the last profile's sounds: nothing in this one may stop them
   reloadBlocks(); Eng.load(); renderEditor(); saveLocal();
+  restoreSounds();
+}
+// Loaded sound files, kept in this browser (IndexedDB) under the profile's folder name, so they are there on the next
+// visit and when the profile is opened again. The files as they were loaded; Send converts them for the board.
+const profileKey = () => (P.name || 'profile').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'profile';
+const SndStore = {
+  db: null,
+  open() {
+    return this.db ||= new Promise((res, rej) => {
+      if (!window.indexedDB) { rej(new Error('no IndexedDB')); return; }
+      const r = indexedDB.open('blaster-fx', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('sounds');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  },
+  async tx(mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => { const t = db.transaction('sounds', mode), q = fn(t.objectStore('sounds')); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); });
+  },
+  put(pk, name, data) { return this.tx('readwrite', st => st.put({ name, data }, `${pk}/${name.toLowerCase()}`)).catch(e => logSys(`could not keep ${name} in this browser: ${e.message}`)); },
+  remove(pk, k) { return this.tx('readwrite', st => st.delete(`${pk}/${k}`)).catch(() => {}); },
+  async all(pk) { try { return (await this.tx('readonly', st => st.getAll(IDBKeyRange.bound(`${pk}/`, `${pk}/\uffff`)))) || []; } catch (e) { return []; } },
+};
+async function restoreSounds() {
+  const pk = profileKey(), recs = await SndStore.all(pk);
+  let n = 0;
+  for (const r of recs) {
+    if (profileKey() !== pk) return;   // another profile opened meanwhile
+    if (Snd.files.has(r.name.toLowerCase())) continue;
+    try { await addSound(r.name, r.data); n++; } catch (e) { logSys(`${r.name}, kept in this browser, could not be read: ${e.message}`); }
+  }
+  if (!n) return;
+  if (ED.blocks) ED.blocks.syncCtx();
+  renderEditor();
+  logSys(`${n} sound${n > 1 ? 's' : ''} for "${P.name}" from this browser`);
 }
 // A config.json opened or dropped: its LEDs and mounting become the simulated board's.
 function setBoardConfig(c) {
@@ -959,21 +1042,24 @@ async function unzip(buf) {
 const base = n => n.split(/[\\/]/).pop();
 async function addSound(name, u8) {
   if (!Snd.ensure()) return;
-  const buf = await Snd.ctx.decodeAudioData(u8.slice().buffer);
-  const info = wavInfo(u8);
+  // IMA ADPCM is decoded here (sound.js, the board's decoder): browsers do not all decode it.
+  const hd = BfxSound.wavHeader(u8), w = hd.adpcm ? BfxSound.decodeWav(u8) : null;
+  let buf;
+  if (w) { buf = Snd.ctx.createBuffer(1, Math.max(1, w.frames), w.rate); buf.getChannelData(0).set(w.pcm); }
+  else buf = await Snd.ctx.decodeAudioData(u8.slice().buffer);
   let desc = `${buf.duration.toFixed(2)} s`, warn = '';
-  if (info) {
-    desc += `, ${info.ch === 1 ? 'mono' : info.ch === 2 ? 'stereo' : info.ch + ' channels'}, ${info.rate} Hz, ${info.bits}-bit`;
-    if (info.fmt !== 1) warn = info.fmt === 0x11 ? 'IMA ADPCM: the board does not play this yet' : 'not PCM: save as 16-bit PCM WAV';
-    else if (info.bits !== 16 && info.bits !== 8) warn = 'the board plays 8 and 16-bit PCM';
-    else if (info.ch > 2) warn = 'the board plays mono and stereo';
-    else if (info.rate !== 22050) warn = 'will be resampled; 22050 Hz sounds best';
-  } else warn = 'not a WAV file: the board cannot play it';
+  if (!hd.bad) {
+    desc += `, ${hd.ch === 1 ? 'mono' : hd.ch === 2 ? 'stereo' : hd.ch + ' channels'}, ${hd.rate} Hz, ${hd.adpcm ? 'IMA ADPCM' : `${hd.bits}-bit`}`;
+    if (!hd.plays) warn = 'the board does not play this format: Send converts it';
+    else if (hd.rate !== 22050) warn = 'Send converts it to 22050 Hz, which sounds best';
+    else if (hd.ch !== 1) warn = 'Send mixes it to mono';
+  } else warn = 'not a WAV file: Send converts it';
   const k = base(name).toLowerCase();
-  Snd.lib.set(k, buf); Snd.files.set(k, { name: base(name), data: u8, desc, warn, boardBytes: Math.round(buf.duration * 22050 * 2) });
+  Snd.lib.set(k, buf); Snd.files.set(k, { name: base(name), data: u8, desc, warn, frames: Math.round(buf.duration * BfxSound.RATE) });
+  if (typeof BD !== 'undefined') BD.snd = null;   // what is on the board: check again
 }
 async function importFiles(fileList) {
-  let sounds = 0, prof = null, board = null;
+  let sounds = 0, prof = null, board = null; const added = [];
   for (const f of fileList) {
     const n = f.name.toLowerCase(); const data = new Uint8Array(await f.arrayBuffer());
     try {
@@ -981,18 +1067,19 @@ async function importFiles(fileList) {
         const entries = await unzip(data.buffer);
         const pj = entries.find(e => base(e.name).toLowerCase() === 'profile.json') || entries.find(e => e.name.toLowerCase().endsWith('.json'));
         if (pj) prof = JSON.parse(stripComments(new TextDecoder().decode(pj.data)));
-        for (const e of entries) if (/\.(wav|mp3|ogg)$/i.test(e.name)) { await addSound(e.name, e.data); sounds++; }
+        for (const e of entries) if (/\.(wav|mp3|ogg)$/i.test(e.name)) { await addSound(e.name, e.data); added.push(base(e.name)); sounds++; }
       } else if (n.endsWith('.json')) {
         const j = JSON.parse(stripComments(new TextDecoder().decode(data)));
         if (!j.pages && !j.main && !j.modes && (j.leds || j.imu || 'profile' in j)) board = j; else prof = j;   // config.json, or a profile
       }
-      else if (/\.(wav|mp3|ogg|m4a|flac)$/i.test(n) || f.type.startsWith('audio/')) { await addSound(f.name, data); sounds++; }
+      else if (/\.(wav|mp3|ogg|m4a|flac)$/i.test(n) || f.type.startsWith('audio/')) { await addSound(f.name, data); added.push(base(f.name)); sounds++; }
     } catch (e) { toast(`${f.name}: ${e.message}`); }
   }
   if (board) setBoardConfig(board);
   if (ED.blocks) ED.blocks.syncCtx();   // new sound files for the blocks' lists
   if (prof) { try { setProfile(prof); } catch (e) { toast('Profile: ' + e.message); } }
   else renderEditor();
+  for (const n of added) { const f = Snd.files.get(n.toLowerCase()); if (f) SndStore.put(profileKey(), f.name, f.data); }   // under the profile they came with
   toast([board ? 'config.json' : '', prof ? `Loaded "${P.name}"` : '', sounds ? `${sounds} sound${sounds > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') || 'Nothing to load');
 }
 function exportPack() {
@@ -1068,6 +1155,7 @@ function frame() {
   if (Eng.f) { stepMotion(); Eng.tick(t); }
   const s = ST();
   drawLeds(Eng.f ? Eng.render(t) : new Uint8Array(BOARD.leds.count * 3)); drawPlot();
+  Eng.watch(t);
   $('#stPage').textContent = s.on && s.state ? s.state : '–';
   const vs = Object.entries(s.vars || {});
   $('#stVars').textContent = s.on && vs.length ? vs.map(([k, v]) => `${k} ${v}`).join(', ') : '–';

@@ -70,6 +70,26 @@ public:
     virtual void motion(int64_t /*t*/, const std::string& /*name*/) {}
     // The profile's button timing, for the input driver.
     virtual void timing(const Timing&) {}
+    // A start block's event happened and its condition held: start indexes Profile::starts; started is false when
+    // the priorities refused its page or there was no room. For the web page's trace.
+    virtual void start(int64_t /*t*/, int /*start*/, bool /*started*/) {}
+    // A variable changed: by a set or change block, or set_var(). Not for the values power_on() starts with.
+    virtual void var(int64_t /*t*/, int /*var*/, int32_t /*value*/) {}
+};
+
+// Where a thread is, for the web page's trace (Engine::snapshot()).
+//   path: the block it is at, as keys and indexes into the page in the file: "do.3", "do.2.then.0",
+//   "do.1.do.4" (inside a repeat), "do.0.together.1.2" (branch 1 of a together). Indexes count from 0 and follow
+//   the file, also when the loader left a block out.
+struct ThreadView {
+    int thread = 0;      // slot, 0 .. kMaxThreads-1
+    int parent = -1;     // the thread whose together started it, or -1
+    int page = -1;       // indexes Profile::pages
+    std::string path;
+    const char* wait = "ready";  // "ready", "time", "event", "until", "sound", "together"
+    int64_t left_ms = -1;        // time: ms to go; event and until: ms before it gives up; else -1
+    uint32_t sound = 0;          // sound: the id it waits for
+    std::string event;           // event: the event's name
 };
 
 class Engine {
@@ -110,6 +130,25 @@ public:
     // Starts page i as a start block with "restart" would, but whatever the priority of the state page running: for
     // the web page's "try this page" (▶).
     void start_page(int i, int64_t now);
+    // ---- Running parts of a profile by hand (the web page, the console) ----
+    // An event by name, as if it happened: "trigger.press", "side.click", "trigger.held 1200", "motion.rack",
+    // "idle", "usb.in". A press or release changes the button's state as a real one would. held and idle with no
+    // time fire every time the start blocks use, shortest first. False, with why in err, for an event the profile
+    // does not have, for shutdown (the turn-off block does that) and becomes (its condition does), or while off.
+    bool inject(const std::string& name, int64_t now, std::string* err = nullptr);
+    // The start block at place i in the file's main.starts (Start::index) alone, as if its event happened: its condition is checked and its page starts
+    // by the usual priority rules (Sink::start says whether it did). False, with why in err, if there is no such start
+    // block, its condition is false, the page was refused, or the engine is off.
+    bool fire_start(int i, int64_t now, std::string* err = nullptr);
+    // Sets a variable as a set block would, within its limits. False if there is no such variable.
+    bool set_var(int i, int32_t value, int64_t now);
+    // Stops a running page as an interruption does: its stopped blocks run. False if it is not running.
+    bool halt_page(int page, int64_t now);
+    // Every page stops (no stopped blocks), every sound stops and the lights clear. The Idle page then starts.
+    void stop_all(int64_t now);
+    // Every thread in use: the root of each page first, then branches.
+    std::vector<ThreadView> snapshot(int64_t now) const;
+
     // Runs everything due by now. Call often (each frame or every 10 ms).
     void advance(int64_t now);
     // When something is next due (for a sleeping task), or -1.
@@ -193,6 +232,7 @@ private:
     void activity(int64_t t);
     void shutdown(int64_t t);
     void power_down(int64_t t);
+    std::string path_of(int ti) const;
 
     // Blocks
     double eval(const Expr& e, const Ctx& c);

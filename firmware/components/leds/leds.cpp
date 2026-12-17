@@ -34,6 +34,7 @@ const char* TAG = "leds";
 constexpr uint16_t kMaxTotal = 2 * kMaxPerChain;
 constexpr uint32_t kFrameMs = 10;            // render task period (100 Hz)
 constexpr int64_t kRefreshUs = 1000 * 1000;  // resend an unchanged frame this often, in case one was garbled
+constexpr int64_t kManualHoldUs = static_cast<int64_t>(leds::kManualHoldMs) * 1000;
 constexpr uint32_t kRmtResolutionHz = 40 * 1000 * 1000;  // 25 ns ticks
 constexpr spi_host_device_t kSpiHost = SPI2_HOST;
 constexpr uint32_t kMinClockHz = 100 * 1000;
@@ -84,6 +85,8 @@ uint8_t g_brightness = 255;
 uint32_t g_config_max_ma = NERF_LED_MAX_MA_BATTERY;
 bool g_usb_present = true;  // stricter ceiling until the power module says otherwise
 bool g_hold = false;
+int64_t g_manual_until_us = 0;  // engine frames are ignored until then (a test command drew something)
+uint32_t g_engine_frames = 0, g_engine_ignored = 0;
 // Written by the hardware side, read by status().
 bool g_powered = false;
 uint32_t g_clock_real_hz = 0;
@@ -477,6 +480,7 @@ void start_effect(const fx::Params& p) {
     Guard g(g_mu);
     if (g_fx.kind == Effect::None) memset(g_frame, 0, sizeof g_frame);  // the effect owns the frame while it runs
     g_fx = p;
+    g_manual_until_us = esp_timer_get_time() + kManualHoldUs;
     g_fx_t0_us = esp_timer_get_time();
     g_dirty = true;
 }
@@ -553,6 +557,7 @@ esp_err_t hold_on() {
         Guard g(g_mu);
         g_hold = true;
         g_dirty = true;
+        g_manual_until_us = esp_timer_get_time() + kManualHoldUs;
         c = g_cfg;
     }
     if (g_h.powered) return ESP_OK;
@@ -647,6 +652,33 @@ void set_pixels(uint16_t first, const Rgbw* px, uint16_t n) {
     g_fx.kind = Effect::None;
     for (uint16_t i = 0; i < n && first + i < kMaxTotal; ++i) g_frame[first + i] = px[i];
     g_dirty = true;
+    g_manual_until_us = esp_timer_get_time() + kManualHoldUs;
+}
+
+bool set_engine_frame(const uint8_t* rgb, uint16_t n) {
+    Guard g(g_mu);
+    if (g_fx.kind != Effect::None || esp_timer_get_time() < g_manual_until_us) {
+        ++g_engine_ignored;
+        return false;
+    }
+    if (n > kMaxTotal) n = kMaxTotal;
+    bool changed = false;
+    for (uint16_t i = 0; i < n; ++i) {
+        Rgbw c{rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2], 0};
+        Rgbw& o = g_frame[i];
+        if (o.r != c.r || o.g != c.g || o.b != c.b || o.w) {
+            o = c;
+            changed = true;
+        }
+    }
+    ++g_engine_frames;
+    if (changed) g_dirty = true;
+    return true;
+}
+
+void give_way(uint32_t ms) {
+    Guard g(g_mu);
+    g_manual_until_us = esp_timer_get_time() + static_cast<int64_t>(ms) * 1000;
 }
 
 void set_pixel(uint16_t i, Rgbw c) { set_pixels(i, &c, 1); }
@@ -656,6 +688,7 @@ void fill(Rgbw c) {
     g_fx.kind = Effect::None;
     for (auto& p : g_frame) p = c;
     g_dirty = true;
+    g_manual_until_us = esp_timer_get_time() + kManualHoldUs;
 }
 
 void clear() { fill(Rgbw{}); }
@@ -735,6 +768,8 @@ Status status() {
     s.effect = g_fx.kind;
     s.frames = g_frames;
     s.errors = g_errors;
+    s.engine_frames = g_engine_frames;
+    s.engine_ignored = g_engine_ignored;
     return s;
 }
 

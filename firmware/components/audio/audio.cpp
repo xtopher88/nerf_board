@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 #include <string>
 
 #include "board/board.h"
@@ -26,6 +27,14 @@
 #include "wav.h"
 
 namespace audio {
+
+// A sound loaded once and played many times. Each voice or message playing it holds a reference.
+struct Clip {
+    std::atomic<int> refs{1};
+    int16_t* data = nullptr;
+    uint32_t len = 0;  // samples at the output rate
+};
+
 namespace {
 
 const char* TAG = "audio";
@@ -68,6 +77,7 @@ struct Msg {
     float inc_mul;      // Tone: increment multiplier per block (sweep), 1 for a plain tone
     uint32_t len;       // samples
     int16_t* data;      // Clip: owned by the message until the task takes it
+    Clip* clip;         // Clip: a loaded clip (data is its samples); the message holds one reference
     SemaphoreHandle_t done;  // Off, Pause: given when the amplifier is off
 };
 
@@ -92,6 +102,7 @@ struct Voice {
     float inc_f;
     float inc_mul;
     int16_t* data;      // Clip (PSRAM); freed by the task when the voice ends
+    Clip* clip;         // a loaded clip: data is its samples, released (not freed) when the voice ends
 };
 
 DRAM_ATTR Voice g_voices[kVoices];
@@ -273,6 +284,20 @@ int IRAM_ATTR mix_block(int32_t master) {
 
 // ---- Task-side message handling ----
 
+// The samples a voice or message holds: a clip's reference is released, a one-off buffer freed.
+void drop_samples(int16_t* data, Clip* clip);
+
+void drop_samples(int16_t* data, Clip* clip) {
+    if (clip) {
+        if (clip->refs.fetch_sub(1) == 1) {
+            heap_caps_free(clip->data);
+            delete clip;
+        }
+    } else {
+        heap_caps_free(data);
+    }
+}
+
 void report_finished(uint32_t id) {
     if (!id || !g_finished) return;
     if (xQueueSend(g_finished, &id, 0) != pdTRUE) {  // full: drop the oldest
@@ -295,8 +320,9 @@ void report_idle() {
 void free_idle_clips() {
     for (Voice& v : g_voices) {
         if (v.kind == Kind::Idle && v.data) {
-            heap_caps_free(v.data);
+            drop_samples(v.data, v.clip);
             v.data = nullptr;
+            v.clip = nullptr;
         }
     }
 }
@@ -319,8 +345,9 @@ Voice& take_voice() {
         if (!best || static_cast<int32_t>(v.serial - best->serial) < 0) best = &v;
     }
     if (best->data) {  // stealing a clip voice: its buffer goes
-        heap_caps_free(best->data);
+        drop_samples(best->data, best->clip);
         best->data = nullptr;
+        best->clip = nullptr;
     }
     report_finished(best->id);
     *best = Voice{};
@@ -340,7 +367,7 @@ void handle(const Msg& m, TaskState& st) {
         case Op::Tone:
         case Op::Clip: {
             if (g_paused || st.off_pending || st.pause_pending) {  // a write started after the request was sent
-                if (m.data) heap_caps_free(m.data);
+                if (m.data) drop_samples(m.data, m.clip);
                 report_finished(m.id);
                 return;
             }
@@ -357,6 +384,7 @@ void handle(const Msg& m, TaskState& st) {
                 v.kind = Kind::Clip;
                 v.fade = kClipFade;
                 v.data = m.data;
+                v.clip = m.clip;
                 v.inc_mul = 1.0f;
                 v.id = m.id;
                 v.loop = m.flag;
@@ -568,8 +596,10 @@ esp_err_t load_wav(const char* path, LoadResult& r, const char** reason) {
     }
 
     auto* mono = static_cast<int16_t*>(alloc_audio(frames * sizeof(int16_t)));
-    constexpr size_t kChunk = 4096;
-    auto* raw = static_cast<uint8_t*>(malloc(kChunk));
+    // Read in chunks of whole frames (PCM) or whole blocks (IMA ADPCM, decoded block by block into the same buffer).
+    const size_t ba = r.info.block_align;
+    const size_t chunk = ba > 4096 ? ba : 4096 - 4096 % ba;
+    auto* raw = static_cast<uint8_t*>(malloc(chunk));
     if (!mono || !raw) {
         fclose(f);
         heap_caps_free(mono);
@@ -577,16 +607,29 @@ esp_err_t load_wav(const char* path, LoadResult& r, const char** reason) {
         *reason = "out of memory";
         return ESP_ERR_NO_MEM;
     }
-    const size_t frames_per_chunk = kChunk / r.info.block_align;
     size_t done = 0;
     bool io_ok = fseek(f, static_cast<long>(r.info.data_offset), SEEK_SET) == 0;
-    while (io_ok && done < frames) {
-        size_t n = frames - done < frames_per_chunk ? frames - done : frames_per_chunk;
-        size_t got = fread(raw, r.info.block_align, n, f);
-        if (got == 0) break;
-        wav::to_mono16(raw, got, r.info, mono + done);
-        done += got;
-        if (got < n) break;
+    if (r.info.adpcm()) {
+        size_t left = r.info.data_bytes;
+        while (io_ok && done < frames && left > 0) {
+            const size_t want = left < chunk ? left : chunk;
+            const size_t got = fread(raw, 1, want, f);
+            for (size_t at = 0; at < got && done < frames; at += ba)
+                done += wav::ima_decode_block(raw + at, got - at < ba ? got - at : ba, r.info, mono + done,
+                                              frames - done);
+            left -= got;
+            if (got < want) break;
+        }
+    } else {
+        const size_t frames_per_chunk = chunk / ba;
+        while (io_ok && done < frames) {
+            size_t n = frames - done < frames_per_chunk ? frames - done : frames_per_chunk;
+            size_t got = fread(raw, ba, n, f);
+            if (got == 0) break;
+            wav::to_mono16(raw, got, r.info, mono + done);
+            done += got;
+            if (got < n) break;
+        }
     }
     fclose(f);
     free(raw);
@@ -708,8 +751,9 @@ hwtest::Result cmd_play(hwtest::Context& c) {
         c.printf("%s: %s\n", path, why);
         return hwtest::Result::Fail;
     }
-    c.printf("%s: %u Hz, %u-bit, %s, %u frames -> %u samples at %u Hz (%.2f s), loaded in %u ms\n", path,
+    c.printf("%s: %u Hz, %u-bit%s, %s, %u frames -> %u samples at %u Hz (%.2f s), loaded in %u ms\n", path,
              static_cast<unsigned>(r.info.rate), static_cast<unsigned>(r.info.bits),
+             r.info.adpcm() ? " IMA ADPCM" : " PCM",
              r.info.channels == 1 ? "mono" : "stereo (downmixed)", static_cast<unsigned>(r.info.frames()),
              static_cast<unsigned>(r.len), static_cast<unsigned>(kRate),
              static_cast<double>(r.len) / static_cast<double>(kRate), static_cast<unsigned>(r.load_ms));
@@ -901,9 +945,22 @@ hwtest::Result cmd_selfcheck(hwtest::Context& c) {
         wav::to_mono16(buf + wi.data_offset, 3, wi, mono);
         check(mono[0] == 0 && mono[1] == 127 * 256 && mono[2] == -128 * 256, "WAV 8-bit unsigned to 16-bit");
     }
+    // IMA ADPCM, mono: one 8-byte block. Header: first sample 0, step index 0; then nibbles 7, 0, 15, 0, 0, 0, 0, 0
+    // (worked by hand from the step table: 0, 11, 13, -12, -9, -6, -3, -1, 1).
+    const uint8_t ima[8] = {0, 0, 0, 0, 0x07, 0x0F, 0, 0};
+    n = make_wav(buf, 0x11, 1, 22050, 4, ima, sizeof ima);
+    buf[32] = sizeof ima;  // block_align: one block
+    ok = wav::parse_memory(buf, n, wi) == wav::Error::None && wi.adpcm() && wi.frames() == 9;
+    check(ok, "WAV parser: IMA ADPCM mono header, 9 frames in an 8-byte block");
+    if (ok) {
+        const int16_t want[9] = {0, 11, 13, -12, -9, -6, -3, -1, 1};
+        int16_t mono[9] = {};
+        size_t k = wav::ima_decode_block(buf + wi.data_offset, wi.data_bytes, wi, mono, 9);
+        check(k == 9 && memcmp(mono, want, sizeof want) == 0, "IMA ADPCM decodes a known block");
+    }
     // Rejections, with their reasons
-    n = make_wav(buf, 0x11, 1, 22050, 4, m8, 2);
-    check(wav::parse_memory(buf, n, wi) == wav::Error::Adpcm, "WAV parser rejects IMA ADPCM");
+    n = make_wav(buf, 0x11, 1, 22050, 3, m8, 2);
+    check(wav::parse_memory(buf, n, wi) == wav::Error::Bits, "WAV parser rejects 3-bit ADPCM");
     n = make_wav(buf, 3, 1, 22050, 32, st16, 8);
     check(wav::parse_memory(buf, n, wi) == wav::Error::Float, "WAV parser rejects float");
     n = make_wav(buf, 1, 1, 22050, 24, st16, 6);
@@ -1024,29 +1081,86 @@ esp_err_t sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, float volume) {
     return send(m) ? ESP_OK : ESP_ERR_TIMEOUT;
 }
 
-esp_err_t play_file(const char* path, float volume, const char** reason, uint32_t* id, bool loop) {
+uint32_t new_id() {
+    uint32_t n = g_next_id.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (n == 0) n = g_next_id.fetch_add(1, std::memory_order_relaxed) + 1;  // 0 is "none"
+    return n;
+}
+
+esp_err_t play_file_as(uint32_t id, const char* path, float volume, bool loop, const char** reason) {
     const char* why = "";
-    if (id) *id = 0;
     esp_err_t err = check_can_play();
     if (err != ESP_OK) {
         why = g_paused ? "sound is paused while the flash is written" : "audio not started";
-    } else if (!path) {
+    } else if (!path || !id) {
         err = ESP_ERR_INVALID_ARG;
-        why = "no path";
+        why = path ? "no id" : "no path";
     } else {
         LoadResult r;
         err = load_wav(path, r, &why);
         if (err == ESP_OK) {
-            uint32_t n = g_next_id.fetch_add(1, std::memory_order_relaxed) + 1;
-            if (n == 0) n = g_next_id.fetch_add(1, std::memory_order_relaxed) + 1;  // 0 is "none"
-            err = start_clip(r, volume, n, loop);
+            err = start_clip(r, volume, id, loop);
             if (err != ESP_OK) why = "audio task busy";
-            else if (id) *id = n;
         }
     }
     if (err != ESP_OK) ESP_LOGW(TAG, "play %s: %s", path ? path : "(null)", why);
     if (reason) *reason = why;
     return err;
+}
+
+esp_err_t play_file(const char* path, float volume, const char** reason, uint32_t* id, bool loop) {
+    const uint32_t n = new_id();
+    esp_err_t err = play_file_as(n, path, volume, loop, reason);
+    if (id) *id = err == ESP_OK ? n : 0;
+    return err;
+}
+
+esp_err_t load_clip(const char* path, Clip** out, const char** reason) {
+    const char* why = "";
+    *out = nullptr;
+    LoadResult r;
+    esp_err_t err = path ? load_wav(path, r, &why) : ESP_ERR_INVALID_ARG;
+    if (err == ESP_OK) {
+        auto* c = new (std::nothrow) Clip;
+        if (!c) {
+            heap_caps_free(r.data);
+            err = ESP_ERR_NO_MEM;
+            why = "out of memory";
+        } else {
+            c->data = r.data;
+            c->len = r.len;
+            *out = c;
+        }
+    }
+    if (reason) *reason = why;
+    return err;
+}
+
+void release_clip(Clip* c) {
+    if (c) drop_samples(c->data, c);
+}
+
+size_t clip_bytes(const Clip* c) { return c ? c->len * sizeof(int16_t) : 0; }
+uint32_t clip_ms(const Clip* c) { return c ? static_cast<uint32_t>(static_cast<uint64_t>(c->len) * 1000 / kRate) : 0; }
+
+esp_err_t play_clip(Clip* c, float volume, uint32_t id, bool loop) {
+    esp_err_t err = check_can_play();
+    if (err != ESP_OK) return err;
+    if (!c || !id) return ESP_ERR_INVALID_ARG;
+    c->refs.fetch_add(1);
+    Msg m = {};
+    m.op = Op::Clip;
+    m.gain = q15(volume);
+    m.len = c->len;
+    m.data = c->data;
+    m.clip = c;
+    m.id = id;
+    m.flag = loop;
+    if (!send(m)) {
+        drop_samples(c->data, c);
+        return ESP_ERR_TIMEOUT;
+    }
+    return ESP_OK;
 }
 
 void stop() {

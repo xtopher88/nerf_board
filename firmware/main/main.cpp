@@ -23,6 +23,7 @@
 #include "nerf_core/json.h"
 #include "net/net.h"
 #include "nvs_flash.h"
+#include "player.h"
 #include "power/power.h"
 #include "sdkconfig.h"
 #include "settings.h"
@@ -105,14 +106,21 @@ void drive_end(void* token) { delete static_cast<storage::Access*>(token); }
 // Connect the modules to each other here, so no driver depends on another driver: the power manager turns sound and
 // LEDs off in order before it drops PWR_HOLD, the LED current ceiling follows USB power (D7), and the low-battery
 // monitor knows when the board is under load.
+// The link tells both: settings applies config.json's volume, the player reloads the profile.
+void on_file_changed(const char* path) {
+    settings::on_file_changed(path);
+    player::on_file_changed(path);
+}
+
 void wire() {
+    power::add_shutdown_hook(player::off, power::HookStage::Sound);  // first: no new sounds or frames
     power::add_shutdown_hook(audio::off, power::HookStage::Sound);
     power::add_shutdown_hook(leds::off, power::HookStage::Lights);
     power::add_load_probe(audio::playing);
     power::add_load_probe(leds_lit);
     power::add_usb_listener(leds::set_usb_present);
     leds::set_usb_present(power::usb_present());
-    nerf_link::set_file_listener(settings::on_file_changed);
+    nerf_link::set_file_listener(on_file_changed);
     audio::set_file_access({drive_begin, drive_end});  // the web page saved config.json over Bluetooth
 }
 
@@ -126,6 +134,7 @@ extern "C" void app_main() {
     start("nvs", init_nvs);
     start("storage", storage::init);
     start("config", settings::init);  // config.json -> sound volume; before USB can hand the drive to the PC
+    start("engine", player::init);    // config.json and the active profile, its sounds into PSRAM; before USB too
     start("usbdev", usbdev::init);
     start("link", nerf_link::init);  // Bluetooth: the web page's config link
     start("inputs", inputs::init);
@@ -136,6 +145,7 @@ extern "C" void app_main() {
     start("net", net::init);  // off by default: Wi-Fi is not used (config/wifi.defaults turns it on)
 #endif
     wire();
+    player::start();  // the engine runs the profile: boot start blocks, then buttons, motion, sounds and LEDs
     // Every module has started: tell the bootloader this firmware is good, or the next reset rolls an update back.
     fwupdate::confirm_running();
 

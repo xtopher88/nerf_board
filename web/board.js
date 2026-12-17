@@ -6,7 +6,7 @@
 const BD = { board: null, status: null, config: null, cwd: '', busy: false, timer: 0, hist: [], histAt: 0 };
 const kb = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
 const UP_BPS = 11000;   // measured upload speed over Bluetooth, for the time estimates (components/link/README.md)
-const profileFolder = () => (P.name || 'profile').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'profile';
+const profileFolder = () => profileKey();   // index.html: the profile's name as a folder name
 
 function bdLog(msg, cls = '') {
   const out = $('#bdOut');
@@ -30,7 +30,7 @@ async function bdConnect() {
   try {
     BD.board = await NerfBle.connect({
       onDisconnect: bdGone,
-      onEvent: ev => ev.ev === 'imu' ? onBoardImu(ev) : logSys(`board: ${JSON.stringify(ev)}`),
+      onEvent: ev => ev.ev === 'imu' ? onBoardImu(ev) : ev.ev === 'trace' ? bdTrace(ev) : logSys(`board: ${JSON.stringify(ev)}`),
       onLog: m => bdLog(m, 'muted'),
     });
   } catch (e) {
@@ -47,13 +47,18 @@ async function bdConnect() {
   BD.cwd = ''; BD.config = null; BD.configRead = false;
   await bdRefresh();
   await bdReadConfig();
+  bdCheckSounds();
+  if (ED.blocks) ED.blocks.boardChanged();
+  bdButtonsUi();
   BD.timer = setInterval(() => { if (!BD.busy && $('#boardPanel').open && !document.hidden) bdRefresh(); }, 5000);
   // Motion from the board's own sensor, unless a phone or a recording is in use.
   if (M.src === 'synth') { setSource('board'); toast(`Motion now comes from ${BD.board.name}'s sensor. Motion source: Simulated to go back`); }
 }
 function bdGone() {
   const name = BD.board ? BD.board.name : 'the board';
-  BD.board = null; clearInterval(BD.timer);
+  BD.board = null; BD.snd = null; BD.tracing = false; clearInterval(BD.timer); clearTimeout(BD.liveT);
+  if (ED.blocks) ED.blocks.boardChanged();
+  bdButtonsUi();
   if (M.src === 'board') setSource('synth');
   $('#boardBtn').textContent = 'Connect board'; $('#boardBtn').classList.remove('on');
   $('#sendBtn').hidden = true; $('#boardPanel').hidden = true;
@@ -88,38 +93,101 @@ async function bdReadConfig() {
 
 // ---------- send the profile ----------
 // withActiveProfile (setting "profile" in config.json, keeping its comments) is in format.js, shared with phone.html.
-async function bdSendProfile() {
-  if (!BD.board) return;
-  const folder = profileFolder(), dir = `profiles/${folder}`, enc = new TextEncoder();
-  const files = [{ path: `${dir}/profile.json`, data: enc.encode(JSON.stringify(P, null, 2) + '\n') }];
-  let missing = 0;
+// Every sound the profile names goes with it, to profiles/<name>/: a loaded file as the board plays it best (mono 22050 Hz
+// IMA ADPCM or 16-bit WAV, as the Sounds tab says, converted by sound.js), and for a name with no file, the simulator's
+// placeholder rendered to WAV, if the board has no file of that name yet. A file already on the board with the same size
+// and CRC-32 (file.stat) is skipped. A placeholder the board has in the other format counts as a placeholder too.
+async function bdSoundFiles(dir) {
+  const out = [];
   for (const name of soundRefs().keys()) {
     const f = Snd.files.get(name.toLowerCase());
-    if (f) files.push({ path: `${dir}/${f.name}`, data: f.data }); else missing++;
+    if (f) {
+      if (!f.board) {
+        try { f.board = await BfxSound.toBoard(f.data); }
+        catch (e) { f.board = f.data; bdLog(`${f.name}: could not be converted (${e.message}), sent as it is`, 'err'); }
+      }
+      out.push({ name, path: `${dir}/${f.name}`, data: f.board, kind: 'file' });
+    } else out.push({ name, path: `${dir}/${name}`, data: BfxSound.placeholderWav(name), alt: BfxSound.placeholderWav(name, BfxSound.getFormat() === 'pcm' ? 'adpcm' : 'pcm'), kind: 'placeholder' });
   }
-  const total = files.reduce((s, f) => s + f.data.length, 0), secs = Math.round(total / UP_BPS);
-  if (secs > 20 && !confirm(`${files.length} files, ${kb(total)}: about ${secs} s over Bluetooth. Copying through the USB drive is faster.\n\nSend over Bluetooth anyway?`)) return;
+  return out;
+}
+const sameFile = (st, data) => !!st && !st.dir && st.size === data.length && st.crc32 === crc32(data);
+async function bdSendProfile() {
+  if (!BD.board) return;
+  const folder = profileFolder(), dir = `profiles/${folder}`, enc = new TextEncoder(), c = BD.board.client;
   const makeActive = $('#bdActive').checked;
   await bdBusy('Send', async () => {
+    bdProgress('Converting sounds…');
+    const sounds = await bdSoundFiles(dir);
+    const prof = { name: 'profile.json', path: `${dir}/profile.json`, data: enc.encode(JSON.stringify(P, null, 2) + '\n'), kind: 'profile' };
+    // What is on the board already. undefined: firmware with no file.stat, so everything goes.
+    for (const [i, f] of [...sounds, prof].entries()) { bdProgress(`Checking the board (${i + 1} of ${sounds.length + 1})…`); f.st = await c.stat(f.path); }
+    const kept = sounds.filter(f => f.kind === 'placeholder' && f.st && !sameFile(f.st, f.data) && !sameFile(f.st, f.alt));   // a real sound on the board
+    const ph = sounds.filter(f => f.kind === 'placeholder' && !kept.includes(f));
+    let phSend = false;
+    if (ph.some(f => !sameFile(f.st, f.data))) {
+      const names = ph.map(f => f.name);
+      phSend = confirm(`${names.length} sound${names.length > 1 ? 's have' : ' has'} no file in this page: ${names.slice(0, 8).join(', ')}${names.length > 8 ? ' …' : ''}.\n\n`
+        + 'Send the made-up placeholder sounds the simulator plays for them, so the profile makes sound on the board? '
+        + 'Load your own sounds later and Send again to replace them.\n\nOK sends the placeholders; Cancel leaves them out.');
+    }
+    const all = [...sounds.filter(f => f.kind === 'file' || (phSend && ph.includes(f))), prof];   // profile.json last: the board reloads on it
+    const todo = all.filter(f => !sameFile(f.st, f.data)), same = all.length - todo.length;
+    const total = todo.reduce((s, f) => s + f.data.length, 0), secs = Math.round(total / UP_BPS);
+    bdProgress('');
+    if (secs > 20 && !confirm(`${todo.length} files, ${kb(total)}: about ${secs} s over Bluetooth. Copying through the USB drive is faster.\n\nSend over Bluetooth anyway?`)) return;
     const t0 = performance.now(); let done = 0;
-    for (const f of files) {
-      await BD.board.client.put(f.path, f.data, a => bdProgress(`Sending ${f.path.split('/').pop()}: ${Math.round((done + a) / Math.max(1, total) * 100)} %`));
+    for (const f of todo) {
+      await c.put(f.path, f.data, a => bdProgress(`Sending ${f.path.split('/').pop()}: ${Math.round((done + a) / Math.max(1, total) * 100)} %`));
       done += f.data.length;
-      bdLog(`sent ${f.path} (${kb(f.data.length)})`);
+      bdLog(`sent ${f.path} (${kb(f.data.length)})${f.kind === 'placeholder' ? ', a placeholder' : ''}`);
     }
     let note = '';
     if (makeActive && (!BD.config || BD.config.profile !== folder)) {
       let text = null;
-      try { text = await BD.board.client.getText('config.json'); } catch (e) { /* no config.json yet: a new one */ }
-      await BD.board.client.put('config.json', withActiveProfile(text, folder));
-      note = `, and made it the active profile`;
+      try { text = await c.getText('config.json'); } catch (e) { /* no config.json yet: a new one */ }
+      await c.put('config.json', withActiveProfile(text, folder));
+      note = ', and made it the active profile';
     }
-    const s = (performance.now() - t0) / 1000;
-    toast(`Sent "${P.name}" to ${dir} in ${s.toFixed(1)} s${note}${missing ? `. ${missing} sound${missing > 1 ? 's have' : ' has'} no file and ${missing > 1 ? 'were' : 'was'} not sent` : ''}`);
-    bdLog(`sent ${files.length} files, ${kb(total)} in ${s.toFixed(1)} s (${kb(Math.round(total / s))}/s)${note}`);
+    const s = (performance.now() - t0) / 1000, phNew = ph.filter(f => !sameFile(f.st, f.data)).length, left = phSend ? 0 : phNew;
+    const parts = [`Sent "${P.name}" to ${dir}: ${todo.length} file${todo.length === 1 ? '' : 's'} in ${s.toFixed(1)} s${note}`];
+    if (same) parts.push(`${same} unchanged`);
+    if (phSend && phNew) parts.push(`${phNew} placeholder sound${phNew > 1 ? 's' : ''}`);
+    if (kept.length) parts.push(`kept the board's own ${kept.map(f => f.name).join(', ')}`);
+    if (left) parts.push(`${left} sound${left > 1 ? 's have' : ' has'} no file and ${left > 1 ? 'were' : 'was'} not sent`);
+    toast(parts.join('. '));
+    bdLog(`${parts.join('; ')} (${kb(total)}${s > 0.5 ? `, ${kb(Math.round(total / s))}/s` : ''})`);
+    BD.snd = null;
     await bdReadConfig();
   });
+  bdCheckSounds();
 }
+// Which of the profile's sounds are on the board, for the Sounds tab: 'same' (what Send would send is there), 'differs',
+// 'missing', or 'unknown' (firmware with no file.stat). Keyed by the sound's name, lower case.
+async function bdCheckSounds() {
+  if (!BD.board || BD.busy || BD.checking) return;
+  const dir = `profiles/${profileFolder()}`, want = [...soundRefs().keys()].join('|') + '@' + dir;
+  BD.checking = true;
+  try {
+    const out = new Map();
+    for (const f of await bdSoundFiles(dir)) {
+      if (!BD.board) return;
+      const st = await BD.board.client.stat(f.path);
+      out.set(f.name.toLowerCase(), st === undefined ? 'unknown' : !st ? 'missing' : sameFile(st, f.data) || (f.alt && sameFile(st, f.alt)) ? (f.kind === 'placeholder' ? 'placeholder' : 'same') : f.kind === 'placeholder' ? 'board' : 'differs');
+    }
+    BD.snd = { key: want, dir, map: out };
+  } catch (e) { bdLog(`sounds on the board: ${e.message}`, 'err'); BD.snd = { key: want, dir, map: new Map(), error: e.message }; }
+  finally { BD.checking = false; }
+  if (ED.tab === 'sounds') renderEditor();
+}
+// The Sounds tab's Board column. Starts a check when the profile's sounds changed since the last one.
+function bdSoundState(name) {
+  if (!BD.board) return null;
+  const want = [...soundRefs().keys()].join('|') + '@' + `profiles/${profileFolder()}`;
+  if (!BD.snd || BD.snd.key !== want) { if (!BD.checking) setTimeout(bdCheckSounds); return 'checking'; }
+  return BD.snd.map.get(name.toLowerCase()) || 'checking';
+}
+
 // The board's config.json and active profile, with the profile's sounds, into the page.
 async function bdOpenBoardProfile() {
   if (!BD.board) return;
@@ -244,6 +312,18 @@ async function bdExec(line) {
   } catch (e) { bdLog(e.message, 'err'); }
 }
 
+// Turn the board off (power.off): it answers, runs the profile's shutdown blocks, and goes. On USB it cannot cut its
+// power and waits in standby, so the page lets go of it either way.
+async function bdPowerOff() {
+  const b = BD.board;
+  if (!b || !confirm('Turn the board off? It disconnects. Press the trigger to turn it on again.')) return;
+  try {
+    const r = await b.client.powerOff();
+    bdLog(r.usb ? 'turning off: on USB the board stays in standby until it is unplugged or the trigger is pressed' : 'turning off');
+    setTimeout(() => { if (BD.board === b) b.disconnect(); }, (r.after_ms || 300) + 500);
+  } catch (e) { toast(e.message); }
+}
+
 function wireBoard() {
   $('#boardBtn').onclick = bdConnect;
   $('#boardBtn').title = NerfBle.supported() ? 'Connect to a board over Bluetooth' : NerfBle.whyNot();
@@ -252,6 +332,7 @@ function wireBoard() {
   $('#bdLoad').onclick = bdOpenBoardProfile;
   $('#bdRefresh').onclick = () => { bdRefresh(); bdReadConfig(); };
   $('#bdReboot').onclick = async () => { if (confirm('Restart the board? It disconnects.')) { try { await BD.board.client.reboot(); } catch (e) { toast(e.message); } } };
+  $('#bdOff').onclick = bdPowerOff;
   $('#bdDisc').onclick = () => BD.board && BD.board.disconnect();
   $('#bdUpBtn').onclick = () => $('#bdUpIn').click();
   $('#bdVol').oninput = e => { const v = +e.target.value / 100; $('#bdVolPct').textContent = `${e.target.value}%`; bdLiveVolume(v); };
@@ -268,3 +349,70 @@ function wireBoard() {
   window.addEventListener('beforeunload', () => { if (BD.board) BD.board.disconnect(); });
 }
 wireBoard();
+
+// ---------- running and watching the profile on the board ----------
+// The block editor's Run on board, Fire, Stop all and variable chips (blocks.js). Fire, Stop all and the chips go to the
+// board while one is connected, unless the simulator is being watched; else to the simulator.
+const runTarget = src => (BD.board && src !== 'sim') ? 'board' : 'sim';
+async function bdEngine(label, fn) {
+  if (!BD.board) { toast('Connect a board first'); return null; }
+  try { return await fn(BD.board.client); } catch (e) { toast(`${label}: ${e.message}`); bdLog(`${label}: ${e.message}`, 'err'); return null; }
+}
+async function bdRunPage(name) {
+  const r = await bdEngine('Run on board', c => c.engineRun(name));
+  if (r) toast(`${name} started on ${BD.board.name}`);
+}
+async function bdFire(i, start) {
+  const r = await bdEngine('Fire on board', c => c.engineFire(i));
+  if (r) bdLog(`fired start block ${i + 1}${start ? ` (${start.on} → ${start.page})` : ''}`);
+}
+const bdStopAll = () => bdEngine('Stop all on board', c => c.engineStop('all'));
+const bdSetVar = (name, v) => bdEngine('Set on board', c => c.engineSet(name, v));
+// Watch: board. The reply holds the first snapshot; "trace" events follow (bdTrace).
+async function bdWatch(on) {
+  if (!BD.board || BD.tracing === on) return;
+  const r = await bdEngine('Watch the board', c => c.traceStream(on));
+  if (!r) return;
+  BD.tracing = !!r.on;
+  if (r.on && ED.blocks) {
+    if (r.profile && r.profile.toLowerCase() !== profileFolder().toLowerCase())
+      toast(`${BD.board.name} runs the profile "${r.profile}", not this one: the blocks will not match. Send this one first`);
+    ED.blocks.watch({ src: 'board', t: r.t, rec: [], snap: r.snap });
+  }
+}
+function bdTrace(ev) { if (ED.blocks) ED.blocks.watch({ src: 'board', ...ev }); }
+
+// Live: each edit goes to the board about a second after the last one, profile.json only. The board reloads it if it
+// is the active profile, keeping its variables and pages where they still fit. Sounds and config.json go with Send.
+function bdLiveChanged() {
+  if (!BD.board || !ED.blocks || !ED.blocks.live) return;
+  clearTimeout(BD.liveT); BD.liveT = setTimeout(bdLiveSend, 1000);
+}
+async function bdLiveSend() {
+  if (!BD.board || !ED.blocks || !ED.blocks.live) return;
+  if (BD.busy || BD.liveBusy) { clearTimeout(BD.liveT); BD.liveT = setTimeout(bdLiveSend, 500); return; }
+  BD.liveBusy = true;
+  const folder = profileFolder(), path = `profiles/${folder}/profile.json`, c = BD.board.client;
+  try {
+    const data = new TextEncoder().encode(JSON.stringify(P, null, 2) + '\n');
+    const r = await c.putIfChanged(path, data);
+    BD.liveSent = (BD.liveSent || 0) + 1;
+    bdLog(r === false ? `live: ${path} unchanged` : `live: sent ${path} (${kb(data.length)})`, 'muted');
+    if (BD.config && BD.config.profile !== folder && !BD.liveWarned) {
+      BD.liveWarned = true;
+      toast(`Live: ${BD.board.name} runs "${BD.config.profile || 'no profile'}", not "${folder}". Send this profile once (it makes it the active one), then edits show at once`);
+    }
+  } catch (e) { bdLog(`live: ${e.message}`, 'err'); toast(`Live: ${e.message}`); }
+  finally { BD.liveBusy = false; }
+}
+function bdLive(on) {
+  BD.liveWarned = false;
+  if (on) { bdLog('live: on'); bdLiveChanged(); clearTimeout(BD.liveT); BD.liveT = setTimeout(bdLiveSend, 50); }
+  else { clearTimeout(BD.liveT); bdLog('live: off'); }
+}
+// The simulator's TRIGGER and SIDE buttons press the board's too (engine.button: the board's own button timing).
+function bdButtonsUi() { const l = $('#btnBoardWrap'); if (l) l.hidden = !BD.board; }
+function bdButton(n, down) {
+  if (!BD.board || !$('#btnBoard') || !$('#btnBoard').checked) return;
+  BD.board.client.engineButton(n, down).catch(e => bdLog(`button: ${e.message}`, 'err'));
+}

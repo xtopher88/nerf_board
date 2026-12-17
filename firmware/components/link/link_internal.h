@@ -32,6 +32,8 @@ void add_commands(Server& s);
 // seconds without file requests (force: now).
 void files_tick(bool force);
 bool files_open();
+// True while files are being sent or read: a file request in the last 300 ms.
+bool files_active();
 
 // ---- ble.cpp: Bluetooth LE transport ----
 namespace ble {

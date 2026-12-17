@@ -9,6 +9,7 @@
 //   file.commit {path, size, crc32}          -> checks <path>.part, then renames it to <path>
 //   file.delete {path}                       -> removes a file or an empty folder
 //   file.rename {path, to}                   -> renames a file or folder; to must not exist
+//   file.stat {path}                         -> size, crc32: whether a file on the board is the same as one to send
 //   reboot                                   -> restarts after the reply
 //
 // Paths are relative to the drive's top ("profiles/rifle/profile.json"); a leading / is allowed, and ".." is not.
@@ -418,6 +419,40 @@ void cmd_file_rename(const engine::Value& req, Reply& r) {
     notify_changed(to);
 }
 
+// file.stat {path}: the size and CRC-32 of a file, so a page can leave out a file the board already has unchanged.
+// Fails with "no such file" if it is not there.
+void cmd_file_stat(const engine::Value& req, Reply& r) {
+    std::string full;
+    if (!full_path(req, full, r) || !hold_files(r)) return;
+    if (g_part >= 0 && g_part_path == full + ".part") close_part();
+    struct stat st;
+    if (stat(full.c_str(), &st) != 0) {
+        fail_errno(r, "stat", full);
+        return;
+    }
+    if (S_ISDIR(st.st_mode)) {
+        r.key("size").integer(0);
+        r.key("dir").boolean(true);
+        return;
+    }
+    FILE* f = fopen(full.c_str(), "rb");
+    if (!f) {
+        fail_errno(r, "stat", full);
+        return;
+    }
+    uint32_t crc = 0;
+    long size = 0;
+    static uint8_t buf[2048];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) {
+        crc = crc32(buf, n, crc);
+        size += static_cast<long>(n);
+    }
+    fclose(f);
+    r.key("size").integer(size);
+    r.key("crc32").integer(crc);
+}
+
 void cmd_reboot(const engine::Value&, Reply&) { reboot_after_reply(); }
 
 }  // namespace
@@ -433,6 +468,8 @@ void files_tick(bool force) {
 
 bool files_open() { return g_files != nullptr; }
 
+bool files_active() { return g_files != nullptr && esp_timer_get_time() - g_files_last < 300000; }
+
 void set_file_listener(FileListener listener) { g_file_listener = listener; }
 
 void add_commands(Server& s) {
@@ -445,6 +482,7 @@ void add_commands(Server& s) {
     s.add("file.commit", cmd_file_commit);
     s.add("file.delete", cmd_file_delete);
     s.add("file.rename", cmd_file_rename);
+    s.add("file.stat", cmd_file_stat);
     s.add("reboot", cmd_reboot);
 }
 

@@ -6,7 +6,8 @@ set(ENGINE_SRCS
     "motion.cpp"
     "lights.cpp"
     "buttons.cpp"
-    "engine.cpp")
+    "engine.cpp"
+    "trace.cpp")
 
 if(ESP_PLATFORM)
     idf_component_register(SRCS ${ENGINE_SRCS} INCLUDE_DIRS "include")

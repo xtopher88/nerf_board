@@ -685,6 +685,7 @@ struct Loader {
         for (const auto& b : list.items()) {
             ++i;
             Block blk;
+            blk.src = static_cast<uint16_t>(i - 1);
             const std::string w = where + "." + std::to_string(i);
             if (read_block(b, w, depth, blk)) out.push_back(std::move(blk));
         }

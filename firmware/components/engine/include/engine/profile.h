@@ -166,6 +166,7 @@ enum class BlockKind : uint8_t {
 
 struct Block {
     BlockKind kind = BlockKind::Wait;
+    uint16_t src = 0;  // its place in the file's list (blocks the loader could not read are left out), for paths
     // sound
     std::vector<std::string> files;  // one is picked at random
     float gain = 1.0f;

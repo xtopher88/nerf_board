@@ -74,6 +74,14 @@ struct Recorder : engine::Sink {
         lines.push_back(std::to_string(t) + " page " + page_name(page) + " " + engine::name(e));
     }
     void motion(int64_t t, const std::string& name) override { lines.push_back(std::to_string(t) + " motion " + name); }
+    // Kept apart from lines, which the older tests compare: "t start 3 ok" / "t start 3 refused", "t var 0 29".
+    std::vector<std::string> starts, vars;
+    void start(int64_t t, int i, bool ok) override {
+        starts.push_back(std::to_string(t) + " start " + std::to_string(i) + (ok ? " ok" : " refused"));
+    }
+    void var(int64_t t, int i, int32_t v) override {
+        vars.push_back(std::to_string(t) + " var " + std::to_string(i) + " " + std::to_string(v));
+    }
 
     bool has(const std::string& line) const {
         for (const auto& l : lines)

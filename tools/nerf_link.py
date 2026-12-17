@@ -9,8 +9,14 @@
     py -3 tools/nerf_link.py put <local> <path>           copy a file to the board (atomic: .part, then commit)
     py -3 tools/nerf_link.py rm <path>
     py -3 tools/nerf_link.py mv <path> <to>               rename a file or folder on the board (file.rename)
+    py -3 tools/nerf_link.py stat <path>                  a file's size and CRC-32 (file.stat)
     py -3 tools/nerf_link.py imu [seconds] [hz] [file]    stream the motion sensor as CSV (imu.stream), default 5 s at 200 Hz
     py -3 tools/nerf_link.py sense [seconds]              print the buttons, battery, USB and charger on each change (sense.stream)
+    py -3 tools/nerf_link.py engine state                 the profile running on the board: pages, threads, variables
+    py -3 tools/nerf_link.py engine run <page>            start a page (engine.run); stop [page|all], event <name> [ms],
+                                                          fire <n> (start block n), set <var> <value>, reload
+    py -3 tools/nerf_link.py off                          turn the board off (power.off): the profile's shutdown blocks, then off
+    py -3 tools/nerf_link.py trace [seconds]              print what the profile does as it runs (trace.stream), default 10 s
     py -3 tools/nerf_link.py test [--report FILE]         run the link test suite against a board and write a report
     py -3 tools/nerf_link.py --vectors                    rewrite firmware/test/host/link_vectors.json
     py -3 tools/nerf_link.py --selftest                   check this file's codec against the shared vectors
@@ -286,6 +292,11 @@ VECTOR_INPUTS = [
     ("long_string", 5, '{"op":"exec","line":"' + "led.fill 0 0 40 " * 4 + '"}'),
     ("seq_255_zero_rich", 255, '{"op":"\\u0000\\u0000","z":0}'),
     ("sense_stream", 6, '{"op":"sense.stream","on":true}'),
+    ("file_stat", 7, '{"op":"file.stat","path":"sounds/fire1.wav"}'),
+    ("engine_event", 8, '{"op":"engine.event","name":"trigger.held 1200"}'),
+    ("engine_set", 9, '{"op":"engine.set","var":"ammo","value":-3}'),
+    ("trace_stream", 10, '{"op":"trace.stream","on":true}'),
+    ("engine_button", 11, '{"op":"engine.button","button":"trigger","down":true}'),
     # An event, as the board sends it (type 3, seq 0): test_link.cpp builds the same bytes with write_sense().
     ("sense_event", 0, '{"ev":"sense","t":123456,"trigger":true,"side":false,"mv":3880,"pct":68,"usb":true,'
                        '"charge":"charging"}', EVENT),
@@ -444,6 +455,15 @@ class Link:
             raise LinkError(f"file.write: {error}")
         return await self.request("file.commit", path=path, size=len(data), crc32=crc32(data))
 
+    async def stat(self, path: str) -> dict | None:
+        """{size, crc32[, dir]}, or None when there is no such file."""
+        r = await self.request("file.stat", path=path, timeout=20, check=False)
+        if r.get("ok"):
+            return r
+        if "no such file" in str(r.get("error")):
+            return None
+        raise LinkError(f"file.stat: {r.get('error')}")
+
     async def get(self, path: str) -> bytes:
         chunk = int(self.hello.get("chunk", 512)) if hasattr(self, "hello") else 512
         out = bytearray()
@@ -500,6 +520,66 @@ async def sense_stream(L: Link, seconds: float, on_state=None) -> list[dict]:
         await asyncio.sleep(0.1)
         L.on_event = None
     return got
+
+
+async def trace_stream(L: Link, seconds: float, on_event=None) -> list[dict]:
+    """trace.stream for a while: the reply (with the first snapshot), then each "trace" event."""
+    got: list[dict] = []
+
+    def on_ev(ev):
+        if ev.get("ev") == "trace":
+            got.append(ev)
+            if on_event:
+                on_event(ev)
+
+    L.on_event = on_ev
+    try:
+        r = await L.request("trace.stream", on=True)
+        got.insert(0, r)
+        if on_event:
+            on_event(r)
+        await asyncio.sleep(seconds)
+    finally:
+        await L.request("trace.stream", on=False, check=False)
+        await asyncio.sleep(0.15)
+        L.on_event = None
+    return got
+
+
+def snap_lines(snap: dict | None) -> list[str]:
+    """A trace snapshot as text: each thread, then the variables and the LEDs."""
+    if not snap:
+        return []
+    out = []
+    for th in snap.get("threads", []):
+        w = th.get("wait", "")
+        if "left" in th:
+            w += f" {th['left']} ms"
+        if th.get("sound"):
+            w += f" sound {th['sound']}"
+        if th.get("event"):
+            w += f" {th['event']}"
+        out.append(f"    [{th.get('n')}] {th.get('page')} at {th.get('path')}: {w}")
+    v = snap.get("vars") or {}
+    if v:
+        out.append("    " + "  ".join(f"{k}={x}" for k, x in v.items()))
+    if snap.get("leds"):
+        out.append(f"    leds {snap['leds'][:48]}{'...' if len(snap['leds']) > 48 else ''}")
+    return out
+
+
+def trace_lines(ev: dict) -> list[str]:
+    out = []
+    for r in ev.get("rec", []):
+        k = r.get("k")
+        rest = ", ".join(f"{a}={b}" for a, b in r.items() if a not in ("k", "t"))
+        out.append(f"{r.get('t', 0) / 1000:9.3f} s  {k:6} {rest}")
+    if ev.get("drop"):
+        out.append(f"          ({ev['drop']} records dropped)")
+    if "snap" in ev and ev["snap"]:
+        out.append(f"{ev.get('t', 0) / 1000:9.3f} s  snapshot")
+        out += snap_lines(ev["snap"])
+    return out
 
 
 def sense_line(s: dict) -> str:
@@ -660,6 +740,11 @@ async def run_tests(name: str | None, report: Path) -> int:
             rec("file.read back matches", back == payload, f"{len(back)} bytes, {len(back) / dt / 1024:.1f} KB/s down")
             r = await L.request("file.list", path=folder)
             names = {e["name"]: e for e in r.get("entries", [])}
+            st = await L.stat(f"{folder}/blob.bin")
+            rec("file.stat gives size and CRC-32", st is not None and st.get("size") == len(payload)
+                and st.get("crc32") == crc32(payload), str(st))
+            st = await L.stat(f"{folder}/nope.bin")
+            rec("file.stat of a missing file", st is None, str(st))
             rec("file.list shows it, no .part left", "blob.bin" in names and "blob.bin.part" not in names
                 and names["blob.bin"]["size"] == len(payload), str(list(names)))
 
@@ -702,6 +787,15 @@ async def run_tests(name: str | None, report: Path) -> int:
                 await L.request("file.delete", path=p, check=False)
             r = await L.request("file.list", path="/")
             rec("cleaned up", folder not in [e["name"] for e in r.get("entries", [])])
+
+            # The engine: read only, nothing is started.
+            r = await L.request("engine.state", check=False)
+            rec("engine.state", r.get("ok") is True and "on" in r and "snap" in r,
+                str(r.get("error") or {k: r.get(k) for k in ("on", "profile", "state")}))
+            r = await L.request("engine.event", name="no.such.event", check=False)
+            rec("engine.event refuses an unknown event", r.get("ok") is False, str(r.get("error")))
+            got = await trace_stream(L, 0.5)
+            rec("trace.stream on and off", got and got[0].get("ok") is True and "snap" in got[0], f"{len(got) - 1} event(s)")
 
             # A frame as large as the board allows.
             big = await L.request("exec", line="help")
@@ -774,6 +868,45 @@ async def amain(a) -> int:
             await L.request("file.delete", path=a.args[0])
         elif a.cmd == "mv":
             await L.request("file.rename", path=a.args[0], to=a.args[1])
+        elif a.cmd == "stat":
+            st = await L.stat(a.args[0])
+            print("no such file" if st is None else f"{st.get('size')} bytes, crc32 {st.get('crc32', 0):08x}"
+                  + (" (folder)" if st.get("dir") else ""))
+            return 0 if st is not None else 1
+        elif a.cmd == "engine":
+            sub = a.args[0] if a.args else "state"
+            rest = a.args[1:]
+            if sub == "state":
+                r = await L.request("engine.state")
+            elif sub == "run":
+                r = await L.request("engine.run", page=" ".join(rest))
+            elif sub == "stop":
+                r = await L.request("engine.stop", page=" ".join(rest) or "all")
+            elif sub == "event":
+                r = await L.request("engine.event", name=" ".join(rest))
+            elif sub == "fire":
+                r = await L.request("engine.fire", start=int(rest[0]))
+            elif sub == "set":
+                r = await L.request("engine.set", var=rest[0], value=float(rest[1]))
+            elif sub == "reload":
+                r = await L.request("engine.reload", timeout=30)
+                print(r.get("summary", ""))
+                for i in r.get("issues", []):
+                    print(f"  {i.get('level')} {i.get('where')}: {i.get('msg')}")
+            else:
+                print(f"engine: state, run, stop, event, fire, set or reload, not {sub}", file=sys.stderr)
+                return 2
+            print(f"profile {r.get('profile') or '(none)'}, engine {'on' if r.get('on') else 'off'}, page {r.get('state') or '-'}")
+            print("\n".join(snap_lines(r.get("snap"))))
+        elif a.cmd == "off":
+            r = await L.request("power.off")
+            print(f"turning off in {r.get('after_ms', 0)} ms" + (", after the profile's shutdown blocks" if r.get("profile") else "")
+                  + (" (on USB: standby until it is unplugged or the trigger is pressed)" if r.get("usb") else ""))
+        elif a.cmd == "trace":
+            secs = float(a.args[0]) if a.args else 10.0
+            got = await trace_stream(L, secs, on_event=lambda ev: print("\n".join(trace_lines(ev)), flush=True)
+                                     if ev.get("ev") else print("\n".join(["first snapshot"] + snap_lines(ev.get("snap"))), flush=True))
+            print(f"{len(got) - 1} trace event(s) in {secs:.0f} s", file=sys.stderr)
         elif a.cmd == "imu":
             secs = float(a.args[0]) if a.args else 5.0
             hz = int(a.args[1]) if len(a.args) > 1 else 200
@@ -791,7 +924,8 @@ async def amain(a) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", nargs="?", choices=["scan", "hello", "status", "exec", "ls", "get", "put", "rm", "mv", "imu", "sense", "test"])
+    ap.add_argument("cmd", nargs="?", choices=["scan", "hello", "status", "exec", "ls", "get", "put", "rm", "mv", "stat", "imu", "sense", "engine", "off",
+                                            "trace", "test"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--name", help="the board's Bluetooth name, e.g. NERF-1A2B (default: the first one found)")
     ap.add_argument("--report", default=str(ROOT / "build" / "link_test_report.md"))

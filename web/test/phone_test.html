@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- phone.html against its demo board, in a browser: edit, check, save, read back, calibrate, the Sensors and Sounds
-     tabs (converting a sound on the phone), restart and reconnect.
+     tabs (converting a sound on the phone), restart and reconnect, turn off.
      Serve web/ (py -3 -m http.server 8000 -d web) and open http://localhost:8000/test/phone_test.html, or headless:
        py -3 tools/web_test.py phone_test
      (real time: under msedge's --virtual-time-budget the browser never finishes decoding a sound).
@@ -103,7 +103,7 @@ f.onload = async () => {
     check(lines.includes('snd.tone 880 400 1') && !toasts.some(t => /Sound test|Play/.test(t)), 'test tone and play run without errors');
     delete client.exec;
 
-    // Converting on the phone: a 44.1 kHz stereo WAV becomes 22050 Hz mono 16-bit, then goes to the board
+    // Converting on the phone: a 44.1 kHz stereo WAV becomes 22050 Hz mono IMA ADPCM (the default), then goes to the board
     const wav44 = (() => {
       const n = 22050, b = new Uint8Array(44 + n * 4), d = new DataView(b.buffer), tag = (o, x) => { for (let i = 0; i < x.length; i++) b[o + i] = x.charCodeAt(i); };
       tag(0, 'RIFF'); d.setUint32(4, 36 + n * 4, true); tag(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 2, true);
@@ -114,25 +114,74 @@ f.onload = async () => {
     const added = await w.addSoundFiles([new w.File([wav44], 'Laser Shot.wav', { type: 'audio/wav' })]);
     check(added.length === 1 && E('S.snd.pending.length') === 1, 'a sound file is converted');
     const pend = E('S.snd.pending[0]');
-    check(pend.name === 'Laser Shot.wav' && Math.abs(pend.pcm.length - 11025) <= 2 && /44100 Hz stereo/.test(pend.from), `converted to 22050 Hz mono (${pend.pcm.length} samples, ${pend.from})`);
-    check(Math.abs(pend.peak - 8000 / 32768) < 0.02, `the peak is measured (${pend.peak.toFixed(3)})`);
-    check(/about \d+ s/.test(doc.getElementById('view').textContent), 'the transfer time is estimated');
+    check(pend.name === 'Laser Shot.wav' && Math.abs(pend.src.pcm.length - 11025) <= 2 && /44100 Hz stereo/.test(pend.from), `converted to 22050 Hz mono (${pend.src.pcm.length} samples, ${pend.from})`);
+    check(Math.abs(pend.src.peak - 8000 / 32768) < 0.02, `the peak is measured (${pend.src.peak.toFixed(3)})`);
+    check(pend.start === 0 && pend.end === pend.src.pcm.length, `nothing to trim from a sound that starts at once (${pend.start}..${pend.end})`);
+    const card = doc.querySelector('#view .bfxprep');
+    check(card && card.querySelector('canvas') && card.querySelectorAll('input[type=range]').length === 4, 'the card has the waveform, start, end, threshold and level sliders');
+    check(/Before: .*86\.2 KB, about \d+ s to send\. After: 0\.50 s, 22050 Hz mono IMA ADPCM, 5\.6 KB, about 1 s/.test(card.textContent), `size and time before and after (${card && card.querySelector('.sz:last-child').textContent})`);
     [...doc.querySelectorAll('button')].find(b => /^Send 1 sound/.test(b.textContent)).click();
     await until(() => !E('S.busy') && E('S.snd.pending.length') === 0, 10000, 'send');
     let sent = await E("S.board.client.get('sounds/Laser Shot.wav')");
     const hd = E(`wavHeader(new Uint8Array(${JSON.stringify([...sent.slice(0, 64)])}), ${sent.length})`);
-    check(hd.rate === 22050 && hd.ch === 1 && hd.bits === 16 && sent.length === 44 + pend.pcm.length * 2 && hd.best, `the board has it as 22050 Hz mono 16-bit (${sent.length} bytes)`);
+    check(hd.rate === 22050 && hd.ch === 1 && hd.adpcm && hd.frames === pend.src.pcm.length && sent.length === E(`BfxSound.size(${pend.src.pcm.length})`) && hd.best, `the board has it as 22050 Hz mono IMA ADPCM (${sent.length} bytes, ${hd.frames} frames)`);
     check(E("S.snd.files.some(f => f.name === 'Laser Shot.wav')"), 'the list shows the new sound');
 
-    // Level: read it back, normalize it, send it again under the same name
+    // Level: read it back, bring its peak to -1 dB, send it again under the same name
     await w.levelSound(E("S.snd.files.find(f => f.name === 'Laser Shot.wav')"));
-    check(E('S.snd.pending.length === 1 && S.snd.pending[0].replace && S.snd.pending[0].name') === 'Laser Shot.wav', 'Level puts the board\'s sound back in the converter');
-    E('S.snd.pending[0].normalize = true; render()');
+    check(E('S.snd.pending.length === 1 && S.snd.pending[0].replace && S.snd.pending[0].name') === 'Laser Shot.wav', 'Level puts the board\'s sound back in the converter (ADPCM decoded)');
+    E("S.snd.pending[0].level = 'peak'; S.snd.pending[0].peakDb = -1; render()");
     [...doc.querySelectorAll('button')].find(b => /^Send 1 sound/.test(b.textContent)).click();
     await until(() => !E('S.busy') && E('S.snd.pending.length') === 0, 10000, 'send levelled');
     sent = await E("S.board.client.get('sounds/Laser Shot.wav')");
-    let pk = 0; const dv = new DataView(sent.buffer, sent.byteOffset); for (let i = 44; i + 1 < sent.length; i += 2) pk = Math.max(pk, Math.abs(dv.getInt16(i, true)));
-    check(pk > 28000 && pk < 30000, `normalized to -1 dB (peak ${pk})`);
+    w.__sent = sent;
+    let pk = E('BfxSound.levels(BfxSound.decodeWav(new Uint8Array(__sent)).pcm).peak') * 32768;
+    check(pk > 28000 && pk < 30200, `levelled to -1 dB (peak ${Math.round(pk)})`);
+
+    // Trimming: half a second of silence each side is cut (threshold -45 dB, 10 ms kept), and 16-bit PCM when that is chosen
+    const quiet = new Float32Array(22050 * 2); for (let i = 11025; i < 33075; i++) quiet[i] = 0.4 * Math.sin(i / 7);
+    w.__q = E('BfxSound.encodeWav')(quiet);
+    E("BfxSound.setFormat('pcm')");
+    await w.addSoundFiles([new w.File([w.__q], 'quiet.wav', { type: 'audio/wav' })]);
+    const qp = E('S.snd.pending[0]');
+    check(Math.abs(qp.start - (11025 - 220)) < 120 && Math.abs(qp.end - (33075 + 220)) < 120, `the silence at both ends is trimmed (${qp.start}..${qp.end} of ${qp.src.pcm.length})`);
+    check(/After: 1\.0\d s, 22050 Hz mono 16-bit/.test(doc.querySelector('#view .bfxprep').textContent), 'the card shows the trimmed length, as 16-bit');
+    [...doc.querySelectorAll('button')].find(b => /^Send 1 sound/.test(b.textContent)).click();
+    await until(() => !E('S.busy') && E('S.snd.pending.length') === 0, 10000, 'send trimmed');
+    sent = await E("S.board.client.get('sounds/quiet.wav')");
+    check(sent.length === 44 + (qp.end - qp.start) * 2 && E(`wavHeader(new Uint8Array(${JSON.stringify([...sent.slice(0, 64)])}), ${sent.length})`).bits === 16, `sent trimmed, 16-bit (${sent.length} bytes)`);
+    E("BfxSound.setFormat('adpcm')");
+    await w.deleteSound(E("S.snd.files.find(f => f.name === 'quiet.wav')"));
+
+    // The Library, from a folder on this computer (a checkout of blaster-fx-sounds): search, add, install a pack.
+    const enc = new w.TextEncoder(), zap = E('BfxSound.placeholderWav("zap.wav")'), hum = E('BfxSound.placeholderWav("hum.wav")');
+    const ix = { format: 'blaster-fx-sounds/1', sounds: [
+      { id: 'zap-01', name: 'Zap 1', tags: ['fire', 'laser'], ms: 220, rate: 22050, encoding: 'ima-adpcm', bytes: zap.length, author: 'generated', licence: 'CC0-1.0', file: 'sounds/zap-01.wav' },
+      { id: 'hum-01', name: 'Hum 1', tags: ['idle', 'loop'], ms: 2000, rate: 22050, encoding: 'ima-adpcm', bytes: hum.length, author: 'generated', licence: 'CC0-1.0', file: 'sounds/hum-01.wav' },
+      { id: 'evil', name: 'Evil', tags: ['x'], file: '../../etc/passwd.wav' }],
+      packs: [{ id: 'mini', name: 'Mini pack', description: 'two sounds', licence: 'CC0-1.0', profile: 'packs/mini/profile.json', sounds: { 'fire1.wav': 'zap-01', 'hum.wav': 'hum-01' } }] };
+    const miniProf = { format: 'blaster-fx-profile/2', name: 'Mini pack', main: { idle: 'Ready', starts: [{ on: 'trigger.press', page: 'Fire' }] },
+      pages: { Ready: { kind: 'state', priority: 1, do: [{ sound: 'hum.wav', loop: true }] }, Fire: { kind: 'state', priority: 3, do: [{ sound: 'fire1.wav' }] } } };
+    const ff = (p, data) => ({ webkitRelativePath: `blaster-fx-sounds/${p}`, name: p.split('/').pop(), text: async () => new TextDecoder().decode(data), arrayBuffer: async () => data.slice().buffer });
+    await E('BfxLib.loadFolder')([ff('index.json', enc.encode(JSON.stringify(ix))), ff('sounds/zap-01.wav', zap), ff('sounds/hum-01.wav', hum), ff('packs/mini/profile.json', enc.encode(JSON.stringify(miniProf)))]);
+    check(E('BfxLib.state.index.sounds.length') === 2, 'the library loads; a path out of its folder is dropped');
+    E("setTab('sounds'); render()");
+    check(E('BfxLib.search("las").map(s => s.id).join()') === 'zap-01' && E('BfxLib.search("", "loop").map(s => s.id).join()') === 'hum-01', 'search by name and tag');
+    const lib = doc.querySelector('#view .bfxlib');
+    check(lib && lib.querySelectorAll('.snd').length === 3 && /Mini pack/.test(lib.textContent), 'the Library card lists the sounds and the pack');
+    const addBtn = [...lib.querySelectorAll('.snd')].find(r => /Zap 1/.test(r.textContent)).querySelector('button:last-child');
+    addBtn.click();
+    await until(() => E('S.snd.pending.length') === 1, 5000, 'library sound added');
+    check(E('S.snd.pending[0].name') === 'zap-01.wav' && E('S.snd.pending[0].src.pcm.length') === E('BfxSound.placeholder("zap.wav").length'), 'a library sound goes into the list, decoded, under its own name');
+    E('S.snd.pending = []; render()');
+    [...doc.querySelectorAll('#view .bfxlib button')].find(b => b.textContent === 'Install').click();
+    await until(() => !E('S.busy') && E('S.board.files').has('profiles/Mini pack/profile.json'), 8000, 'pack installed');
+    const mf = E('S.board.files');
+    check(mf.get('profiles/Mini pack/fire1.wav') && mf.get('profiles/Mini pack/fire1.wav').length === zap.length && mf.get('profiles/Mini pack/hum.wav').length === hum.length,
+      'Install sends the pack\'s sounds under the names its profile uses');
+    check(JSON.parse(new TextDecoder().decode(mf.get('profiles/Mini pack/profile.json'))).name === 'Mini pack' && E('S.profiles.includes("Mini pack")'), 'and its profile.json; the board lists it');
+    for (const k of [...mf.keys()]) if (k.startsWith('profiles/Mini pack/')) mf.delete(k);
+    await E('readProfileList()');
 
     // Rename and delete
     w.prompt = () => 'pew pew';
@@ -151,6 +200,37 @@ f.onload = async () => {
     E('S.P = JSON.parse(S.pSnap); changed(); render()');
     check(!E('dirty().p') && E("S.snd.files.some(f => f.name === 'boot.wav')"), 'renamed back');
     check(!toasts.some(t => /^(Send|Read|Rename|Delete):/.test(t)), `no errors on the Sounds tab (${toasts.filter(t => /:/.test(t)).slice(-2).join(' | ')})`);
+    // The profile's missing sounds: placeholders, made up from the name as the simulator does (sound.js).
+    E("setTab('profile')"); E("S.open.add('p-sounds'); render()");
+    const phBtn = [...doc.querySelectorAll('button')].find(b => /^Send placeholders for \d+/.test(b.textContent));
+    const miss = E("[...soundRefs(S.P).keys()].filter(n => !S.pFiles.some(f => f.name.toLowerCase() === n.toLowerCase()))");
+    check(phBtn && miss.length && phBtn.textContent.endsWith(String(miss.length)), `a button sends placeholders for the ${miss.length} missing sounds`);
+    if (phBtn) phBtn.click();
+    await until(() => !E('S.busy') && miss.every(n => E('S.board.files').has(`profiles/rifle/${n}`)), 10000, 'placeholders sent');
+    check(miss.every(n => { const d = E('S.board.files').get(`profiles/rifle/${n}`), want = E(`BfxSound.placeholderWav(${JSON.stringify(n)})`); return d && d.length === want.length && d.every((x, i) => x === want[i]); }),
+      'each is the placeholder for its name');
+    check(![...doc.querySelectorAll('button')].some(b => /^Send placeholders/.test(b.textContent)), 'none missing after');
+    for (const n of miss) E('S.board.files').delete(`profiles/rifle/${n}`);
+    await E('listProfileFiles()');
+
+    // Watch: board, and Live, in the Profile tab's block editor (no simulator on the phone).
+    E("setTab('profile')");
+    await until(() => E('PE.ed && PE.ed.ws') && doc.querySelector('.bfx-watchpick'), 5000, 'the editor bar');
+    const wp = doc.querySelector('.bfx-watchpick');
+    check([...wp.options].map(o => o.value).join() === ',board', 'Watch: off, board');
+    wp.value = 'board'; wp.dispatchEvent(new w.Event('change'));
+    await until(() => E('PE.tracing') && E('PE.ed.W.snap') && /\w+ \d+/.test(doc.querySelector('.bfx-watch .bfx-vars').textContent), 5000, 'watching the board');
+    const liveBox = doc.querySelector('.bfx-live input');
+    check(!!liveBox, 'a Live box while connected');
+    liveBox.click();
+    E("S.P.vars = { ...(S.P.vars || {}), live_test: { start: 1, min: 0, max: 9 } }; PE.ed.setSettings(Object.fromEntries(Object.entries(S.P).filter(([k]) => k !== 'main' && k !== 'pages'))); PE.ed.emit()");
+    await until(() => { try { return 'live_test' in JSON.parse(new TextDecoder().decode(E('S.board.files').get('profiles/rifle/profile.json'))).vars; } catch (e) { return false; } }, 5000, 'Live sent profile.json');
+    await until(() => !E('dirty().p'), 3000, 'what Live sent counts as saved');
+    // The board runs charge_pistol (made active above), not rifle: Live says so once.
+    await until(() => toasts.some(t => /Live: the board runs "charge_pistol", not "rifle"/.test(t)), 3000, 'Live says when the profile is not the active one');
+    liveBox.click(); wp.value = ''; wp.dispatchEvent(new w.Event('change'));
+    await until(() => !E('PE.tracing'), 3000, 'watch off');
+    delete E('S.P').vars.live_test; E('changed()');
     E("setTab('setup')");
 
     // A setup edit: the whole file is written
@@ -235,6 +315,16 @@ f.onload = async () => {
     await until(() => !E('S.board'), 5000, 'the board goes');
     await until(() => E('S.board && !S.busy'), 20000, 'reconnects after the restart');
     check(E('S.cfg.leds.count') === 12 && E('S.cfg.profile') === 'charge_pistol' && E("S.dir === 'charge_pistol'"), 'after the restart the board has the saved setup');
+
+    // Turn off: power.off, the board goes, and the page does not reconnect
+    E("setTab('board')");
+    const offBtn = [...doc.querySelectorAll('#app button')].find(b => b.textContent === 'Turn off');
+    check(!!offBtn, 'the Board tab has Turn off');
+    offBtn.click();
+    await until(() => !E('S.board'), 5000, 'the board goes after Turn off');
+    check(/is off/.test(doc.getElementById('toast').textContent), 'the page says the board is off');
+    await new Promise(r => setTimeout(r, 3500));
+    check(!E('S.board') && !E('S.rebooting'), 'no reconnect after Turn off');
   } catch (e) { check(false, `threw: ${e.stack || e}`); }
   log(fails ? `FAILED ${fails} of ${checks} checks` : `PASS ${checks} checks`);
 };

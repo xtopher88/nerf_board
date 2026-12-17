@@ -45,6 +45,23 @@ esp_err_t sweep(uint32_t hz_from, uint32_t hz_to, uint32_t ms, float volume = 1.
 esp_err_t play_file(const char* path, float volume = 1.0f, const char** reason = nullptr, uint32_t* id = nullptr,
                     bool loop = false);
 
+// The same with an id from new_id(), for a caller that must know the id before the file has loaded (the behaviour
+// engine hands its sound tasks ids at once and loads in another task).
+uint32_t new_id();
+esp_err_t play_file_as(uint32_t id, const char* path, float volume = 1.0f, bool loop = false,
+                       const char** reason = nullptr);
+
+// ---- Clips: a sound loaded once into PSRAM, played many times with no wait for the drive ----
+// load_clip blocks while the file loads (as play_file does, through the same FileAccess) and works before init().
+// A clip stays until release_clip(); a voice playing it holds its own reference, so releasing it while it plays is
+// safe. play_clip takes an id from new_id(); its end is reported through take_finished() like play_file's.
+struct Clip;
+esp_err_t load_clip(const char* path, Clip** out, const char** reason = nullptr);
+void release_clip(Clip* c);
+size_t clip_bytes(const Clip* c);
+uint32_t clip_ms(const Clip* c);
+esp_err_t play_clip(Clip* c, float volume, uint32_t id, bool loop = false);
+
 // Every sound play_file() starts has an id, never 0. When it ends (played out, stopped, replaced because every voice
 // was busy, or dropped while the flash is written) its id goes on a list that take_finished() empties: the behaviour
 // engine's "wait until done". Writes at most max ids, oldest first, and returns how many. The list holds 32; older

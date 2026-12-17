@@ -165,6 +165,9 @@ body.busy .idle-only{opacity:.45;pointer-events:none}
 <script src="vendor/blockly/blockly_compressed.js"></script>
 <script src="vendor/blockly/msg/en.js"></script>
 <script src="format.js"></script>
+<script src="sound.js"></script>
+<script src="soundprep.js"></script>
+<script src="library.js"></script>
 <script src="blocks.js"></script>
 <script src="link.js"></script>
 <script src="ble.js"></script>
@@ -228,7 +231,7 @@ const safeName = s => s.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_');
 
 // ---------- state ----------
 const S = {
-  board: null, device: null, lastName: '', status: null, battery: null, statusT: 0, rebooting: false,
+  board: null, device: null, lastName: '', status: null, battery: null, statusT: 0, rebooting: false, turnedOff: false,
   cfgText: null, cfgBad: '', cfgOrig: null, cfg: null, cfgSnap: '',      // config.json: as read, and as edited
   profiles: [], dir: null, P: null, pSnap: '', pFiles: [], pBad: '', shared: [],   // shared: the .wav files in sounds/
       // the profile being edited, in profiles/<dir>
@@ -279,13 +282,14 @@ async function connect(device, quiet) {
   $('#cBtn').disabled = true; $('#cBtn').textContent = 'Connecting…';
   let b;
   try {
-    b = await T.connect({ device, onDisconnect: gone, onEvent: ev => (ev.ev === 'imu' ? onImu(ev) : ev.ev === 'sense' ? onSense(ev) : console.log('board event', ev)), onLog: m => console.log(m) });
+    b = await T.connect({ device, onDisconnect: gone, onEvent: ev => (ev.ev === 'imu' ? onImu(ev) : ev.ev === 'sense' ? onSense(ev) : ev.ev === 'trace' ? onTrace(ev) : console.log('board event', ev)), onLog: m => console.log(m) });
   } catch (e) {
     $('#cBtn').disabled = false; $('#cBtn').textContent = 'Connect to a board';
     if (!quiet && !/cancel/i.test(e.message)) toast(`Bluetooth: ${e.message}`, 5000);
     return false;
   }
-  S.board = b; S.device = b.device; S.rebooting = false;
+  S.board = b; S.device = b.device; S.rebooting = false; S.turnedOff = false; PE.tracing = false;
+  if (PE.ed) PE.ed.boardChanged();
   const keep = b.name === S.lastName && dirty().any;   // unsaved changes survive a reconnect to the same board
   S.lastName = b.name;
   showApp(true);
@@ -311,10 +315,13 @@ async function connect(device, quiet) {
 }
 function gone() {
   const name = S.board ? S.board.name : 'The board';
-  S.board = null; clearInterval(S.statusT); S.imu.on = false; S.sense.on = false; S.ledLive = false;
+  S.board = null; clearInterval(S.statusT); S.imu.on = false; S.sense.on = false; S.ledLive = false; PE.tracing = false; clearTimeout(PE.liveT);
+  if (PE.ed) PE.ed.boardChanged();
   if (S.cal) { S.cal = false; if (Eng.f) Eng.f.calCancel(); }
   showApp(false);
-  if (S.rebooting) autoReconnect(); else toast(`${name} disconnected`);
+  if (S.rebooting) autoReconnect();
+  else if (S.turnedOff) { S.turnedOff = false; toast(`${name} is off. Press its trigger to turn it on`); }
+  else toast(`${name} disconnected`);
 }
 // After a restart: the same device again, without the chooser, while it starts up.
 async function autoReconnect() {
@@ -486,7 +493,7 @@ function updateSaveBar() {
   if (!d.any && !S.saved) { bar.hidden = true; return; }
   bar.hidden = false; bar.classList.toggle('saved', !d.any);
   if (!d.any) {
-    bar.replaceChildren(h('div', { class: 'txt' }, h('b', {}, 'Saved to the board'), h('small', {}, 'The volume applies now; the rest when it turns on')),
+    bar.replaceChildren(h('div', { class: 'txt' }, h('b', {}, 'Saved to the board'), h('small', {}, 'The board reloads the active profile now; other changes apply when it turns on')),
       h('button', { class: 'small idle-only', onclick: restart }, 'Restart now'), h('button', { class: 'small', onclick: () => { S.saved = false; updateSaveBar(); } }, '✕'));
     return;
   }
@@ -529,6 +536,20 @@ async function save() {
     S.saved = true;
   });
   updateSaveBar(); renderNav(); render();
+}
+// Turn the board off (power.off): it answers, runs the profile's shutdown blocks, and goes. On USB it cannot cut its
+// power and waits in standby, so the page lets go of it either way, and does not reconnect.
+async function turnOff() {
+  const b = S.board;
+  if (!b) return;
+  const warn = dirty().any ? '\n\nYour unsaved changes stay on this page.' : '';
+  if (!confirm(`Turn ${b.name} off? It disconnects. Press its trigger to turn it on again.${warn}`)) return;
+  try {
+    const r = await b.client.powerOff();
+    S.turnedOff = true;
+    if (r.usb) toast(`On USB, ${b.name} stays in standby until it is unplugged or its trigger is pressed`);
+    setTimeout(() => { if (S.board === b) b.disconnect(); }, (r.after_ms || 300) + 500);
+  } catch (e) { toast(e.message); }
 }
 async function restart() {
   if (!S.board || !confirm(`Restart ${S.board.name}? It disconnects, and this page reconnects when it is back.`)) return;
@@ -597,6 +618,7 @@ function renderBoard(root) {
     h('div', { class: 'btns' },
       h('button', { class: 'idle-only', onclick: () => busy('Refresh', async () => { await refreshStatus(); render(); }) }, 'Refresh'),
       h('button', { class: 'idle-only', onclick: restart }, 'Restart'),
+      h('button', { class: 'idle-only', onclick: turnOff }, 'Turn off'),
       h('button', { onclick: () => { if (dirty().any && !confirm('Disconnect with unsaved changes? They stay on this page until you reconnect.')) return; S.board && S.board.disconnect(); } }, 'Disconnect'))));
 
   root.append(h('div', { class: 'card' }, h('h2', {}, 'What next'),
@@ -880,10 +902,53 @@ function blocksEditor() {
     PE.ed = new BfxBlocks.Editor(PE.host, {
       phone: true, storeKey: 'bfx.phone.blocks',
       sounds: () => S.pFiles.filter(e => /\.wav$/i.test(e.name)).map(e => e.name),
-      onChange: p => { S.P = PE.for = p; changed(); },
+      onChange: p => { S.P = PE.for = p; changed(); liveChanged(); },
+      // Running and watching on the board (no simulator on the phone).
+      sim: false, board: () => !!S.board, toast,
+      onRunOnBoard: name => engine('Run', c => c.engineRun(name)).then(r => r && toast(`${name} started`)),
+      onFire: i => engine('Fire', c => c.engineFire(i)),
+      onStopAll: () => engine('Stop all', c => c.engineStop('all')),
+      onSetVar: (name, v) => engine('Set', c => c.engineSet(name, v)),
+      onLive: on => { PE.liveWarned = false; if (on) liveChanged(); },
+      onWatch: src => watchBoard(src === 'board'),
     });
   }
   return PE.host;
+}
+async function engine(label, fn) {
+  if (!S.board) { toast('Not connected'); return null; }
+  try { return await fn(S.board.client); } catch (e) { toast(`${label}: ${e.message}`); return null; }
+}
+// Watch: board. trace.stream's reply holds the first snapshot; "trace" events follow (onTrace).
+async function watchBoard(on) {
+  if (!S.board || !!PE.tracing === on) return;
+  const r = await engine('Watch', c => c.traceStream(on));
+  if (!r) return;
+  PE.tracing = !!r.on;
+  if (r.on && PE.ed) {
+    if (r.profile && r.profile.toLowerCase() !== String(S.dir || '').toLowerCase()) toast(`The board runs "${r.profile}", not "${S.dir}": the blocks will not match`);
+    PE.ed.watch({ src: 'board', t: r.t, rec: [], snap: r.snap });
+  }
+}
+function onTrace(ev) { if (PE.ed) PE.ed.watch({ src: 'board', ...ev }); }
+// Live: each edit to the blocks is saved to the board about a second after the last one, profile.json only. The
+// board reloads it if it is the active profile. The save bar's Save does the rest (setup, other changes).
+function liveChanged() {
+  if (!PE.ed || !PE.ed.live || !S.board) return;
+  clearTimeout(PE.liveT); PE.liveT = setTimeout(liveSend, 1000);
+}
+async function liveSend() {
+  if (!PE.ed || !PE.ed.live || !S.board || !S.P || !S.dir) return;
+  if (S.busy || PE.liveBusy) { clearTimeout(PE.liveT); PE.liveT = setTimeout(liveSend, 500); return; }
+  PE.liveBusy = true;
+  try {
+    const snap = JSON.stringify(S.P), path = `profiles/${S.dir}/profile.json`;
+    await S.board.client.putIfChanged(path, JSON.stringify(S.P, null, 2) + '\n');
+    S.pSnap = snap; PE.liveSent = (PE.liveSent || 0) + 1;
+    updateSaveBar();
+    if (S.cfgOrig && S.cfgOrig.profile !== S.dir && !PE.liveWarned) { PE.liveWarned = true; toast(`Live: the board runs "${S.cfgOrig.profile || 'no profile'}", not "${S.dir}". Make it the active profile in Setup to see edits at once`); }
+  } catch (e) { toast(`Live: ${e.message}`); }
+  finally { PE.liveBusy = false; }
 }
 // After the Profile tab is drawn: the editor shows S.P (a profile just read or undone is loaded into it).
 function blocksShown() {
@@ -1010,14 +1075,31 @@ function renderSounds() {
   return section('p-sounds', 'Sounds', missing ? `${missing} missing` : plural(refs.size, 'sound'),
     h('p', { class: 'hint' }, `The files in ${dir}/ on the board. A missing sound plays nothing.`),
     h('table', {}, rows.length ? rows : h('tr', {}, h('td', { class: 'hint' }, 'The profile names no sounds'))),
-    h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => { S.snd.folder = dir; setTab('sounds'); } }, 'Add, convert and rename sounds…')));
+    h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => { S.snd.folder = dir; setTab('sounds'); } }, 'Add, convert and rename sounds…'),
+      missing ? h('button', { class: 'small idle-only', disabled: !S.board, title: 'The made-up sounds the full editor\'s simulator plays for these names, so the profile makes sound before it has its own',
+        onclick: () => sendPlaceholders([...refs.keys()].filter(n => !files.has(n.toLowerCase()))) }, `Send placeholders for ${missing}`) : null));
+}
+// Placeholder sounds (sound.js: made up from the name, as the simulator plays them) for sounds with no file.
+async function sendPlaceholders(names) {
+  const dir = `profiles/${S.dir}`;
+  await busy('Send', async () => {
+    let sent = 0;
+    for (const [i, n] of names.entries()) {
+      progress(`Sending a placeholder for ${n} (${i + 1} of ${names.length})…`);
+      if (await S.board.client.putIfChanged(`${dir}/${n}`, BfxSound.placeholderWav(n), null, { depth: 2 })) sent++;
+    }
+    await listProfileFiles();
+    toast(`Sent ${plural(sent, 'placeholder sound')}. Replace them with your own on the Sounds tab`, 5000);
+  });
+  render();
 }
 // ---------- the Sounds tab: the sounds on the board, and new ones converted on the phone ----------
-// The board plays 16-bit PCM WAV and converts anything else as it loads it, but a 44.1 kHz stereo file is 4 times the
-// size of the board's own 22050 Hz mono, and takes 4 times as long to send. So sounds are converted here before they go:
+// The board plays PCM and IMA ADPCM WAV and converts anything else as it loads it, but a 44.1 kHz stereo file is 4 times
+// the size of the board's own 22050 Hz mono, and 16 times an ADPCM one. So sounds are converted here before they go:
 // the browser decodes the file (WAV, MP3, OGG, M4A: what it can play), an OfflineAudioContext resamples it to 22050 Hz
-// and mixes it to mono, and a gain is applied as it is written as WAV. "Level" does the same for a sound on the board.
-const SND_RATE = 22050, SND_MAX = 2 * 1048576, DOWN_BPS = 35000;   // the clip limit is the firmware's (audio/README.md)
+// and mixes it to mono, soundprep.js trims its silence and sets its level, and it is written as IMA ADPCM (or 16-bit, as
+// the tab's setting says). "Level" does the same for a sound on the board. The Library adds shared sounds the same way.
+const SND_RATE = BfxSound.RATE, SND_MAX = BfxSound.MAX_BYTES, DOWN_BPS = 35000;   // the clip limit is the firmware's (audio/README.md)
 const sndFolders = () => ['sounds', ...S.profiles.map(d => `profiles/${d}`)];
 function sndFolder() {
   if (!S.snd.folder || !sndFolders().includes(S.snd.folder)) S.snd.folder = S.dir && S.profiles.includes(S.dir) ? `profiles/${S.dir}` : 'sounds';
@@ -1028,68 +1110,29 @@ function wavName(n) {
   n = String(n || '').trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/\.wav$/i, '').trim().slice(0, 60);
   return n ? `${n}.wav` : '';
 }
-function wavHeader(u8, size) {
-  const t = (o, n) => String.fromCharCode(...u8.subarray(o, o + n));
-  if (!(u8 instanceof Uint8Array) || u8.length < 12 || t(0, 4) !== 'RIFF' || t(8, 4) !== 'WAVE') return { bad: 'not a WAV file' };
-  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-  let o = 12, fmt = null, data = null;
-  while (o + 8 <= u8.length) {
-    const id = t(o, 4), len = dv.getUint32(o + 4, true);
-    if (id === 'fmt ' && o + 24 <= u8.length) fmt = { tag: dv.getUint16(o + 8, true), ch: dv.getUint16(o + 10, true), rate: dv.getUint32(o + 12, true), bits: dv.getUint16(o + 22, true) };
-    if (id === 'data') { data = { at: o + 8, len }; break; }
-    o += 8 + len + (len & 1);
-  }
-  if (!fmt) return { bad: 'no format in its header' };
-  const bytes = data ? Math.min(data.len, size - data.at) : size - 44;
-  const pcm = fmt.tag === 1 || fmt.tag === 0xFFFE;
-  return { ...fmt, pcm, ms: Math.round(bytes / Math.max(1, fmt.rate * fmt.ch * fmt.bits / 8) * 1000), best: pcm && fmt.rate === SND_RATE && fmt.ch === 1 && fmt.bits === 16 };
-}
-function encodeWav(f32, gain) {
-  const n = f32.length, b = new Uint8Array(44 + n * 2), d = new DataView(b.buffer);
-  const tag = (o, x) => { for (let i = 0; i < x.length; i++) b[o + i] = x.charCodeAt(i); };
-  tag(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); tag(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
-  d.setUint32(24, SND_RATE, true); d.setUint32(28, SND_RATE * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); tag(36, 'data'); d.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) d.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, f32[i] * gain)) * 32767), true);
-  return b;
-}
-// Any file the browser can decode, to mono float samples at 22050 Hz.
-async function decodeSound(buf) {
-  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (!OAC) throw new Error('this browser cannot convert sounds (no OfflineAudioContext)');
-  const dec = await new OAC(1, 1, SND_RATE).decodeAudioData(buf.slice(0));   // resampled to 22050 Hz as it is decoded
-  const ctx = new OAC(1, Math.max(1, Math.ceil(dec.duration * SND_RATE)), SND_RATE);
-  const src = ctx.createBufferSource();
-  src.buffer = dec; src.connect(ctx.destination); src.start();              // a one-channel destination mixes to mono
-  const pcm = (await ctx.startRendering()).getChannelData(0);
-  let peak = 0; for (let i = 0; i < pcm.length; i++) peak = Math.max(peak, Math.abs(pcm[i]));
-  return { pcm, peak, ch: dec.numberOfChannels, ms: Math.round(dec.duration * 1000) };
-}
-const sndGain = it => (it.normalize && it.peak > 0 ? 0.891 / it.peak : Math.pow(10, it.gainDb / 20));   // normalize: peak at -1 dB
-const sndSize = it => 44 + it.pcm.length * 2;
-const db = x => (x > 0 ? `${(20 * Math.log10(x)).toFixed(1)} dB` : '-∞ dB');
-async function addSoundFiles(files, replaceName) {
+// The converter is sound.js, shared with index.html: decode (OfflineAudioContext), encodeWav and wavHeader.
+const wavHeader = (u8, size) => BfxSound.wavHeader(u8, size);
+const encodeWav = (f32, gain) => BfxSound.encodeWav(f32, gain);
+const decodeSound = buf => BfxSound.decode(buf);
+// A pending sound is a soundprep.js item (the decoded sound, its trim and level) with a name and an id.
+const sndSize = it => BfxPrep.bytes(it);
+// The board's limit is on the sound in its memory, 16-bit, whatever the file's format.
+const sndTooLong = it => 44 + (it.end - it.start) * 2 > SND_MAX;
+async function addSoundFiles(files, replaceName, asName) {
   const added = [];
   for (const f of files) {
     try {
       const buf = await f.arrayBuffer(), u8 = new Uint8Array(buf);
       const hd = wavHeader(u8.subarray(0, 512), u8.length);
       const d = await decodeSound(buf);
-      const from = hd.bad ? `${(f.name.split('.').pop() || '').toUpperCase()}, ${d.ch === 1 ? 'mono' : `${d.ch} channels`}` : `WAV ${hd.rate} Hz ${hd.ch === 1 ? 'mono' : hd.ch === 2 ? 'stereo' : `${hd.ch} ch`} ${hd.bits}-bit`;
-      const it = { id: Math.random().toString(36).slice(2), name: replaceName || wavName(f.name), from, ...d, gainDb: 0, normalize: false, replace: !!replaceName };
-      if (sndSize(it) > SND_MAX) { toast(`${f.name} is ${(d.ms / 1000).toFixed(0)} s: the board takes at most ${Math.floor((SND_MAX - 44) / 2 / SND_RATE)} s. Shorten it first`, 6000); continue; }
+      const from = hd.bad ? `${(f.name.split('.').pop() || '').toUpperCase()}, ${d.ch === 1 ? 'mono' : `${d.ch} channels`}` : `WAV ${hd.rate} Hz ${hd.ch === 1 ? 'mono' : hd.ch === 2 ? 'stereo' : `${hd.ch} ch`} ${hd.adpcm ? 'ADPCM' : `${hd.bits}-bit`}`;
+      const it = Object.assign(BfxPrep.item(replaceName || asName || wavName(f.name), d, { bytes: u8.length, from }), { id: Math.random().toString(36).slice(2), replace: !!replaceName });
+      if (sndTooLong(it)) { toast(`${f.name} is ${(d.ms / 1000).toFixed(0)} s: the board takes at most ${Math.floor((SND_MAX - 44) / 2 / SND_RATE)} s. Trim it below, then send`, 6000); }
       S.snd.pending.push(it); added.push(it);
     } catch (e) { toast(`${f.name}: could not be read as sound (${e.message || e})`, 6000); }
   }
   render();
   return added;
-}
-function previewSound(it) {
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  previewSound.ctx ||= new AC();
-  const ctx = previewSound.ctx, b = ctx.createBuffer(1, it.pcm.length, SND_RATE), g = sndGain(it), out = b.getChannelData(0);
-  for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, it.pcm[i] * g));
-  try { previewSound.src && previewSound.src.stop(); } catch (e) { /* ended */ }
-  const src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination); src.start(); previewSound.src = src;
 }
 async function readSounds() {
   const dir = sndFolder(), cl = S.board.client;
@@ -1155,7 +1198,7 @@ async function levelSound(f) {
   await busy('Read', async () => { data = await S.board.client.get(`${dir}/${f.name}`, (a, t) => progress(`Reading ${f.name}: ${Math.round(a / Math.max(1, t) * 100)}%`)); });
   if (!data) return;
   const got = await addSoundFiles([new File([data], f.name, { type: 'audio/wav' })], f.name);
-  if (got.length) toast('Set its gain below, then send it back', 4000);
+  if (got.length) toast('Trim it and set its level below, then send it back', 4000);
 }
 async function sendPending() {
   const dir = sndFolder(), items = S.snd.pending, names = new Set();
@@ -1165,6 +1208,8 @@ async function sendPending() {
     if (names.has(it.name.toLowerCase())) { toast(`Two sounds are called ${it.name}`); return; }
     names.add(it.name.toLowerCase());
   }
+  const long = items.filter(sndTooLong);
+  if (long.length) { toast(`${long.map(i => i.name).join(', ')}: too long for the board. Trim ${long.length > 1 ? 'them' : 'it'} first`, 6000); return; }
   const clash = items.filter(it => !it.replace && S.snd.files.some(f => f.name.toLowerCase() === it.name.toLowerCase()));
   if (clash.length && !confirm(`Replace ${clash.map(i => i.name).join(', ')} on the board?`)) return;
   const free = (S.status && S.status.storage && S.status.storage.free) || Infinity, total = items.reduce((a, it) => a + sndSize(it), 0);
@@ -1172,7 +1217,7 @@ async function sendPending() {
   await busy('Send', async () => {
     const t0 = now(); let done = 0;
     for (const it of [...items]) {
-      const wav = encodeWav(it.pcm, sndGain(it));
+      const wav = BfxPrep.encode(it);
       await S.board.client.put(`${dir}/${it.name}`, wav, a => progress(`Sending ${it.name}: ${Math.round((done + a) / Math.max(1, total) * 100)}%`), { depth: 2 });
       done += wav.length;
       S.snd.pending.splice(S.snd.pending.indexOf(it), 1);
@@ -1184,20 +1229,48 @@ async function sendPending() {
   render();
 }
 function pendingCard(it) {
-  const g = sndGain(it), peak = it.peak * g, size = sndSize(it);
-  const peakEl = h('span', { class: peak >= 1 ? 'tag ph' : 'tag ok' }, peak >= 1 ? `clips (peak ${db(peak)})` : `peak ${db(peak)}`);
-  const gainLbl = h('b', { style: 'min-width:4.5em;text-align:right' }, it.normalize ? `${db(g)}` : `${it.gainDb > 0 ? '+' : ''}${it.gainDb} dB`);
-  const slider = h('input', { type: 'range', min: -18, max: 18, step: 1, value: it.gainDb, disabled: it.normalize, style: 'flex:1;min-width:0',
-    oninput: e => { it.gainDb = +e.target.value; const p2 = it.peak * sndGain(it); gainLbl.textContent = `${it.gainDb > 0 ? '+' : ''}${it.gainDb} dB`;
-      peakEl.className = p2 >= 1 ? 'tag ph' : 'tag ok'; peakEl.textContent = p2 >= 1 ? `clips (peak ${db(p2)})` : `peak ${db(p2)}`; } });
   return h('div', { class: 'item' },
     h('div', { class: 'head' }, fl('Name on the board', h('input', { type: 'text', value: it.name, autocapitalize: 'off', autocomplete: 'off', disabled: it.replace,
       onchange: e => { it.name = wavName(e.target.value) || it.name; e.target.value = it.name; } })),
       h('span', { class: 'tools' }, h('button', { title: 'Leave it out', onclick: () => { S.snd.pending.splice(S.snd.pending.indexOf(it), 1); render(); } }, '✕'))),
-    h('div', { class: 'hint' }, `${it.from}, ${(it.ms / 1000).toFixed(2)} s → 22050 Hz mono 16-bit, ${kb(size)}, about ${Math.max(1, Math.round(size / S.snd.upBps))} s to send${it.replace ? '. Replaces the one on the board' : ''}`),
-    h('div', { class: 'row', style: 'display:flex;align-items:center;gap:10px' }, h('span', {}, 'Gain'), slider, gainLbl),
-    h('div', { class: 'row' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: it.normalize, onchange: e => { it.normalize = e.target.checked; render(); } }), h('span', {}, 'Normalize')),
-      peakEl, h('span', { class: 'grow' }), h('button', { class: 'small', onclick: () => previewSound(it) }, '▶ on this phone')));
+    it.replace ? h('div', { class: 'hint' }, 'Replaces the one on the board') : null,
+    BfxPrep.card(it, { upBps: () => S.snd.upBps, onChange: () => { const b = $('#sndSendBtn'); if (b) b.textContent = sendLabel(); } }));
+}
+function sendLabel() {
+  const P = S.snd.pending, total = P.reduce((a, it) => a + sndSize(it), 0);
+  return `Send ${plural(P.length, 'sound')} to ${sndFolder()}/ (${kb(total)}, about ${Math.max(1, Math.round(total / S.snd.upBps))} s)`;
+}
+// The Library (library.js): a shared sound goes into the list above, to be trimmed and sent like a sound from the
+// phone; a pack goes to profiles/<its name>/ on the board, profile.json last.
+function libraryCard() {
+  const names = () => (S.P ? [...soundRefs(S.P).keys()] : []);
+  return h('div', { class: 'card' }, h('h2', {}, 'Library'),
+    BfxLib.panel({
+      note: 'Shared sounds, free to use (CC0, or CC-BY with the author named). Add one to the list above, under its own name or as a sound the open profile names. Install sends a pack (a profile with its sounds) to the board.',
+      names,
+      add: async (snd, u8, name) => {
+        await addSoundFiles([new File([u8], name, { type: 'audio/wav' })], null, wavName(name));
+        toast(`${snd.name}: in the list above as ${wavName(name)}. Send it from there`, 4000);
+      },
+      install: async (pack, text, files) => {
+        if (!S.board) { toast('Connect to a board first'); return; }
+        const folder = (pack.name || pack.id || 'pack').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').trim().slice(0, 40) || 'pack';
+        if (S.profiles.includes(folder) && !confirm(`profiles/${folder}/ is on the board already. Replace its profile.json and the pack's sounds?`)) return;
+        const fmt = BfxSound.getFormat(), total = files.reduce((a, f) => a + f.data.length, 0);
+        if (!confirm(`Send the pack "${pack.name}" to profiles/${folder}/: ${plural(files.length, 'sound')}, ${kb(total + text.length)}, about ${Math.max(1, Math.round((total + text.length) / S.snd.upBps))} s?`)) return;
+        await busy('Install', async () => {
+          let sent = 0;
+          for (const [i, f] of files.entries()) {
+            progress(`Sending ${f.name} (${i + 1} of ${files.length})…`);
+            if (await S.board.client.putIfChanged(`profiles/${folder}/${f.name}`, await BfxSound.toBoard(f.data, fmt), null, { depth: 2 })) sent++;
+          }
+          progress('Sending profile.json…');
+          await S.board.client.putIfChanged(`profiles/${folder}/profile.json`, new TextEncoder().encode(text), null, { depth: 2 });
+          await readProfileList();
+          toast(`Installed "${pack.name}" in profiles/${folder}/ (${plural(sent, 'sound')} sent). Make it active on Setup`, 6000);
+        });
+        render();
+      } }));
 }
 function renderSoundTab(root) {
   const dir = sndFolder(), st = (S.status && S.status.storage) || {};
@@ -1215,8 +1288,8 @@ function renderSoundTab(root) {
   const prof = S.P && dir === `profiles/${S.dir}` ? soundRefs(S.P) : null;
   const rows = S.snd.files.map(f => {
     const inf = S.snd.infos[`${dir}/${f.name}`] || {}, uses = prof ? [...prof].filter(([n]) => n.toLowerCase() === f.name.toLowerCase()).reduce((a, [, n]) => a + n, 0) : null;
-    const fmt = inf.bad ? h('span', { class: 'tag ph' }, inf.bad) : !inf.rate ? '' : !inf.pcm ? h('span', { class: 'tag ph' }, 'not PCM: the board cannot play it')
-      : inf.best ? `${(inf.ms / 1000).toFixed(2)} s` : h('span', {}, `${(inf.ms / 1000).toFixed(2)} s, `, h('span', { class: 'tag ph', title: 'It plays, but Level converts it to the board\'s own format, smaller and quicker to load' }, `${inf.rate} Hz ${inf.ch === 1 ? 'mono' : `${inf.ch} ch`} ${inf.bits}-bit`));
+    const fmt = inf.bad ? h('span', { class: 'tag ph' }, inf.bad) : !inf.rate ? '' : !inf.plays ? h('span', { class: 'tag ph' }, 'not PCM or IMA ADPCM: the board cannot play it')
+      : inf.best ? `${(inf.ms / 1000).toFixed(2)} s${inf.adpcm ? ', ADPCM' : ''}` : h('span', {}, `${(inf.ms / 1000).toFixed(2)} s, `, h('span', { class: 'tag ph', title: 'It plays, but Level converts it to the board\'s own format, smaller and quicker to load' }, `${inf.rate} Hz ${inf.ch === 1 ? 'mono' : `${inf.ch} ch`} ${inf.adpcm ? 'ADPCM' : `${inf.bits}-bit`}`));
     return h('div', { class: 'item' },
       h('div', { class: 'head' }, h('div', {}, h('b', {}, f.name), h('div', { class: 'hint', style: 'margin:2px 0 0' }, kb(f.size), inf.rate ? ', ' : '', fmt, uses != null ? ` · ${uses ? plural(uses, 'use') + ' in the profile' : 'not used by the profile'}` : '')),
         h('button', { class: 'small idle-only', title: 'Play it on the board', disabled: !S.board, onclick: () => playOnBoard(`${dir}/${f.name}`) }, '▶')),
@@ -1229,15 +1302,18 @@ function renderSoundTab(root) {
     S.snd.read === dir ? (rows.length ? rows : h('p', { class: 'hint' }, 'No .wav files here yet.')) : h('p', { class: 'hint' }, 'Reading…'),
     h('div', { class: 'btns' }, h('button', { class: 'small idle-only', disabled: !S.board, onclick: () => { S.snd.read = null; render(); } }, 'Read again'))));
   const pick = h('input', { type: 'file', multiple: true, accept: 'audio/*,.wav,.mp3,.ogg,.m4a,.aac,.flac,.opus', hidden: true, onchange: e => { const picked = [...e.target.files]; e.target.value = ''; addSoundFiles(picked); } });
-  const P = S.snd.pending, total = P.reduce((a, it) => a + sndSize(it), 0);
+  const P = S.snd.pending, fmt = BfxSound.getFormat();
   root.append(h('div', { class: 'card' }, h('h2', {}, 'Add sounds'),
-    h('p', { class: 'hint' }, 'Pick sound files on this phone. Each is converted here to what the board plays (22050 Hz mono 16-bit WAV), so it is as small and quick to send as it can be. Set the gain, try it on the phone, then send.'),
+    h('p', { class: 'hint' }, `Pick sound files on this phone. Each is converted here to what the board plays (22050 Hz mono, ${fmt === 'pcm' ? '16-bit PCM' : 'IMA ADPCM'} WAV), so it is as small and quick to send as it can be. Trim it, set its level, try it on the phone, then send.`),
+    h('div', { class: 'flds' }, fl('Send sounds as', sel([['adpcm', 'IMA ADPCM (4:1, the default)'], ['pcm', '16-bit PCM']], fmt, v => { BfxSound.setFormat(v); render(); }),
+      { title: 'IMA ADPCM is a quarter of the size, so a quarter of the Bluetooth time and of the drive; the board decodes it to 16-bit as it loads it. 16-bit PCM keeps every bit of the sound' })),
     pick, h('div', { class: 'btns' }, h('button', { class: 'small', onclick: () => pick.click() }, 'Choose sound files…')),
     P.map(pendingCard),
     P.length ? h('div', { class: 'btns' },
       h('button', { class: 'small', onclick: () => { S.snd.pending = []; render(); } }, 'Clear'),
-      h('button', { class: 'primary idle-only', disabled: !S.board, onclick: sendPending }, `Send ${plural(P.length, 'sound')} to ${dir}/ (${kb(total)}, about ${Math.max(1, Math.round(total / S.snd.upBps))} s)`)) : null,
+      h('button', { class: 'primary idle-only', id: 'sndSendBtn', disabled: !S.board, onclick: sendPending }, sendLabel())) : null,
     P.length ? h('p', { class: 'hint' }, `Bluetooth sends about ${kb(S.snd.upBps)}/s; keep the phone close. A sound is not kept until all of it has arrived, so a dropped link leaves the old one.`) : null));
+  root.append(libraryCard());
 }
 
 // ---------- the Sensors tab: buttons, battery, USB and the motion sensor, live ----------

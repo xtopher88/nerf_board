@@ -10,8 +10,15 @@ Started 2026-12-15. **This replaces the modes and rules of [modes.md](modes.md)*
 | 0 | This document | **Done 2026-12-15** |
 | 1 | Sensors tab on the phone, and the `sense` event from the board | **Done 2026-12-15.** Host tests, `link_test.js`, `phone_test.html` (demo board) pass. On the board, `nerf_link.py test` passes 26 of 26, including `sense.stream`'s reply; its events on a real button press are not checked yet (needs a person) |
 | 2 | Sounds tab on the phone: list, play, rename, delete, convert and upload | **Done 2026-12-15.** `file.rename` in the firmware; uploads with two chunks in flight. Host tests, `link_test.js` and `phone_test.html` pass. On the board, `nerf_link.py test` passes 30 of 30 (rename, and two chunks in flight: 25 to 27 KB/s one at a time against 30 to 36 KB/s, nothing dropped). The Sounds tab itself has run only against the demo board, not a real board from Edge |
-| 3 | Format 2, the engine as an interpreter, the block editor in both pages | **Done 2026-12-15, except running the engine on the board.** The engine reads format 2 only and runs pages as threads; 64 host tests pass; `web/engine.js` rebuilt with emsdk, its smoke test passes. Blockly 13.5.1 is in `web/vendor/blockly`. The block editor is the Blocks tab of `index.html` and the Profile tab of `phone.html`; every example comes back the same from blocks (`blocks_test.js`, 20 checks; `blocks_test.html`, 17). `index_sim_test.html` (28) runs the examples in the simulator, renames, "wait until done"; `phone_test.html` (53) edits blocks against the demo board. Audio has sound ids and loops: `snd.ids` passes on the rev B board, and `nerf_link.py test` 30 of 30 after the update. Not done: the engine on the board's drivers ([Firmware changes](#firmware-changes)); the Profile tab not yet tried on a real phone |
+| 3 | Format 2, the engine as an interpreter, the block editor in both pages | **Done 2026-12-15** (the engine on the board: stage 6). The engine reads format 2 only and runs pages as threads; 64 host tests pass; `web/engine.js` rebuilt with emsdk, its smoke test passes. Blockly 13.5.1 is in `web/vendor/blockly`. The block editor is the Blocks tab of `index.html` and the Profile tab of `phone.html`; every example comes back the same from blocks (`blocks_test.js`, 20 checks; `blocks_test.html`, 17). `index_sim_test.html` (28) runs the examples in the simulator, renames, "wait until done"; `phone_test.html` (53) edits blocks against the demo board. Audio has sound ids and loops: `snd.ids` passes on the rev B board, and `nerf_link.py test` 30 of 30 after the update. Not done: the engine on the board's drivers ([Firmware changes](#firmware-changes)); the Profile tab not yet tried on a real phone |
 | 4 | Tap LEDs to put them in a group | **Done 2026-12-15.** Setup on the phone has a picture of the strip: pick a group, tap LEDs to add or take them out (the group is written as ranges, `0-2,5`); dots show the other groups an LED is in. "Show the group on the board as I tap" lights each tap on the board (`led.set`). "Try it" runs an effect on the group in the picture, with a second copy of engine.js. `phone_test.html` (61 checks, demo board) covers it. Not tried on the real board or a real phone. The board itself cannot run an effect on a group until the engine runs there |
+| 5 | Sounds go with the profile: Send sends every sound the profile names, converted; placeholders for names with no file; files the board has unchanged are skipped (`file.stat`); loaded sounds kept in the browser; the Sounds tab shows the board | **Done 2026-12-15.** `web/sound.js` holds the converter and the placeholder sounds for both pages. `file.stat` in the firmware, `link.js`, `nerf_link.py`, the shared vectors (9) and `demo.js`. `link_test.js` 156 checks, `index_board_test.html` 11 (Send with placeholders, the board's own sounds kept, a second Send sends nothing, a 44.1 kHz stereo file goes as 22050 Hz mono, the Board column), `index_sim_test.html` 30 (IndexedDB), `phone_test.html` 64 (Send placeholders). On the rev B board `nerf_link.py stat` gives the size and CRC-32 of the owner's `profile.json` (matches the PC's), "no such file", and a folder. Send from the desktop page to the real board over Web Bluetooth not tried yet |
+| 6 | The engine runs on the board | **Done 2026-12-15.** `main/player.cpp`: loads `config.json` and the active profile (issues to `system/log.txt` and the `engine` status key), preloads its sounds into PSRAM (`audio::load_clip`), buttons through `ButtonFsm` (the turn-on pull is not a press), every IMU sample, LED frames through the limiter, battery and USB, a reload 400 ms after a file of the active profile is saved or the PC gives the drive back, and `eng.*` console commands. On the rev B board with the owner's Rifle profile: it loads (14 pages, 0 errors, 20 warnings: no `muzzle` and `bar` LED groups in this board's `config.json`, and no sound files); `eng.event trigger.press` runs Fire (ammo 30 to 29); with the 11 placeholder sounds sent over Bluetooth, each save reloaded it, all 11 went into PSRAM (293 KB, the load took 58 ms), and a trigger played `fire2.wav` from memory (its `done` 230 ms later, the clip's length). `nerf_link.py test` 35 of 35, upload speeds as before (7.0 KB/s for 20 KB, 11.5 KB/s with 2 in flight). The first build crashed at boot and was rolled back by the firmware update's check: reading the profile overflowed the main task's 8 KB stack (it needs about 10 KB); the loading now runs in its own task with 16 KB (6.3 KB left after loading the rifle). Not tried: a real trigger pull (nobody at the bench), a profile with a turn-off block, battery and USB events from the engine's side |
+| 7 | Run parts of a profile on the board from the pages | **Done 2026-12-15.** Link: `engine.state`, `engine.run`, `engine.stop`, `engine.event`, `engine.fire` (one start block), `engine.button` (the simulator's buttons press the board's), `engine.set`, `engine.reload`, in the firmware, `link.js`, `nerf_link.py` (`engine` command), the shared vectors (13) and `demo.js`, which runs a copy of `engine.js` as the board. The block editor: **▶ Run on board**, **Fire** (bar, or right-click a start block), **■ Stop all**, variable chips, **Live**, in both pages. `index_board_test.html` 23 checks against the demo board; `phone_test.html` 66. On the real board from Edge over Web Bluetooth (driven through DevTools): Fire's start record came back in 100 to 500 ms, Run on board, the page's TRIGGER held in full auto fired on the board (ammo 30 to 22), and a Live edit (ammo's max to 45) reached the board 2.4 s after the edit and was running 1 s later. Not tried on a phone |
+| 8 | Watch the profile running on the board | **Done 2026-12-15.** `engine/trace.h`: records and snapshots, the same from the board (`trace.stream`, at most 10 a second, 2 while files are being sent) and the simulator (`bfx_trace`). Each thread's block as a path into the compiled JSON; `blocks.js` maps it to its blocks (`pathIds`, `startIds`). Watch: simulator or board outlines the running block in the thread's colour with "waiting 350 ms" or "waiting for sound", flashes start blocks green or red (refused), and shows the LEDs, variables, threads and an event timeline. Host tests (70), the engine smoke test, `blocks_test.js` (58: every path lands on its block, and the engine's own path lands on the burst's wait), `index_sim_test.html` 35, `index_board_test.html`, `phone_test.html`. On the real board: snapshots and records arrive, Reload's wait block is outlined with "waiting 304 ms", Fire in full auto shows its thread; the IMU stream kept 202 Hz with nothing lost while the trace ran. Pause and step: not done ([open question 18](#decisions)) |
+| 9 | Preparing sounds in both pages: decode anything the browser plays, trim the silence (threshold) or by hand on a waveform, level to a peak or loudness (RMS) target, size and Bluetooth time before and after | **Done 2026-12-16.** `web/soundprep.js` (the card) on `web/sound.js` (`findTrim`, `prepare`, `levels`, `size`). The phone: every sound added gets the card. The desktop: ✂ on a loaded sound, then Apply. `sound_test.js` (trim, level, limits), `phone_test.html` (77: the card, trimming half a second each side, the size line), `index_sim_test.html` (45: ✂ and Apply). Not tried on a real phone |
+| 10 | IMA ADPCM, 4:1: the board decodes it as it loads a sound (`play_file`, `snd.play`, and the engine's preloading); the pages send ADPCM by default, 16-bit PCM as a setting; the simulator decodes it | **Done 2026-12-16.** `wav.cpp` decodes format 0x0011, mono and stereo (downmixed), short last blocks and the `fact` length; the "not supported yet" error is gone. Host tests (76): a block worked by hand, ffmpeg's own mono and stereo files against ffmpeg's decoding, sample for sample, and `sound.js`'s encoder output, also against ffmpeg. `sound_test.js` checks the page's decoder against the same files. On the rev B board: `snd.selfcheck` passes (an ADPCM block decoded on the board); a 5 s ADPCM file loads in 61 ms against 67 ms for the same sound as 16-bit (55 KB against 221 KB); the Rifle with its 11 placeholder sounds as ADPCM (78 KB against 301 KB) preloads all 11 into PSRAM (293 KB, 46 ms), and `eng.event trigger.press` fires (ammo 30 to 29) with no underruns; `snd.ids` reports an ADPCM sound's end after 224 ms. **Not done: listening** (nobody at the bench: the owner should listen to `snd.play` of an ADPCM sound and its PCM twin) |
+| 11 | A shared sound library: the `blaster-fx-sounds` repository, and a Library panel in both pages | **Scaffolded 2026-12-16** in `C:\Projects\AI_Design\blaster-fx-sounds` (git initialised, nothing committed, not on GitHub). `index.json`, 18 generated sounds (CC0) and the two example profiles as packs, `tools/build_index.py` (checks format, length, licence fields; writes the index), a GitHub Action, `CONTRIBUTING.md`. `web/library.js`: the Library panel on the Sounds tabs: an address (default the repository on raw.githubusercontent.com) or a local folder, search by name and tag, ▶ in the browser, Add (as its own name or one the profile plays), Install a pack. Files kept in IndexedDB. `phone_test.html` and `index_sim_test.html` check it from a folder; loading the real folder over http and installing the Rifle pack was checked once by hand in headless Edge. Not done: the optional sound designer |
 
 ## In short
 
@@ -38,15 +45,15 @@ Started 2026-12-15. **This replaces the modes and rules of [modes.md](modes.md)*
 | **Board** | Status, restart, a test command | none |
 | **Setup** | The LEDs: count, colour order, current limits, groups (tap the LEDs of a picture of the strip to make a group). The mounting and calibration | `config.json` |
 | **Sensors** | Live: the accelerometer and gyro as graphs, pitch and roll, both buttons, battery voltage and percent, USB and charging. For checking the wiring and tuning motion thresholds | none |
-| **Sounds** | The overall volume (in `config.json`). The sounds on the board: play on the board, rename, delete, space used. Add sounds from the phone: they are converted on the phone to what the board plays (mono, 22050 Hz, 16-bit WAV), with a gain, before they are sent | `config.json`, `sounds/`, `profiles/<name>/*.wav` |
+| **Sounds** | The overall volume (in `config.json`). The sounds on the board: play on the board, rename, delete, space used. Add sounds from the phone or the Library: they are converted on the phone to what the board plays (mono, 22050 Hz, IMA ADPCM or 16-bit WAV), trimmed and levelled, before they are sent. Install a pack from the Library | `config.json`, `sounds/`, `profiles/<name>/*.wav` |
 | **Profile** | The blocks: the Main page and the named pages, one canvas at a time. Settings: name, button names, timing | `profiles/<name>/profile.json` |
 
 **Why one canvas per page:** a phone screen fits about a dozen blocks. Small pages keep each canvas short enough to drag blocks with a finger,
 and a page's name says what it is for.
 
-**Sounds are big for Bluetooth.** Uploads run at about 16 KB/s. One second of sound at 22050 Hz mono is 43 KB, so about 3 s to send. The Sounds
-tab shows the estimate before sending, and converting on the phone keeps files as small as the board's own format allows (a 44.1 kHz
-stereo file is 4 times larger).
+**Sounds are big for Bluetooth.** Uploads run at about 16 KB/s. One second of sound at 22050 Hz mono is 43 KB as 16-bit, so about 3 s to
+send, and 11 KB as IMA ADPCM, under 1 s. The pages send ADPCM unless told otherwise (a 44.1 kHz stereo file is 16 times larger), and
+trimming the silence at the ends cuts more. Each sound's card shows the size and time before and after.
 
 ## The behaviour model
 
@@ -216,6 +223,15 @@ its media; no network needed). The phone uses Blockly's touch renderer (Zelos), 
   being opened. Otherwise the editor lays the blocks out itself.
 - **Renames elsewhere follow into the blocks:** a motion (Motions), a variable (Profile), an LED group (Board or Setup), a sound file (the
   phone's Sounds tab).
+- **Running on the board:** with a board connected, a page has **▶ Run on board**; **Fire** runs one start block (select it, or
+  right-click it); **■ Stop all**. Fire, Stop all and the variable chips go to the board while one is connected, unless the simulator
+  is being watched; the phone has no simulator, so everything goes to the board.
+- **Watch: simulator / board:** the block each running page is at is outlined, a colour per thread, with a label ("waiting 350 ms",
+  "waiting for sound", "waiting for motion.rack"). Start blocks flash green when they fire and red when the priority rules refuse them.
+  A panel above the canvas shows the LEDs, the variables (tap one to set it), the threads (tap one to open its page) and the last
+  60 events. The engine names a block by its path in the compiled JSON (`do.3.then.0`); `pathIds` turns that into Blockly's ids.
+- **Live:** each edit goes to the board as `profile.json` about a second after the last one, and the board reloads it if it is the
+  active profile, keeping its variables. Sounds and `config.json` still go with Send (the phone: Save).
 
 ## Firmware changes
 
@@ -226,7 +242,14 @@ its media; no network needed). The phone uses Blockly's touch renderer (Zelos), 
 | `components/audio` | Each sound gets an id. `take_finished()` lists the ids that ended (played out, stopped, or replaced), for "wait until done". `loop`, and `stop_id()` for one sound. `snd.ids` checks it | 3, done |
 | `components/engine` | Format 2: the loader, and the interpreter in place of the rules. Lights, motion, button timing and `config.json` stay | 3, done |
 | `components/engine` | The `Sink` returns a sound id from `play()`, and the board tells the engine `sound_done(id)` | 3, done |
-| `main`, `inputs`, `imu` | Running the engine on the board: the five steps in [the engine's README](../firmware/components/engine/README.md#using-it-on-the-board-to-do) | not started |
+| `main` | Running the engine on the board (`player.cpp`): the steps in [the engine's README](../firmware/components/engine/README.md#using-it-on-the-board) | 6, done |
+| `components/audio` | Clips loaded in advance: `load_clip`, `play_clip`, `release_clip` (counted, safe to release while playing); `new_id`, `play_file_as` | 6, done |
+| `components/leds` | `set_engine_frame` (the engine's frame, through brightness and the limiter); a test command's LEDs win for 10 s | 6, done |
+| `components/power` | Turn-off reason `profile` | 6, done |
+| `components/link` | `file.stat {path}`: size and CRC-32, so Send skips files the board has | 5, done |
+| `components/link` | `add_command`, `set_pump`, `send_event`, `files_busy` for other components; `engine.*` and `trace.stream` from `main` | 7, 8, done |
+| `components/audio` | IMA ADPCM WAV (0x0011, mono and stereo) decoded to 16-bit as a sound loads (`wav::ima_decode_block`), so `play_file`, `snd.play` and the engine's preloaded clips take it | 10, done |
+| `components/engine` | `inject`, `fire_start`, `halt_page`, `stop_all`, `set_var`, `snapshot` (each thread's block path), `Sink::start` and `Sink::var`, `trace.h` | 7, 8, done |
 
 The engine needs no heap growth while running: the threads are a fixed table of 8, and a page's blocks are a tree loaded once.
 
@@ -241,6 +264,9 @@ The engine needs no heap growth while running: the threads are a fixed table of 
 | B5 | Pages are `state` or `background`, with priority 1 to 5; interrupting as [above](#interruption); `stopped` blocks run before the new page | **Decided (owner, 2026-12-15)** |
 | B6 | The engine is an interpreter with a thread per running page, at most about 8, and the same C++ runs in the simulator | **Decided (owner, 2026-12-15)** |
 | B7 | Blockly, vendored into `web/vendor/` so the pages work offline. Its save JSON stays in the browser; the board gets format 2 | **Decided (owner, 2026-12-15)** |
+| B8 | A sound the profile names with no file may be sent as the simulator's placeholder, rendered to WAV, so the examples make sound on the board. The page asks first, and never replaces a file the board has | **Decided (owner, 2026-12-15)** |
+| B9 | Live sends `profile.json` only. Sounds go with Send | **Decided (owner, 2026-12-15)** |
+| B10 | Pause and step are left for later ([question 18](#decisions)) | **Decided (owner, 2026-12-15)** |
 
 **Open questions** (the proposal's answer first):
 
@@ -271,4 +297,53 @@ Made while building stage 3 (2026-12-15), to confirm:
     profile does not.
 16. **A format 1 file is refused** with a message, by the engine and both pages, rather than converted.
 17. **"Try an effect on this group" runs in the picture on the phone,** not on the board: the board's own test effects (`led.rainbow`,
-    `led.chase`) cover the whole strip, and its engine is not running yet. Once it is, the same button could start the effect on the board.
+    `led.chase`) cover the whole strip, and its engine was not running yet. It runs there now (stage 6); the same button could start the
+    effect on the board (not done).
+
+Made while building stages 5 to 8 (2026-12-15), to confirm:
+
+18. **Pause and step (deferred).** The engine could stop its clock (`advance` not called, sounds paused) and run one block at a time;
+    the trace already says where each thread is. Open: whether sounds and LED effects pause too, and what a start block does while
+    paused.
+19. **Fire, Stop all and the variable chips go to the board** while one is connected, unless "Watch: simulator" is chosen. Run on board
+    is always the board, ▶ always the simulator.
+20. **Fire runs that one start block** (`engine.fire`), not its event: another start block on the same event does not run. "As if it
+    happened" for a whole event is `engine.event` (console `eng.event`, `nerf_link.py engine event`).
+21. **The simulator's TRIGGER and SIDE press the board's too** while connected (a box under them, on by default): `engine.button`
+    goes through the board's own button timing, so click, double and held come out as on the blaster, give or take the Bluetooth
+    delay (about 30 ms).
+22. **Live does not make the profile active.** If the board runs another profile, the page says so once; Send (or the phone's Setup)
+    makes it active.
+23. **Live sends 1 s after the last edit,** and only if `profile.json` changed (`file.stat`). The board reloads 400 ms after it.
+24. **The trace sends at most 10 events a second,** 2 while a file request came in the last 300 ms, a snapshot only when something but
+    the time left changed, and at most 24 records an event; the board keeps the last 64 and counts the rest as dropped.
+25. **Sounds are preloaded while they fit:** at least 4 MB, or all free PSRAM but 1 MB. The rest load from the drive when played,
+    in a loader task, so the engine never waits.
+26. **A test command's LEDs win for 10 s** over the engine's frames (`led.fill` and the like), so LED tests still work while a profile
+    runs.
+27. **A reload logs its problems only when they change;** otherwise one line says they are the same. A Live session would otherwise fill
+    `system/log.txt`.
+
+Made while building stages 9 to 11 (2026-12-16), to confirm:
+
+28. **Sounds go to the board as IMA ADPCM by default,** in both pages (Send, the phone's Sounds tab, placeholders, packs), with
+    "Send sounds as: 16-bit PCM" as a setting kept in the browser. ADPCM is lossy (about 4 bits a sample: some hiss on quiet tails);
+    the owner should listen before this stays the default. A file already ADPCM at 22050 Hz mono is sent as it is, also when PCM is
+    chosen: making it 16-bit again would only make it bigger.
+29. **ADPCM blocks are 512 bytes** (1017 frames, 46 ms), with a `fact` chunk giving the real length; the last block is filled out by
+    holding the last sample. The board's decoder also takes other block sizes, short last blocks and stereo (ffmpeg's 256 and 512).
+30. **The board decodes ADPCM as it loads, into the 16-bit buffer in PSRAM,** so playing costs nothing more and the mixer is unchanged.
+    The 2 MB clip limit is on the decoded sound (about 47 s), whatever the file's format.
+31. **A new sound's card trims the silence below -45 dB at both ends (10 ms kept), and leaves the level as it is** (gain 0 dB). Peak
+    (default -1 dB) and loudness (RMS, default -16 dB, held back so the peak stays under -0.1 dB) are a choice per sound. The last
+    threshold and level used are kept as the next sound's. A 3 ms fade goes where a sound was cut.
+32. **The desktop page's ✂ works on the file as it was loaded in this visit,** and Apply keeps the result in place of it (in IndexedDB
+    too). After a reload of the page the original is gone; load it again to start over.
+33. **The library is a separate repository,** `blaster-fx-sounds`, read from
+    `https://raw.githubusercontent.com/xtopher88/blaster-fx-sounds/main/index.json` (no GitHub Pages needed), or a folder on the PC.
+    Sounds are stored once; a pack names library sounds for the file names its profile plays. Sounds must be 22050 Hz mono, PCM or
+    ADPCM, at most 20 s and 1 MB; licences CC0-1.0, CC-BY-4.0 or CC-BY-3.0 (CC-BY with author and source URL). The seed is the
+    placeholder synthesiser's sounds, CC0, marked generated; nothing downloaded.
+34. **"Add" from the Library** on the desktop puts the sound in the page under its own name or as one the profile plays (then Send
+    sends it); on the phone it goes into the Sounds tab's list, to trim and send. **"Install"** opens the pack on the desktop, and on
+    the phone sends it to `profiles/<pack name>/` on the board (not made active).

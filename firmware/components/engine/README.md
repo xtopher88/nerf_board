@@ -8,8 +8,8 @@ Plain C++17 with no ESP-IDF, so the same code runs in three places:
 | Host tests | A static library, built by [`firmware/test/host`](../../test/host) through `tools/host_test.py` |
 | The web page | WebAssembly, through [`web/engine/wasm_api.cpp`](../../../web/engine/wasm_api.cpp) and `tools/web_engine.py`, into `web/engine.js` |
 
-**Started 2026-12-08. Rewritten 2026-12-15 for profile format 2 (pages and blocks): tested on the host and in the page; not yet
-connected to the firmware's drivers.** The behaviour it implements is described in [docs/blocks.md](../../../docs/blocks.md). Format 1
+**Started 2026-12-08. Rewritten 2026-12-15 for profile format 2 (pages and blocks). Runs on the board since 2026-12-15
+([main/player.cpp](../../main/player.cpp), below).** The behaviour it implements is described in [docs/blocks.md](../../../docs/blocks.md). Format 1
 (modes and rules, [docs/modes.md](../../../docs/modes.md)) is no longer read: loading one gives an error that says so.
 
 ## What is here
@@ -22,6 +22,7 @@ connected to the firmware's drivers.** The behaviour it implements is described 
 | `lights.h` | The two LED layers and every effect. A bar shows any variable, or the battery |
 | `buttons.h` | `ButtonFsm`: press, release, click, double and hold from raw presses, with the profile's timing |
 | `motion.h` | `Mount` (sensor axes to the prop's), `MountCalibration`, the `Attitude` filter (pitch, roll, motion without gravity) and the motion `Detectors` |
+| `trace.h` | `Trace`: what the engine did, as records (start block fired, page start, end, stop, refused, sound, sound done, variable), and snapshots of where each thread is. The board's `trace.stream` and the simulator's `bfx_trace` send the same JSON |
 
 ## Rules it keeps
 
@@ -48,27 +49,39 @@ connected to the firmware's drivers.** The behaviour it implements is described 
   between 0.7 and 1.3 g.
 - **`set_profile` keeps the variables** of the same name (within the new limits), so editing a profile in the page does not reset the
   blaster. Every page stops, and the Idle page starts again.
+- **By hand** (the console, the link, the web page): `inject("trigger.held 1200")` makes an event as if it happened; `fire_start(i)` runs
+  one start block alone (its condition and the priority rules still apply); `start_page`, `halt_page` (its stopped blocks run),
+  `stop_all` and `set_var`.
+- **Where each thread is:** `snapshot()` gives each thread's page, what it waits on (time and ms left, a sound, an event, a condition, its
+  branches) and its block as a path into the compiled JSON: `do.3` is the 4th block of the page's `do`, `do.3.then.0` the first block
+  inside it, then `.else.1`, `.do.0` (a repeat) and `.together.1.0` (a branch). The path counts blocks as the file lists them, so a
+  block the loader dropped still has its place. `Sink::start` and `Sink::var` report start blocks firing (or refused) and variables
+  changing.
 
-## Using it on the board (to do)
+## Using it on the board
 
-1. Read `config.json` and the active profile with `parse_json`, `load_board_config` and `load_profile`; log every issue.
-2. A `Sink` whose `play` calls `audio::play_file(path, gain, &why, &id, loop)` and returns the id, whose `stop` ends sounds by channel and
-   file (the sink keeps which id is on which channel), and whose `power_off` turns off through the power component. Each step,
-   `audio::take_finished()` and `Engine::sound_done(id)` for each id.
-3. `inputs.cpp` feeds `ButtonFsm` (this also stops the turn-on pull sending a release), and its events go to `Engine::button`.
-4. `imu.cpp` passes raw samples to `Engine::motion_sample`, dropping its own filter (this also fixes its pitch sign).
-5. Each LED frame: `advance`, then `render` into the LED buffer, then the current limiter. Battery and USB changes go to `set_battery` and
-   `set_usb`.
+**Done 2026-12-15:** [`firmware/main/player.cpp`](../../main/player.cpp) does the five steps that were listed here.
 
-`play_file` loads the whole file before it plays (tens of ms, and it borrows the drive from the PC), so the sink should not run in the LED
-task: a small queue to a sound task, which reports the id back, keeps the frames steady.
+| Step | How |
+|---|---|
+| Load | `config.json`, then `profiles/<name>/profile.json` for its `"profile"`. Every issue goes to `system/log.txt` (the first 12; a reload with the same problems logs one line) and to the status key `engine`. The reading runs in the `eng_load` task: a profile's JSON goes deep, and the 8 KB main task overflowed its stack reading the rifle profile (it needs about 10 KB; the task has 16 KB) |
+| Sounds | Each sound the profile names, from the profile's folder, then `sounds/`. Preloaded into PSRAM at load (`audio::load_clip`) while they fit: at least 4 MB, or all free PSRAM but 1 MB. A sound that did not fit plays with `play_file` from the drive, queued to the loader task so the engine never waits on the drive. The log says how many are in memory |
+| Sink | `play` returns an id at once (`audio::new_id`), plays a preloaded clip or queues the file; `stop` by `all`, channel or file; ended ids (`take_finished`) go back as `sound_done` each step. `power_off` turns off through `power::shutdown` (reason `profile`), the normal order |
+| Buttons | `inputs` presses and releases (with their time) go through `ButtonFsm` to `Engine::button`. A trigger already down at start is the pull that turned the board on: `begin_held`, so it is not a press |
+| Motion | Every IMU sample from `imu::since`, in order, with its own time, to `motion_sample` |
+| LEDs | The `engine` task (core 1) calls `advance` and, at 50 Hz, `render`; `leds::set_engine_frame` takes the frame, and the LED task applies brightness and the current limit as for any frame. A test command that sets LEDs (`led.*`) has them for 10 s |
+| Power | USB and the battery voltage every 500 ms to `set_usb` and `set_battery` |
+| Reload | After `file.commit` of `config.json`, a file in the active profile's folder, or a sound it uses from `sounds/`; and when the PC gives the drive back. 400 ms after the last such file, so a profile and its sounds load once. `set_profile` keeps the mode, ammo and other variables where they still fit |
+
+Console: `eng.status`, `eng.run <page>`, `eng.stop [page|all]`, `eng.event <event> [ms]`, `eng.set <var> <value>`, `eng.reload [all]`.
+Link: `engine.*` and `trace.stream` ([link README](../link/README.md)).
 
 ## Tests
 
 ```powershell
 py -3 tools/host_test.py            # build and run every host test (clang++ or g++, cmake and ninja)
 py -3 tools/host_test.py motion     # only tests whose name contains "motion"
-py -3 tools/web_engine.py --test    # rebuild web/engine.js with emsdk and run its Node test
+py -3 tools/web_engine.py --test    # rebuild web/engine.js with emsdk and run its Node test (bfx_trace, bfx_inject, bfx_fire_start ...)
 node web/test/blocks_test.js        # the block editor's compile and decompile; the compiled examples load in engine.js
 py -3 tools/web_test.py             # the pages' browser tests, index_sim_test among them (the simulator runs this engine)
 ```
