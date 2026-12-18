@@ -134,11 +134,13 @@ extern "C" void app_main() {
     start("nvs", init_nvs);
     start("storage", storage::init);
     start("config", settings::init);  // config.json -> sound volume; before USB can hand the drive to the PC
+    // LEDs before the engine: leds::init sets the build's type and count, then the engine's config.json load sets
+    // the LED type, count and order (player.cpp). The other way round, init put the build's type back.
+    start("leds", leds::init);
     start("engine", player::init);    // config.json and the active profile, its sounds into PSRAM; before USB too
     start("usbdev", usbdev::init);
     start("link", nerf_link::init);  // Bluetooth: the web page's config link
     start("inputs", inputs::init);
-    start("leds", leds::init);
     start("audio", audio::init);
     start("imu", imu::init);
 #if CONFIG_NERF_NET_WIFI
