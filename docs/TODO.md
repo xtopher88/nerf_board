@@ -7,10 +7,9 @@ before the order. An item still open here is not recorded as done: tick it when 
 
 ## Not tested yet
 
-- [ ] **3-wire WS2812-type LEDs.** Only 4-wire APA102-type LEDs have been used. Try a WS2812B or SK6812 strip with its data on J6 pin 3
-  (DI), check the pulse timings after the level shifter ([leds README](../firmware/components/leds/README.md#to-measure-on-hardware), item 5),
-  then a second strip on pin 2 (CI).
-- [ ] Offer the 3-wire types on the phone page's Setup tab. It offers only APA102 for now.
+- [x] **3-wire WS2812B LEDs** light with the right colours: 10 LEDs on J6 pin 3 (DI), 2026-12-17.
+- [ ] Check the 3-wire pulse timings after the level shifter on a scope ([leds README](../firmware/components/leds/README.md#to-measure-on-hardware), item 5),
+  then try a second 3-wire strip on pin 2 (CI).
 
 ## Safety: before connecting a battery
 

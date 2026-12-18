@@ -3,6 +3,7 @@
 #include "effects.h"
 #include "engine/buttons.h"
 #include "engine/lights.h"
+#include "engine/profile.h"
 #include "leds/core.h"
 #include "wav.h"
 
@@ -134,6 +135,19 @@ TEST(led_driver_core_self_tests) {
     CHECK_EQ(leds::self_test(log, &lines), 0);
     CHECK_EQ(leds::fx::self_test(log, &lines), 0);
     CHECK(lines > 0);
+}
+
+// config.json's LED type (engine) and the driver's must read every name as the same chip.
+TEST(led_type_names_match_the_driver) {
+    for (const char* name : {"apa102", "APA102C", "sk9822", "hd107s", "ws2812b", "WS2812", "ws2813", "ws2811",
+                             "sk6812", "sk6812_rgbw", "sk6812w", "3-wire", "3 wire", "3wire", "3_Wire", "4-wire",
+                             "4WIRE"}) {
+        const std::string canon = led_type_canonical(name);
+        leds::Type t;
+        CHECK(!canon.empty());
+        CHECK(leds::parse_type(name, &t));
+        CHECK_EQ(std::string(leds::type_info(t).name), canon);
+    }
 }
 
 TEST(wav_parser) {

@@ -11,7 +11,7 @@ The board only senses the trigger and other switches. It does not drive flywheel
 |---|---|
 | **Processor** | ESP32-S3 module with Bluetooth LE and Wi-Fi, 16 MB of flash and 8 MB of PSRAM |
 | **Sound** | Digital (I2S) mono amplifier for one speaker. Sounds are stored in the module's flash |
-| **Lights** | One LED output with its own 5 V supply, for 4-wire APA102-type LEDs (clock and data). 3-wire WS2812-type LEDs (data only) are supported by the firmware but not tested yet |
+| **Lights** | One LED output with its own 5 V supply, for 4-wire APA102-type LEDs (clock and data). 3-wire WS2812B LEDs (data only) work too |
 | **Switches** | Trigger and mode, each with its own connector |
 | **Motion** | 3-axis accelerometer and 3-axis gyroscope |
 | **Power** | 1S LiPo battery, USB-C charging, and trigger power-on |
@@ -23,8 +23,8 @@ The board only senses the trigger and other switches. It does not drive flywheel
 power on and off, charging, sound, the LED output, the trigger and mode switches, the motion sensor, USB and Bluetooth.
 
 > [!NOTE]
-> **Only 4-wire APA102-type LEDs (clock and data) have been used so far.** The firmware also drives 3-wire WS2812-type LEDs
-> (data only), but they have not been tested on the board.
+> **4-wire APA102-type LEDs (clock and data) are the default.** 3-wire WS2812B LEDs (data only) were first run on the board on
+> 2026-12-17 and work. Their pulse timings have not been measured yet.
 
 - **Firmware:** [firmware/](firmware/) (ESP-IDF). It has the drivers, the USB drive and console, firmware update by file, the
   Bluetooth link for the web pages, and the profile engine that runs the lights and sounds.
@@ -82,7 +82,7 @@ pale blue of the connectors comes from Molex's 3D models. The real ones are blac
 
 | Connector | Ref. | Pin 1 | Pin 2 | Pin 3 | Pin 4 | Connects to |
 |---|---|---|---|---|---|---|
-| **LED** | J6 | 5 V | Clock (CI) | Data (DI) | Ground | APA102-type LEDs. 3-wire WS2812-type LEDs (not tested): see [LED output](#led-output) |
+| **LED** | J6 | 5 V | Clock (CI) | Data (DI) | Ground | APA102-type LEDs. 3-wire WS2812-type LEDs: see [LED output](#led-output) |
 | **SPEAKER** | J5 | Speaker + | Speaker - | | | Speaker. **Never connect either wire to ground** |
 | **BATTERY** | J2 | Battery + | Not used | Battery - | | Protected 1S LiPo battery |
 | **TRIGGER** | J3 | Signal | Ground | | | Trigger switch |
@@ -232,12 +232,13 @@ The processor sends digital audio over I2S to a MAX98357A class-D amplifier, whi
 ### LED output
 
 The output is for **4-wire APA102-type LEDs** (APA102, SK9822, HD107S), which use separate clock and data wires. It is planned
-for 5 to 10 LEDs. These are the only LEDs that have been used on the board so far.
+for 5 to 10 LEDs. They are the default.
 
-**3-wire WS2812-type LEDs** (WS2812B, WS2813, WS2811, SK6812, SK6812 RGBW) are supported by the firmware but **have not been
-tested on the board.** Connect 5 V to pin 1, the strip's data in to pin 3 (DI) and ground to pin 4. Pin 2 (CI) can drive a
-second 3-wire strip. Choose the type with the console's `led.type` command or the firmware's `NERF_LED_TYPE` setting. The
-phone page offers only APA102 for now ([firmware/components/leds](firmware/components/leds/README.md)).
+**3-wire WS2812-type LEDs** (WS2812B, WS2813, WS2811, SK6812, SK6812 RGBW) work too: 10 WS2812B LEDs were run on the board on
+2026-12-17. Their pulse timings after the level shifter have not been measured yet. Connect 5 V to pin 1, the strip's data in to
+pin 3 (DI) and ground to pin 4. Pin 2 (CI) can drive a second 3-wire strip. Choose the type in config.json, or on the phone page's
+Setup tab: `"leds": { "type": "3-wire" }`. The type can be `"3-wire"` (WS2812B), `"4-wire"` (APA102) or a part number
+([firmware/components/leds](firmware/components/leds/README.md#choosing-the-type-configjson)).
 
 - **Power:** a TPS61023 boost converter makes about 5 V. Setting `LED_EN` low disconnects the LEDs' power, so there is no separate
   LED switch. LED power stays off during startup and reset.

@@ -647,6 +647,9 @@ async function runCmd(line) {
 
 // ---------- the Setup tab: config.json ----------
 const ORDERS = ['RGB', 'RBG', 'GRB', 'GBR', 'BRG', 'BGR'];
+// config.json leds.type. Left out, the firmware's default (4-wire APA102). Same names as the board's led.type.
+const LED_TYPES = [['', 'default (4-wire)'], ['3-wire', '3-wire (WS2812B)'], ['4-wire', '4-wire (APA102)'],
+  { group: 'Part number', items: ['apa102', 'sk9822', 'hd107s', 'ws2812b', 'ws2813', 'ws2811', 'sk6812', 'sk6812_rgbw'] }];
 const AXIS_DIRS = ['+x', '-x', '+y', '-y', '+z', '-z'];
 function ledIndices(spec, count) {
   if (spec === 'all') return [...Array(count).keys()];
@@ -829,7 +832,7 @@ function renderSetup(root) {
     h('div', { class: 'flds' },
       fNum(L, 'count', 'Count', { min: 1, max: 300, step: 1, ph: '10' }),
       fSel(L, 'order', 'Colour order', [['', 'default'], ...ORDERS], { title: 'The order the strip takes its colours in' }),
-      fSel(L, 'type', 'Type', [['', 'default'], 'apa102'])),
+      fSel(L, 'type', 'Type', LED_TYPES, { title: '3-wire: data only (WS2812B). 4-wire: clock and data (APA102). Or the part number' })),
     h('div', { class: 'flds' },
       fNum(L, 'max_ma', 'Limit mA', { min: 0, max: 400, ph: '400', title: 'LED current limit on the battery. Brightness is scaled down to stay under it' }),
       fNum(L, 'usb_ma', 'On USB mA', { min: 0, max: 150, ph: '150', title: 'The limit while powered from USB' }),

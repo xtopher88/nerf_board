@@ -198,7 +198,7 @@ Result cmd_bar(Context& c) {
 Result cmd_type(Context& c) {
     Type t;
     if (c.nargs() < 1 || !parse_type(c.arg(1), &t)) {
-        c.printf("usage: led.type <apa102|sk9822|hd107s|ws2812b|ws2813|ws2811|sk6812|sk6812w|custom> [count] [order]\n");
+        c.printf("usage: led.type <3-wire|4-wire|apa102|sk9822|hd107s|ws2812b|ws2813|ws2811|sk6812|sk6812w|custom> [count] [order]\n");
         return Result::Fail;
     }
     long n = status().count;
@@ -225,7 +225,7 @@ Result cmd_chain2(Context& c) {
     }
     Type t;
     if (!parse_type(c.arg(1), &t) || type_info(t).clocked) {
-        c.printf("chain 2 takes a one-wire type (ws2812b, ws2813, ws2811, sk6812, sk6812w, custom)\n");
+        c.printf("chain 2 takes a one-wire type (3-wire, ws2812b, ws2813, ws2811, sk6812, sk6812w, custom)\n");
         return Result::Fail;
     }
     long n = 1;

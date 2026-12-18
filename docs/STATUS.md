@@ -11,7 +11,8 @@ since 2026-11-30. It was made on `minimal_v2`. Start here, then read
 
 - **Built and working.** The first revision B boards have been assembled, and tested since 2026-12-10. Every feature of the board
   works: power on and off, charging, sound, the LED output, the trigger and mode switches, the motion sensor, USB and Bluetooth.
-  **Only 4-wire APA102-type LEDs have been used.** 3-wire WS2812-type LEDs have not been tested ([TODO.md](TODO.md#not-tested-yet)).
+  4-wire APA102-type LEDs are the default. 3-wire WS2812B LEDs work too (2026-12-17); their timings are not yet measured
+  ([TODO.md](TODO.md#not-tested-yet)). config.json `leds.type` picks `"3-wire"`, `"4-wire"` or a part number.
   The firmware is in [firmware/](../firmware/README.md).
 - **20 x 30 mm, 4 layers, about 6.5 mm thick, fully routed.** 86 parts, 69 of them on the back.
 - **U1 and U8 have the makers' land patterns, and the board was re-routed (owner, 2026-12-01).** No part moved. The USB pair now passes

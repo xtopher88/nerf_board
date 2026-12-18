@@ -56,11 +56,29 @@ const TypeInfo& type_info(Type t) {
 }
 
 bool parse_type(const char* s, Type* out) {
+    if (!s) return false;
     for (const auto& ti : kTypes) {
         if (iequal(s, ti.name) || (ti.alias && iequal(s, ti.alias))) {
             *out = ti.type;
             return true;
         }
+    }
+    // The wire count: "3-wire" (also "3 wire", "3wire", "3_wire") is WS2812B, "4-wire" is APA102.
+    char bare[8];
+    size_t n = 0;
+    for (const char* p = s; *p; ++p) {
+        if (*p == '-' || *p == ' ' || *p == '_') continue;
+        if (n + 1 >= sizeof(bare)) return false;
+        bare[n++] = static_cast<char>(tolower(static_cast<unsigned char>(*p)));
+    }
+    bare[n] = 0;
+    if (strcmp(bare, "3wire") == 0) {
+        *out = Type::WS2812B;
+        return true;
+    }
+    if (strcmp(bare, "4wire") == 0) {
+        *out = Type::APA102;
+        return true;
     }
     return false;
 }
@@ -246,6 +264,9 @@ int self_test(LogFn log, void* ctx) {
     Type t;
     c.check(parse_type("WS2812", &t) && t == Type::WS2812B, "type: \"WS2812\" is ws2812b");
     c.check(parse_type("sk6812w", &t) && t == Type::SK6812_RGBW, "type: \"sk6812w\" is sk6812_rgbw");
+    c.check(parse_type("3-wire", &t) && t == Type::WS2812B, "type: \"3-wire\" is ws2812b");
+    c.check(parse_type("4 Wire", &t) && t == Type::APA102, "type: \"4 Wire\" is apa102");
+    c.check(!parse_type("5-wire", &t), "type: \"5-wire\" is refused");
     c.check(!parse_type("ws2815", &t), "type: \"ws2815\" (12 V) is refused");
 
     // APA102: start frame, two LEDs in BGR order at brightness 31, end frame of 4 zero bytes.

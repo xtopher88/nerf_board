@@ -47,7 +47,8 @@ struct TypeInfo {
 };
 
 const TypeInfo& type_info(Type t);
-// Accepts the name or alias, case-insensitive. Returns false if unknown.
+// Accepts the name or alias, case-insensitive, or the wire count: "3-wire" is WS2812B, "4-wire" is APA102. Returns
+// false if unknown.
 bool parse_type(const char* s, Type* out);
 
 // Wire order of the colour bytes: idx[k] is the channel (0 R, 1 G, 2 B, 3 W) sent in position k.

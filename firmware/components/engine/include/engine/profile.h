@@ -42,6 +42,8 @@ struct LedGroup {
 
 struct BoardConfig {
     // leds
+    std::string led_type;            // the chip's own name (see led_type_canonical); "" = the firmware's default
+    std::string led_order;           // colour order in capitals, such as "GRB"; "" = the chip's usual order
     int led_count = 10;
     std::vector<LedGroup> groups;
     uint32_t max_ma = 400;           // battery ceiling (the firmware's own ceiling still applies)
@@ -55,6 +57,11 @@ struct BoardConfig {
     // sound
     float volume = 1.0f;             // 0..1, times the firmware's ceiling (audio::kVolumeCeiling)
 };
+
+// config.json leds.type to the chip's own name, case ignored: a part number ("ws2812b", "APA102C", "sk6812w"...) or
+// the wire count ("3-wire" is WS2812B, data only; "4-wire" is APA102, clock and data). "" if not a chip the config
+// can choose. The names match the LED driver's (leds::parse_type).
+std::string led_type_canonical(const std::string& s);
 
 // Reads the parts of config.json the engine uses. Other keys belong to other modules and are ignored.
 void load_board_config(const Value& v, BoardConfig& out, std::vector<Issue>& issues);

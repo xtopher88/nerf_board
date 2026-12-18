@@ -3,8 +3,9 @@
 Drives the LED chain on the LED connector. It handles the LEDs' 5 V (`LED_EN`), the clocked types over SPI, the one-wire
 types over RMT, and the current estimate and limit.
 
-**Runs on the revision B board.** The board's features were checked with it in December 2026. **Only 4-wire APA102-type LEDs (SPI) have been used. The 3-wire WS2812-type LEDs (RMT) have not been tested
-on the board.** `led.selfcheck` is the only command with a fixed answer, and it needs no LEDs.
+**Runs on the revision B board.** The board's features were checked with it in December 2026 with 4-wire APA102-type
+LEDs (SPI). **3-wire WS2812B LEDs (RMT) were first run on the board on 2026-12-17: 10 LEDs lit with the right colours.
+Their timings have not been measured on a scope.** `led.selfcheck` is the only command with a fixed answer, and it needs no LEDs.
 
 ## How it works
 
@@ -21,16 +22,35 @@ on the board.** `led.selfcheck` is the only command with a fixed answer, and it 
   off first. The next frame turns them on again with the new settings.
 - **While the flash is written** (`flash_pause`), no frames are sent and the 5 V is neither turned on nor off. The LEDs
   hold the last frame. `off()` still runs in full.
-- At start-up the type and count come from Kconfig (`NERF_LED_TYPE`, `NERF_LED_COUNT`), and the LEDs are off.
+- At start-up the type and count come from Kconfig (`NERF_LED_TYPE`, `NERF_LED_COUNT`; the default is 4-wire APA102),
+  and the LEDs are off. Then config.json sets them (below).
+
+## Choosing the type: config.json
+
+The `leds` block of config.json (at the top of the board's drive) picks the chip, the count and the colour order.
+The board reads it at start-up and whenever the file changes:
+
+```json
+"leds": { "type": "3-wire", "count": 10, "order": "GRB" }
+```
+
+- `type` is `"3-wire"` (data only: WS2812B), `"4-wire"` (clock and data: APA102), or a part number from the table
+  below, such as `"ws2811"` or `"sk9822"`. Case is ignored, and `"3 wire"` and `"3wire"` work too. `custom` cannot be
+  chosen here, since config.json cannot set its timings. Left out, the build's type is used (4-wire APA102).
+- `order` is left out for the chip's usual order (the table). Set it if Red lights another colour.
+- `count` sets the number of LEDs on chain 1.
+- A type or order the board does not know is reported (`eng.status`, the web page) and left out.
+- `main/player.cpp` sends them to the driver only when they change. A console `led.type` lasts until config.json is
+  read again.
 
 ## Supported types
 
-| Name (`led.type`) | Wires | Driver | Default order | Notes |
+| Name (`led.type`, config.json `type`) | Wires | Driver | Default order | Notes |
 |---|---|---|---|---|
-| `apa102` (`apa102c`) | clock and data | SPI2 | BGR | 5-bit brightness field is PWM |
+| `apa102` (`apa102c`, `4-wire`) | clock and data | SPI2 | BGR | 5-bit brightness field is PWM |
 | `sk9822` | clock and data | SPI2 | BGR | Adds a 32-bit reset frame before the end frame. Its brightness field sets the current |
 | `hd107s` | clock and data | SPI2 | BGR | Same frame as APA102 |
-| `ws2812b` (`ws2812`) | data | RMT | GRB | T0H/T0L/T1H/T1L 400/850/800/450 ns |
+| `ws2812b` (`ws2812`, `3-wire`) | data | RMT | GRB | T0H/T0L/T1H/T1L 400/850/800/450 ns |
 | `ws2813` | data | RMT | GRB | 300/800/750/350 ns |
 | `ws2811` | data | RMT | RGB | 5 V pixels, 800 kHz mode: 250/1000/600/650 ns |
 | `sk6812` | data | RMT | GRB | 300/900/600/600 ns |
@@ -85,7 +105,7 @@ too.
 | `led.rainbow [period_s]` | Rainbow, one turn every 5 s |
 | `led.chase [r g b] [lap_s]` | One LED with a tail runs along the chain |
 | `led.bar <percent> [r g b]` | A bar showing a value |
-| `led.type <type> [count] [order]` | Type, count and order of chain 1 (for example `led.type sk9822 30 BGR`) |
+| `led.type <type> [count] [order]` | Type, count and order of chain 1 (for example `led.type sk9822 30 BGR`, or `led.type 3-wire 10`). Lasts until config.json is read again |
 | `led.chain2 <none\|type> [count] [order]` | Second one-wire chain on `LED_CLK` |
 | `led.clock <hz>` | SPI clock for clocked types |
 | `led.ma` | Current estimate and ceiling |
@@ -105,7 +125,7 @@ and `leds::fx::self_test()` are the same checks that `led.selfcheck` runs.
 
 ## To measure on hardware
 
-This list was written before the boards were built. Which of its detailed measurements have been done is not recorded here. Item 5 (one-wire timings) needs 3-wire LEDs, which have not been tried.
+This list was written before the boards were built. Which of its detailed measurements have been done is not recorded here. Item 5 (one-wire timings) has not been done: 3-wire LEDs work (2026-12-17), but nobody has scoped them.
 
 1. **5 V settle time.** Put a scope on the 5 V at the LED connector and trigger on `LED_EN` rising. Run `led.fill 32 32 32`
    with the LEDs connected. Measure the time until the rail is within 5% of 4.95 V and stays there. Set

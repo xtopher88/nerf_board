@@ -280,6 +280,62 @@ TEST(board_config_reading) {
         for (int k = 0; k < 3; ++k) CHECK_NEAR(b2.mount.m[r][k], b.mount.m[r][k], 1e-4);
 }
 
+TEST(board_config_led_type_and_order) {
+    auto load = [](const char* json, BoardConfig& b, std::vector<Issue>& is) {
+        Value v;
+        CHECK(parse_json(json, v));
+        load_board_config(v, b, is);
+    };
+    {
+        BoardConfig b;
+        std::vector<Issue> is;
+        load(R"({ "leds": { "count": 10 } })", b, is);
+        CHECK(is.empty());
+        CHECK_EQ(b.led_type, std::string(""));  // the firmware's default
+        CHECK_EQ(b.led_order, std::string(""));
+    }
+    {
+        BoardConfig b;
+        std::vector<Issue> is;
+        load(R"({ "leds": { "type": "3-wire", "order": "rgb" } })", b, is);
+        CHECK(is.empty());
+        CHECK_EQ(b.led_type, std::string("ws2812b"));
+        CHECK_EQ(b.led_order, std::string("RGB"));
+    }
+    {
+        BoardConfig b;
+        std::vector<Issue> is;
+        load(R"({ "leds": { "type": "4 Wire" } })", b, is);
+        CHECK(is.empty());
+        CHECK_EQ(b.led_type, std::string("apa102"));
+    }
+    {
+        BoardConfig b;
+        std::vector<Issue> is;
+        load(R"({ "leds": { "type": "SK6812W", "order": "GRBW" } })", b, is);
+        CHECK(is.empty());
+        CHECK_EQ(b.led_type, std::string("sk6812_rgbw"));
+        CHECK_EQ(b.led_order, std::string("GRBW"));
+    }
+    {
+        BoardConfig b;
+        std::vector<Issue> is;
+        load(R"({ "leds": { "type": "ws2815", "order": "RRB" } })", b, is);
+        CHECK(has_issue(is, "leds.type", "\"ws2815\" is not an LED type"));
+        CHECK(has_issue(is, "leds.order", "uses R twice"));
+        CHECK_EQ(b.led_type, std::string(""));
+        CHECK_EQ(b.led_order, std::string(""));
+    }
+    {
+        BoardConfig b;
+        std::vector<Issue> is;
+        load(R"({ "leds": { "type": "apa102", "order": "BGRW" } })", b, is);
+        CHECK(has_issue(is, "leds.order", "has W"));
+        CHECK_EQ(b.led_order, std::string(""));
+    }
+    for (const char* bad : {"custom", "5-wire", ""}) CHECK_EQ(led_type_canonical(bad), std::string(""));
+}
+
 TEST(board_config_sound) {
     BoardConfig b;
     std::vector<Issue> is;

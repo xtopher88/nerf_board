@@ -8,9 +8,12 @@
     "leds": {
       "type": "object",
       "properties": {
-        "type": { "enum": ["apa102"], "description": "The LED chip." },
+        "type": {
+          "enum": ["3-wire", "4-wire", "apa102", "apa102c", "sk9822", "hd107s", "ws2812b", "ws2812", "ws2813", "ws2811", "sk6812", "sk6812_rgbw", "sk6812w"],
+          "description": "The LED chip: \"3-wire\" (data only, WS2812B), \"4-wire\" (clock and data, APA102), or a part number. Case is ignored. Left out, the firmware's build default (4-wire APA102)."
+        },
         "count": { "type": "integer", "minimum": 1, "maximum": 300 },
-        "order": { "type": "string", "pattern": "^[RGB]{3}$", "description": "The order the strip takes its colours in, such as BGR." },
+        "order": { "type": "string", "pattern": "^[RGBWrgbw]{3,4}$", "description": "The order the strip takes its colours in, such as BGR or GRB. Each of R, G and B once; W only for sk6812_rgbw. Left out, the chip's usual order (APA102 BGR, WS2812B GRB, WS2811 RGB)." },
         "max_ma": { "type": "number", "minimum": 0, "maximum": 400, "description": "LED current limit on the battery. The board scales brightness down to keep under it." },
         "usb_ma": { "type": "number", "minimum": 0, "maximum": 150, "description": "LED current limit while powered from USB." },
         "ma_per_channel": { "type": "number", "minimum": 1, "maximum": 100, "description": "Current of one colour of one LED at full brightness." },

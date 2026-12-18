@@ -245,6 +245,54 @@ std::vector<uint16_t> resolve_leds(const std::string& spec0, const BoardConfig& 
 
 // ---- Board configuration ----
 
+namespace {
+
+// The chips config.json can choose: the LED driver's table (components/leds/core.cpp) without "custom", whose
+// timings config.json cannot set. A host test checks that the driver reads every name here the same way.
+struct LedTypeName {
+    const char* name;
+    const char* canonical;
+};
+constexpr LedTypeName kLedTypeNames[] = {
+    {"apa102", "apa102"},   {"apa102c", "apa102"}, {"sk9822", "sk9822"},           {"hd107s", "hd107s"},
+    {"ws2812b", "ws2812b"}, {"ws2812", "ws2812b"}, {"ws2813", "ws2813"},           {"ws2811", "ws2811"},
+    {"sk6812", "sk6812"},   {"sk6812_rgbw", "sk6812_rgbw"}, {"sk6812w", "sk6812_rgbw"},
+};
+
+bool led_type_clocked(const std::string& t) { return t == "apa102" || t == "sk9822" || t == "hd107s"; }
+
+// "" if s is a colour order that fits the chip (type "" = the firmware's default, which may be either kind of
+// chip, so only R, G and B), else what is wrong with it.
+std::string led_order_problem(const std::string& s, const std::string& type) {
+    const bool rgbw = type == "sk6812_rgbw";
+    if (s.size() != 3 && s.size() != 4) return "should be 3 letters, such as GRB";
+    bool seen[4] = {false, false, false, false};
+    for (char ch : s) {
+        const char* p = std::strchr("RGBW", ch);
+        if (!p || !ch) return "should use only the letters R, G and B" + std::string(rgbw ? ", and W" : "");
+        const size_t k = static_cast<size_t>(p - "RGBW");
+        if (seen[k]) return "uses " + std::string(1, ch) + " twice";
+        seen[k] = true;
+    }
+    if (!seen[0] || !seen[1] || !seen[2]) return "needs each of R, G and B once";
+    if (seen[3] && !rgbw) return "has W, which only sk6812_rgbw LEDs have";
+    return "";
+}
+
+}  // namespace
+
+std::string led_type_canonical(const std::string& s) {
+    const std::string l = lower(trim(s));
+    for (const auto& t : kLedTypeNames)
+        if (l == t.name) return t.canonical;
+    std::string bare;  // "3-wire", "3 Wire", "3wire", "3_wire"
+    for (char ch : l)
+        if (ch != '-' && ch != ' ' && ch != '_') bare += ch;
+    if (bare == "3wire") return "ws2812b";
+    if (bare == "4wire") return "apa102";
+    return "";
+}
+
 void load_board_config(const Value& v, BoardConfig& out, std::vector<Issue>& issues) {
     Ctx c{issues};
     out = BoardConfig();
@@ -254,6 +302,24 @@ void load_board_config(const Value& v, BoardConfig& out, std::vector<Issue>& iss
     }
     if (const Value* leds = v.find("leds")) {
         const std::string w = "config.json leds";
+        if (const Value* t = leds->find("type")) {
+            const std::string name = t->as_string();
+            out.led_type = led_type_canonical(name);
+            if (out.led_type.empty())
+                c.err(w + ".type", "\"" + name + "\" is not an LED type this board knows. Use \"3-wire\" (WS2812B), "
+                                   "\"4-wire\" (APA102), or apa102, sk9822, hd107s, ws2812b, ws2813, ws2811, sk6812 "
+                                   "or sk6812_rgbw");
+        }
+        if (const Value* o = leds->find("order")) {
+            std::string ord = trim(o->as_string());
+            for (auto& ch : ord) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            std::string why = led_order_problem(ord, out.led_type);
+            if (why.empty() && led_type_clocked(out.led_type) && ord.size() != 3) why = "should be 3 letters";
+            if (why.empty())
+                out.led_order = ord;
+            else
+                c.err(w + ".order", "\"" + o->as_string() + "\" " + why);
+        }
         c.number(*leds, "count", out.led_count, 1, 300, w);
         c.number(*leds, "max_ma", out.max_ma, 0, 400, w);
         c.number(*leds, "usb_ma", out.usb_ma, 0, 150, w);

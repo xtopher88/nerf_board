@@ -399,6 +399,31 @@ void BoardSink::var(int64_t t, int i, int32_t v) {
     if (g_trace_on) g_trace.var(t, g_eng.profile(), i, v);
 }
 
+// config.json leds type, count and order to LED chain 1. Left out, the type is the build's (NERF_LED_TYPE) and the
+// order the chip's usual one. Only a change reaches the driver, since a change turns the LEDs off for a moment.
+void apply_led_chain(const engine::BoardConfig& b) {
+#if CONFIG_NERF_LED_TYPE_WS2812
+    leds::Type type = leds::Type::WS2812B;
+#else
+    leds::Type type = leds::Type::APA102;
+#endif
+    if (!b.led_type.empty() && !leds::parse_type(b.led_type.c_str(), &type)) {
+        ESP_LOGW(TAG, "LED type %s unknown to the driver; keeping the build's", b.led_type.c_str());
+    }
+    const uint16_t count = static_cast<uint16_t>(std::clamp(b.led_count, 0, 300));
+    const leds::TypeInfo& ti = leds::type_info(type);
+    std::string want_order = b.led_order.empty() ? std::string(ti.default_order) : b.led_order;
+    if (ti.channels == 4 && want_order.size() == 3) want_order += 'W';  // as the driver reads it
+    const leds::Status s = leds::status();
+    if (s.type == type && s.count == count && want_order == s.order) return;
+    const esp_err_t err = leds::set_chain(0, type, count, b.led_order.empty() ? nullptr : b.led_order.c_str());
+    if (err == ESP_OK)
+        ESP_LOGI(TAG, "LEDs: %s, %u, %s", ti.name, static_cast<unsigned>(count), want_order.c_str());
+    else
+        ESP_LOGW(TAG, "LEDs: %s, %u, %s refused: %s", ti.name, static_cast<unsigned>(count), want_order.c_str(),
+                 esp_err_to_name(err));
+}
+
 // Swaps a load in. g_mx held.
 void apply(std::unique_ptr<Loaded> L) {
     std::unique_ptr<Loaded> old = std::move(g_cur);
@@ -407,6 +432,7 @@ void apply(std::unique_ptr<Loaded> L) {
     g_eng.set_profile(g_cur->ok ? g_cur->profile : engine::Profile());
     g_cur->profile = engine::Profile();  // the engine has its own copy
     g_rgb.assign(static_cast<size_t>(g_cur->board.led_count) * 3, 0);
+    apply_led_chain(g_cur->board);
     leds::set_max_ma(g_cur->board.max_ma);
     leds::set_current_model(g_cur->board.ma_per_channel, g_cur->board.idle_ua_per_led);
     if (old) release_sounds(old->sounds);  // a voice still playing one keeps its own reference

@@ -33,6 +33,7 @@
       { "on": "motion.spin", "page": "Spin" },
       { "on": "becomes", "if": ["<=", "ammo", 6], "page": "Low ammo" },
       { "on": "idle", "s": 30, "page": "Sleep" },
+      { "on": "idle", "s": 600, "if": ["==", "usb", 0], "page": "Auto off" },
       { "on": "battery.low", "page": "Low battery" }
     ]
   },
@@ -113,6 +114,9 @@
       { "light": "off" },
       { "light": "pulse", "color": "#001030", "period_ms": 4000 },
       { "wait_for": "side.press" }
+    ] },
+    "Auto off": { "kind": "background", "priority": 5, "do": [
+      { "power": "off" }
     ] },
     "Low battery": { "kind": "background", "priority": 3, "do": [
       { "sound": "low_battery.wav" },

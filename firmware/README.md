@@ -5,7 +5,8 @@ The plan, the feature list and the decisions are in [docs/firmware-plan.md](../d
 
 **Started 2026-12-03. Runs on the revision B boards since 2026-12-10.** It has the drivers, the hardware test commands, the
 Bluetooth link for the web pages, and the profile engine (on the board since 2026-12-15). Every feature of the board has been
-checked with it. **Only 4-wire APA102-type LEDs have been used:** the 3-wire WS2812-type driver has not been tested on the board.
+checked with it. LEDs: 4-wire APA102 is the default, and 3-wire WS2812B LEDs work too (first run 2026-12-17). config.json `leds.type` picks
+`"3-wire"`, `"4-wire"` or a part number ([leds](components/leds/README.md#choosing-the-type-configjson)).
 Each component's README lists the detailed checks and measurements, written before the boards were built.
 
 ## What is here
